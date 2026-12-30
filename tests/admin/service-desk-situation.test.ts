@@ -53,4 +53,30 @@ describe('staff service desk situations', () => {
     expect(filled.hasIpv6).toBe(true)
     expect(filled.hasPanel).toBe(true)
   })
+
+  it('sends cloud SKUs to the matching staff desk without VPS power', () => {
+    const situation = serviceDeskSituation({
+      plan_id: 'storage-starter',
+      plan_name: 'Storage Starter',
+      customer_email: 'owner@example.com',
+    })
+    expect(situation.kind).toBe('storage')
+    expect(situation.showPower).toBe(false)
+    expect(situation.showOs).toBe(false)
+    expect(situation.showHostLogin).toBe(false)
+    expect(situation.desk.adminHref).toBe('/admin/storage/')
+  })
+
+  it('keeps shared hosting on the panel desk without VPS power', () => {
+    const situation = serviceDeskSituation({
+      plan_id: 'shared-starter',
+      plan_name: 'Shared Starter',
+      customer_email: 'owner@example.com',
+      credential_pending: true,
+    })
+    expect(situation.kind).toBe('hosting')
+    expect(situation.showPower).toBe(false)
+    expect(situation.showOs).toBe(false)
+    expect(situation.showHostLogin).toBe(true)
+  })
 })

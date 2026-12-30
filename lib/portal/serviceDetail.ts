@@ -27,6 +27,16 @@ export type ServiceCapabilities = {
 };
 
 const LIVE_ADAPTERS = new Set(['proxmox', 'hestiacp', 'pterodactyl', 'cyberpanel']);
+const HOST_CREDENTIAL_CATEGORIES = new Set([
+  'vps',
+  'cloud_vps',
+  'dedicated',
+  'cloud_vpn',
+  'shared_hosting',
+  'wordpress',
+  'email_hosting',
+  'website_builder',
+]);
 
 export function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -74,6 +84,19 @@ export function isDomainServiceRecord(service: ServiceRow): boolean {
   return Boolean(planId && getPlan(planId)?.category === 'domains');
 }
 
+export function serviceUsesHostCredentials(service: ServiceRow): boolean {
+  if (isDomainServiceRecord(service)) return false;
+  const planId = asText(service.plan_id);
+  const plan = planId ? getPlan(planId) : undefined;
+  if (plan?.category) return HOST_CREDENTIAL_CATEGORIES.has(plan.category);
+  const tier = asText(service.tier).toLowerCase();
+  const planName = asText(service.plan_name).toLowerCase();
+  if (planId.toLowerCase().startsWith('email-') || tier === 'email' || /\bemail\b/.test(planName)) return true;
+  if (/\bvps\b|\bdedicated\b|\bshared\b|\bwordpress\b/.test(planName) || HOST_CREDENTIAL_CATEGORIES.has(tier)) return true;
+  if (!planId && !tier && !planName) return true;
+  return /\bvps\b|\bdedicated\b/.test(planName);
+}
+
 export function credentialState(service: ServiceRow): CredentialState {
   const status = asText(service.status).toLowerCase();
   const setup = asText(service.setup_status).toLowerCase();
@@ -82,6 +105,9 @@ export function credentialState(service: ServiceRow): CredentialState {
   }
   if (['pending_payment', 'pending', 'payment_cancelled', 'payment_failed'].includes(status) || setup === 'awaiting_activation') {
     return 'awaiting_payment';
+  }
+  if (!serviceUsesHostCredentials(service)) {
+    return 'not_applicable';
   }
   if (
     setup === 'awaiting_credentials' ||

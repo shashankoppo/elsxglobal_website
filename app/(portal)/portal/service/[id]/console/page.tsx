@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Copy, ExternalLink, Eye, EyeOff, Loader2, Monitor } from 'lucide-react';
 import { STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
+import { serviceProductDesk } from '@/lib/portal/serviceProductDesk';
 
 type ConsolePayload = {
   url: string | null;
@@ -37,6 +38,9 @@ export default function ServiceConsolePage() {
   const [metrics, setMetrics] = useState<{ available?: boolean; reason?: string; cpuPercent?: number; memoryUsedMb?: number; memoryTotalMb?: number } | null>(null);
   const [powerLive, setPowerLive] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
+  const [deskHref, setDeskHref] = useState(`/portal/service/${serviceId}`);
+  const [deskLabel, setDeskLabel] = useState('service');
+  const [serverConsole, setServerConsole] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +68,18 @@ export default function ServiceConsolePage() {
         const detailJson = await detailRes.json().catch(() => ({}));
         if (!cancelled && metricsRes.ok) setMetrics(metricsJson.data || metricsJson);
         if (!cancelled) setPowerLive(Boolean(detailJson.data?.capabilities?.powerLive || detailJson.capabilities?.powerLive));
+        const service = detailJson.data?.service || detailJson.service;
+        if (!cancelled && service) {
+          const desk = serviceProductDesk({
+            id: serviceId,
+            planId: service.planId,
+            planName: service.planName,
+            tier: service.tier,
+          });
+          setDeskHref(desk.portalHref);
+          setDeskLabel(desk.label);
+          setServerConsole(desk.usesServerConsole);
+        }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Console unavailable');
       } finally {
@@ -97,6 +113,21 @@ export default function ServiceConsolePage() {
     return (
       <div className="min-h-[70vh] flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-signal" />
+      </div>
+    );
+  }
+
+  if (!serverConsole) {
+    return (
+      <div className="max-w-xl mx-auto p-8 space-y-4">
+        <h1 className="text-lg font-semibold">This product does not use a server console</h1>
+        <p className="text-sm text-text-secondary-v4">
+          {deskLabel} is operated from its product desk. SSH, power, and browser console stay on VPS and dedicated servers.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Link href={deskHref} className="console-btn" data-variant="primary">Open {deskLabel} desk</Link>
+          <Link href={`/portal/service/${serviceId}`} className="console-btn">Service record</Link>
+        </div>
       </div>
     );
   }

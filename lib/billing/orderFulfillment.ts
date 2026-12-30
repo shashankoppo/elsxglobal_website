@@ -533,9 +533,17 @@ export async function fulfillOrder(
 
     let serviceId = existingServiceId;
 
+    const { serviceProductDesk } = await import('@/lib/portal/serviceProductDesk');
+    const purchasedDesk = serviceProductDesk({
+      plan_id: order.plan_id ? String(order.plan_id) : null,
+      plan_name: order.plan_name ? String(order.plan_name) : null,
+      tier: order.plan_tier ? String(order.plan_tier) : null,
+    });
+    const deskReady = !purchasedDesk.usesHostLogin && purchasedDesk.kind !== 'domain';
+
     if (!serviceId) {
-      // Manual day-1: paid + pending_provisioning until admin delivers credentials.
-      // Do not mark active until credentials exist (avoids empty "active" services).
+      // Host products stay pending until staff deliver access.
+      // Desk products open the matching portal desk after payment.
       const renewalIso = renewalDate.toISOString();
       const svcPayload = {
         user_id: order.user_id,
@@ -546,22 +554,23 @@ export async function fulfillOrder(
         plan_name: order.plan_name,
         tier: order.plan_tier || 'cloud',
         billing_cycle: order.billing_cycle,
-        status: 'pending_provisioning',
+        status: deskReady ? 'active' : 'pending_provisioning',
         renewal_date: renewalIso,
         next_renewal_at: renewalIso,
         issued_at: new Date().toISOString(),
         domain: order.domain || null,
         hostname: config.hostname || order.domain || null,
-        os_template: config.os_selection || order.os_selection || 'ubuntu-22.04',
-        ssh_public_key: config.ssh_public_key || null,
+        os_template: purchasedDesk.usesOs ? (config.os_selection || order.os_selection || 'ubuntu-22.04') : null,
+        ssh_public_key: purchasedDesk.usesHostLogin ? (config.ssh_public_key || null) : null,
         location: config.server_location || order.server_location || 'pune',
-        provisioning_mode: manualOnly ? 'manual' : 'auto',
-        setup_status: manualOnly ? 'awaiting_credentials' : 'provisioning',
+        provisioning_mode: deskReady ? 'manual' : (manualOnly ? 'manual' : 'auto'),
+        setup_status: deskReady ? 'ready' : (manualOnly ? 'awaiting_credentials' : 'provisioning'),
         specs_json: {
           ...specsJson,
+          product_kind: purchasedDesk.kind,
           ...(config.one_click_app ? { one_click_app: String(config.one_click_app) } : {}),
         },
-        ssh_port: 22,
+        ssh_port: purchasedDesk.usesServerConsole ? 22 : null,
         control_panel_url: null,
       };
       const { data: service, error: svcError } = await supabaseAdmin
@@ -673,7 +682,7 @@ export async function fulfillOrder(
       if (!registered.ok) {
         console.warn(`[fulfillOrder] domain registration pending for ${serviceId}: ${registered.message}`);
       }
-    } else if (serviceId && (!manualOnly || helperSelected)) {
+    } else if (serviceId && !deskReady && (!manualOnly || helperSelected)) {
       ProvisioningEngine.provisionService(serviceId).catch((err) => {
         console.error(`Background provisioning failed for service ${serviceId}:`, err);
         // Keep order paid; flip service to manual awaiting credentials so launch is not blocked
@@ -716,7 +725,7 @@ export async function fulfillOrder(
         planName: order.plan_name,
         email: String(userEmail),
       });
-      if (manualOnly && !domainRegistered) {
+      if (manualOnly && !domainRegistered && !deskReady) {
         await recordMail('awaiting_credentials', {
           to: String(userEmail),
           orderId,
@@ -759,10 +768,12 @@ export async function fulfillOrder(
       void notifyBillingEvent({
         userId: String(order.user_id),
         title: 'Payment confirmed',
-        message: manualOnly
+        message: deskReady
+          ? `${order.plan_name || 'Your plan'} is paid. Open the ${purchasedDesk.label} desk to operate it.`
+          : manualOnly
           ? `${order.plan_name || 'Your plan'} is paid. Credentials will appear in the portal when setup is complete.`
           : `${order.plan_name || 'Your plan'} is paid and provisioning has started.`,
-        href: serviceId ? `/portal/service/${serviceId}` : '/portal',
+        href: serviceId ? purchasedDesk.serviceHref(serviceId) : '/portal',
         relatedId: orderId,
         severity: 'success',
       });
@@ -854,7 +865,9 @@ export async function fulfillOrder(
 
     return {
       success: true,
-      message: manualOnly
+      message: deskReady
+        ? `Order fulfilled — ${purchasedDesk.label} desk is open`
+        : manualOnly
         ? 'Order fulfilled — awaiting manual credential setup'
         : 'Order fulfilled & provisioning started',
       serviceId,

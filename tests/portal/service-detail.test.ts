@@ -45,6 +45,24 @@ describe('portal service detail honesty', () => {
     ).toBe('incomplete');
   });
 
+  it('does not wait for SSH credentials on desk products', () => {
+    expect(
+      credentialState({
+        plan_id: 'storage-starter',
+        plan_name: 'Storage Starter',
+        status: 'pending_provisioning',
+        setup_status: 'awaiting_credentials',
+      })
+    ).toBe('not_applicable');
+    expect(
+      credentialState({
+        plan_id: 'tunnel-starter',
+        status: 'active',
+        setup_status: 'ready',
+      })
+    ).toBe('not_applicable');
+  });
+
   it('does not invent a console URL when none is saved on the service', () => {
     expect(serviceConsoleBound({ hostname: 'node.example' })).toBe(false);
     const launch = resolveServiceConsole({ web_console_url: null, access_endpoints: null, specs_json: null });

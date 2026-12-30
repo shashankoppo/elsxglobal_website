@@ -3,9 +3,14 @@
  * Optional controls stay hidden until the record needs them.
  */
 
-import { asText, isDomainServiceRecord, type ServiceRow } from '@/lib/portal/serviceDetail'
+import { asText } from '@/lib/portal/serviceDetail'
+import {
+  serviceProductDeskForKind,
+  serviceProductKind,
+  type ServiceProductKind,
+} from '@/lib/portal/serviceProductDesk'
 
-export type CustomerServiceKind = 'domain' | 'email' | 'compute'
+export type CustomerServiceKind = ServiceProductKind
 
 export function customerServiceKind(service: {
   tier?: string | null
@@ -14,17 +19,7 @@ export function customerServiceKind(service: {
   plan_id?: string | null
   plan_name?: string | null
 }): CustomerServiceKind {
-  const row: ServiceRow = {
-    tier: service.tier,
-    plan_id: service.planId || service.plan_id,
-    plan_name: service.planName || service.plan_name,
-  }
-  if (isDomainServiceRecord(row)) return 'domain'
-  const planId = asText(row.plan_id).toLowerCase()
-  const planName = asText(row.plan_name).toLowerCase()
-  const tier = asText(row.tier).toLowerCase()
-  if (planId.startsWith('email-') || tier === 'email' || /\bemail\b/.test(planName)) return 'email'
-  return 'compute'
+  return serviceProductKind(service)
 }
 
 export function customerServiceSituation(input: {
@@ -39,42 +34,57 @@ export function customerServiceSituation(input: {
   credentialsDelivered?: boolean
 }) {
   const kind = input.kind
+  const flags = serviceProductDeskForKind(kind)
   const status = asText(input.status).toLowerCase()
   const pending =
-    input.credentialState === 'awaiting_credentials' ||
     input.credentialState === 'awaiting_payment' ||
-    status === 'pending_provisioning' ||
-    status === 'provisioning'
+    (flags.usesHostLogin && (
+      input.credentialState === 'awaiting_credentials' ||
+      status === 'pending_provisioning' ||
+      status === 'provisioning'
+    ))
   const suspended = status === 'suspended'
   const hasHost = Boolean(asText(input.hostname) || asText(input.domain))
   const delivered = Boolean(input.credentialsDelivered)
   const nextAction = suspended
     ? 'This service is suspended. Open support if you need it restored.'
     : pending
-      ? 'Waiting for staff to finish setup and deliver access.'
+      ? flags.usesHostLogin
+        ? 'Waiting for staff to finish setup and deliver access.'
+        : 'Waiting for staff to finish setup. Open the product desk when the plan is active.'
       : kind === 'domain'
         ? 'Manage registration, nameservers, and lock from this page.'
         : kind === 'email'
           ? delivered
-            ? 'Create or remove mailboxes after the domain is saved.'
+            ? 'Create or remove mailboxes from the email desk after the domain is saved.'
             : 'Mailbox tools open after credentials are delivered.'
-          : delivered
-            ? 'Open the console or copy SSH, then use extra host tools only if you need them.'
-            : 'Credentials appear here after staff delivery.'
+          : flags.usesServerConsole
+            ? delivered
+              ? 'Open the console or copy SSH, then use extra host tools only if you need them.'
+              : 'Credentials appear here after staff delivery.'
+            : flags.usesPanel
+              ? delivered
+                ? 'Open the panel login, then manage mailboxes and DNS for this site.'
+                : 'Panel access appears after staff delivery.'
+              : `Open the ${flags.label} desk to operate this product.`
 
   return {
     kind,
     pending,
     suspended,
     nextAction,
+    deskHref: flags.portalHref,
+    deskLabel: flags.label,
     showRegistrar: kind === 'domain',
-    showServerAccess: kind === 'compute',
-    showConsole: kind === 'compute',
-    showPower: kind === 'compute',
-    showTelemetry: kind === 'compute',
-    showHostTools: kind === 'compute' && delivered,
-    showMailboxes: (kind === 'email' || kind === 'compute') && hasHost && delivered,
-    showDns: kind !== 'domain' ? hasHost && delivered : hasHost,
+    showServerAccess: flags.usesHostLogin,
+    showConsole: flags.usesServerConsole,
+    showPower: flags.usesPower,
+    showTelemetry: flags.usesServerConsole,
+    showHostTools: flags.usesServerConsole && delivered,
+    showMailboxes: (kind === 'email' || kind === 'hosting' || kind === 'wordpress' || kind === 'compute') && hasHost && delivered,
+    showDns: kind !== 'domain' ? hasHost && delivered && (flags.usesHostLogin || kind === 'dns') : hasHost,
+    showCertificate: (kind === 'ssl' || ((kind === 'hosting' || kind === 'wordpress' || kind === 'compute') && hasHost && delivered)),
+    showAssignedIp: kind === 'static_ip' || kind === 'compute',
     compactIdentity: true,
   }
 }

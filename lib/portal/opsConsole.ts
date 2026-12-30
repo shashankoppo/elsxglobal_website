@@ -3,12 +3,14 @@
  * Resources are assembled from owned rows. Secrets stay out of this catalog.
  */
 
-import { customerServiceKind } from '@/lib/portal/customerServiceSituation'
+import { serviceProductDesk, serviceProductKind } from '@/lib/portal/serviceProductDesk'
 
 export type OpsResourceKind =
   | 'compute'
   | 'domain'
   | 'email'
+  | 'hosting'
+  | 'wordpress'
   | 'storage'
   | 'database'
   | 'dns'
@@ -23,6 +25,13 @@ export type OpsResourceKind =
   | 'onion'
   | 'ai'
   | 'analytics'
+  | 'retainer'
+  | 'backup'
+  | 'ssl'
+  | 'ddos'
+  | 'static_ip'
+  | 'reseller'
+  | 'marketplace'
 
 export type OpsResource = {
   id: string
@@ -92,7 +101,13 @@ export function relatedKeyFor(hostname?: string | null, domain?: string | null):
 export function resourceFromService(row: Record<string, unknown>): OpsResource | null {
   const id = asText(row.id)
   if (!id) return null
-  const kind = customerServiceKind({
+  const kind = serviceProductKind({
+    tier: asText(row.tier),
+    plan_id: asText(row.plan_id),
+    plan_name: asText(row.plan_name),
+  })
+  const desk = serviceProductDesk({
+    id,
     tier: asText(row.tier),
     plan_id: asText(row.plan_id),
     plan_name: asText(row.plan_name),
@@ -103,10 +118,10 @@ export function resourceFromService(row: Record<string, unknown>): OpsResource |
   return {
     id,
     kind,
-    group: kind === 'domain' ? 'Domains' : kind === 'email' ? 'Email' : 'Servers',
+    group: kind === 'domain' ? 'Domains' : kind === 'email' ? 'Email' : kind === 'compute' ? 'Servers' : desk.label,
     name,
     status: asText(row.status) || 'unknown',
-    href: `/portal/service/${id}`,
+    href: desk.serviceHref(id),
     consoleHref: kind === 'compute' ? `/portal/service/${id}/console` : undefined,
     planName: asText(row.plan_name) || undefined,
     hostname: hostname || domain || undefined,
@@ -304,6 +319,9 @@ export function manageActionsFor(resource: OpsResource): Array<{ label: string; 
   }
   if (resource.kind === 'domain') actions.push({ label: 'Domain desk', href: '/portal/domains' })
   if (resource.kind === 'email') actions.push({ label: 'Mailbox desk', href: '/portal/email' })
+  if (resource.kind !== 'compute' && resource.kind !== 'domain' && resource.kind !== 'email') {
+    actions.push({ label: 'Product desk', href: resource.href })
+  }
   actions.push({ label: 'Support', href: `/portal/support?service=${encodeURIComponent(resource.id.replace(/^[^:]+:/, ''))}` })
   actions.push({ label: 'Billing', href: '/portal/billing' })
   return actions

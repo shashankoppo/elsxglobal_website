@@ -39,8 +39,8 @@ export interface WorkerdResponse<T = any> {
 }
 
 /**
- * Cloudflare workerd runtime manager.
- * Stores worker code & configuration in Supabase and interacts with the workerd daemon REST management API.
+ * workerd runtime adapter for this deployment.
+ * Stores worker code in Supabase and talks to WORKERD_API_URL when that adapter is configured.
  */
 export class WorkerdClient {
   private config: Record<string, any>;

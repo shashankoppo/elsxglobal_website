@@ -41,7 +41,9 @@ export function credentialFlags(row: Record<string, unknown>) {
     ? 'Waiting for registrar or staff to complete registration'
     : domainRecord && state === 'not_applicable'
       ? 'Domain record; no server login'
-      : credentialStateLabel(state);
+      : state === 'not_applicable'
+        ? 'Product desk; no server login'
+        : credentialStateLabel(state);
   return {
     credential_state: state,
     credential_label: credentialLabel,

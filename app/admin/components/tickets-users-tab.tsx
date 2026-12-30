@@ -584,7 +584,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
           <div className="flex items-center justify-between p-4 border-b border-border/50 bg-muted/10">
             <div>
               <h3 className="text-[14px] font-semibold text-foreground">
-                {situation.kind === 'domain' ? 'Maintain this domain' : situation.kind === 'email' ? 'Maintain this email service' : 'Maintain this server'}
+                {`Maintain this ${situation.desk.label.toLowerCase()}`}
               </h3>
               <p className="text-[12px] text-muted-foreground mt-0.5">{String(editingService.plan_name || '')} · {hostLabel}</p>
             </div>
@@ -611,7 +611,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   <span className="rounded border border-border px-2 py-0.5">
                     Registrar {[editingService.registrar_provider, editingService.registrar_status].filter(Boolean).join(' · ') || 'not registered yet'}
                   </span>
-                ) : (
+                ) : situation.showPower ? (
                   <>
                     <span className="rounded border border-border px-2 py-0.5">
                       Power: {serviceCapabilities(editingService).powerLive ? 'hypervisor' : 'record only'}
@@ -620,6 +620,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                       Console: {serviceCapabilities(editingService).consoleBound || isLaunchableConsoleUrl(editingService.web_console_url) ? 'saved' : 'Not saved'}
                     </span>
                   </>
+                ) : (
+                  <span className="rounded border border-border px-2 py-0.5">{situation.desk.label}</span>
                 )}
               </div>
               <p className="mt-2 text-[13px] text-foreground">{situation.nextAction}</p>
@@ -776,6 +778,12 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   Open domain operations for this name
                 </a>
               </p>
+            ) : !situation.showPower && situation.desk.adminHref !== '/admin/services/' ? (
+              <p className="text-[12px]">
+                <a href={situation.desk.adminHref} className="underline">
+                  Open {situation.desk.label} operations
+                </a>
+              </p>
             ) : (
               <details className="rounded-md border border-border p-3" open={situation.hasIpv4 || situation.showOs}>
                 <summary className="cursor-pointer text-[12px] font-semibold uppercase tracking-wider">Host record</summary>
@@ -819,29 +827,37 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               </p>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">SSH/RDP Username</label>
+                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">{situation.showPower ? 'SSH/RDP Username' : 'Panel or service username'}</label>
                   <input type="text" value={(editingService.username as string) || ''} onChange={(e) => setEditingService({ ...editingService, username: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" placeholder="root" />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">SSH/RDP Password</label>
+                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">{situation.showPower ? 'SSH/RDP Password' : 'Panel or service password'}</label>
                   <input type="text" value={(editingService.password as string) || ''} onChange={(e) => setEditingService({ ...editingService, password: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
                 </div>
+                {situation.showPower ? (
                 <div>
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">SSH/RDP Port</label>
                   <input type="number" value={(editingService.ssh_port as number) || ''} onChange={(e) => setEditingService({ ...editingService, ssh_port: parseInt(e.target.value) || 22 })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" placeholder="22" />
                 </div>
+                ) : null}
+                {situation.showPower ? (
                 <div>
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Web Console URL</label>
                   <input type="text" value={(editingService.web_console_url as string) || ''} onChange={(e) => setEditingService({ ...editingService, web_console_url: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" placeholder="https://lab.elsxglobal.com/guacamole/#/client/..." />
                 </div>
+                ) : null}
+                {situation.showPower ? (
                 <div>
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Guacamole / Console Username</label>
                   <input type="text" autoComplete="off" value={(editingService.console_username as string) || ''} onChange={(e) => setEditingService({ ...editingService, console_username: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
                 </div>
+                ) : null}
+                {situation.showPower ? (
                 <div>
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Guacamole / Console Password</label>
                   <input type="text" autoComplete="off" value={(editingService.console_password as string) || ''} onChange={(e) => setEditingService({ ...editingService, console_password: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
                 </div>
+                ) : null}
                 <div className="sm:col-span-2">
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Manual Setup / Operations Notes</label>
                   <textarea rows={2} value={(editingService.manual_setup_notes as string) || ''} onChange={(e) => setEditingService({ ...editingService, manual_setup_notes: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[12px]" />
@@ -1018,7 +1034,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                         <button type="button" onClick={() => { void openService(service); }} className="text-left">
                           <p className="font-medium text-foreground hover:underline">{service.plan_name as string}</p>
                           <p className="text-[11px] text-muted-foreground font-mono">
-                            {(service.hostname as string) || (service.domain as string) || 'Hostname not saved'}
+                            {situation.desk.label} · {(service.hostname as string) || (service.domain as string) || 'Name not saved'}
                           </p>
                           {situation.showOs && (service.os_template || service.order_os) ? (
                             <p className="text-[10px] text-muted-foreground">{String(service.os_template || service.order_os || '')}</p>
@@ -1048,7 +1064,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                         </p>
                       </td>
                       <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
-                        <div>{(service.ip_address as string) || (situation.kind === 'domain' ? String(service.domain || service.hostname || 'Domain') : '—')}</div>
+                        <div>{situation.showPower ? ((service.ip_address as string) || '—') : situation.desk.label}</div>
                         <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-muted text-[9px] uppercase tracking-wider font-sans">
                           {mode}
                         </span>

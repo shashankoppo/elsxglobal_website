@@ -77,5 +77,14 @@ describe('operations console catalog', () => {
     expect(filterOpsResources([server, pending], { status: 'pending' }).map((row) => row.id)).toEqual(['svc-3']);
     expect(manageActionsFor(server).some((action) => action.href === '/portal/service/svc-1/console')).toBe(true);
     expect(opsKindCounts([server, pending]).some((row) => row.kind === 'compute' && row.count === 2)).toBe(true);
+    const storage = resourceFromService({
+      id: 'svc-4',
+      plan_id: 'storage-starter',
+      plan_name: 'Storage Starter',
+      status: 'active',
+    });
+    expect(storage?.kind).toBe('storage');
+    expect(storage?.href).toBe('/portal/cloud/storage');
+    expect(storage?.consoleHref).toBeUndefined();
   });
 });

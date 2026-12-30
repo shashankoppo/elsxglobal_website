@@ -46,4 +46,27 @@ describe('customer service situation', () => {
     expect(situation.showPower).toBe(false);
     expect(situation.showConsole).toBe(false);
   });
+
+  it('does not treat cloud products as VPS consoles', () => {
+    expect(customerServiceKind({ planId: 'storage-starter', planName: 'Storage Starter' })).toBe('storage');
+    expect(customerServiceKind({ planId: 'tunnel-starter', planName: 'Tunnel Starter' })).toBe('tunnel');
+    expect(customerServiceKind({ planId: 'workers-starter', planName: 'Workers Starter' })).toBe('workers');
+    expect(customerServiceKind({ planId: 'shared-starter', planName: 'Shared Starter' })).toBe('hosting');
+    const situation = customerServiceSituation({
+      kind: 'storage',
+      status: 'active',
+      credentialsDelivered: true,
+    });
+    expect(situation.showConsole).toBe(false);
+    expect(situation.showPower).toBe(false);
+    expect(situation.showServerAccess).toBe(false);
+    expect(situation.deskHref).toBe('/portal/cloud/storage');
+    const pendingDesk = customerServiceSituation({
+      kind: 'storage',
+      status: 'pending_provisioning',
+      credentialState: 'not_applicable',
+    });
+    expect(pendingDesk.pending).toBe(false);
+    expect(pendingDesk.nextAction).toMatch(/storage desk/i);
+  });
 });

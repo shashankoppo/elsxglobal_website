@@ -65,6 +65,9 @@ export default function PortalManagePage() {
           <Link href="/portal/email" className="rounded-xl border border-border p-4 text-sm font-medium hover:border-signal">
             Email mailboxes
           </Link>
+          <Link href="/portal/cloud" className="rounded-xl border border-border p-4 text-sm font-medium hover:border-signal">
+            Cloud desks
+          </Link>
         </div>
         {error && <p className="text-sm text-red-500">{error}</p>}
         {loading ? <p className="text-sm text-muted-foreground">Loading enabled modules…</p> : null}

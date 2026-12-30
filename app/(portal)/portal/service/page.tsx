@@ -14,6 +14,7 @@ import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { resolveAccessFields, resolveConsoleAccess, STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
 import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
 import { customerServiceKind } from '@/lib/portal/customerServiceSituation';
+import { serviceProductDesk } from '@/lib/portal/serviceProductDesk';
 import { serviceCapabilities } from '@/lib/portal/serviceDetail';
 
 interface ServiceItem {
@@ -358,11 +359,14 @@ export default function ServicesManagementPage() {
       !searchQuery ||
       String(svc.plan_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       ip.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      host.toLowerCase().includes(searchQuery.toLowerCase());
+      host.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      serviceProductDesk(svc).label.toLowerCase().includes(searchQuery.toLowerCase());
     if (!matchesSearch) return false;
     if (activeFilter === 'active') return svc.status === 'active' || svc.status === 'running';
     if (activeFilter === 'stopped') return svc.status === 'stopped' || svc.status === 'suspended';
     if (activeFilter === 'setup') {
+      const desk = serviceProductDesk(svc);
+      if (!desk.usesHostLogin) return false;
       return (
         svc.setup_status === 'awaiting_setup' ||
         svc.setup_status === 'awaiting_credentials' ||
@@ -373,12 +377,15 @@ export default function ServicesManagementPage() {
   });
 
   const activeCount = services.filter((s) => s.status === 'active' || s.status === 'running').length;
-  const setupNeededCount = services.filter(
-    (s) =>
+  const setupNeededCount = services.filter((s) => {
+    const desk = serviceProductDesk(s);
+    if (!desk.usesHostLogin) return false;
+    return (
       s.setup_status === 'awaiting_setup' ||
       s.setup_status === 'awaiting_credentials' ||
-      (!s.ip_address && !s.ip)
-  ).length;
+      s.status === 'pending_provisioning'
+    );
+  }).length;
 
   return (
     <div className="space-y-6">
@@ -419,7 +426,7 @@ export default function ServicesManagementPage() {
             href="/vaulthost/pricing"
             className="v4-btn-primary px-4 py-2 flex items-center justify-center gap-2 shadow-glow text-xs sm:text-sm whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" /> Deploy New Server
+            <Plus className="w-4 h-4" /> Buy a product
           </Link>
         </div>
       </div>
@@ -427,7 +434,7 @@ export default function ServicesManagementPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <PanelCard className="p-4">
-          <div className="text-text-muted-v4 text-xs font-medium uppercase tracking-wider">Total Instances</div>
+          <div className="text-text-muted-v4 text-xs font-medium uppercase tracking-wider">Services</div>
           <div className="text-2xl font-bold text-text-primary-v4 mt-1">{services.length}</div>
         </PanelCard>
         <PanelCard className="p-4">
@@ -435,11 +442,11 @@ export default function ServicesManagementPage() {
           <div className="text-2xl font-bold text-green-500 mt-1">{activeCount}</div>
         </PanelCard>
         <PanelCard className="p-4">
-          <div className="text-text-muted-v4 text-xs font-medium uppercase tracking-wider">Awaiting / Manual Setup</div>
+          <div className="text-text-muted-v4 text-xs font-medium uppercase tracking-wider">Awaiting access delivery</div>
           <div className="text-2xl font-bold text-amber-400 mt-1">{setupNeededCount}</div>
         </PanelCard>
         <PanelCard className="p-4">
-          <div className="text-text-muted-v4 text-xs font-medium uppercase tracking-wider">SSH Key / Firewall Ready</div>
+          <div className="text-text-muted-v4 text-xs font-medium uppercase tracking-wider">With public IP</div>
           <div className="text-2xl font-bold text-signal mt-1">
             {services.filter((s) => Boolean(s.ip_address || s.ip)).length}
           </div>
@@ -453,7 +460,7 @@ export default function ServicesManagementPage() {
             { id: 'all', label: 'All' },
             { id: 'active', label: 'Active' },
             { id: 'stopped', label: 'Stopped' },
-            { id: 'setup', label: 'Awaiting Setup' },
+            { id: 'setup', label: 'Awaiting access' },
           ] as const).map((tab) => (
             <button
               key={tab.id}
@@ -469,7 +476,7 @@ export default function ServicesManagementPage() {
         <div className="w-full sm:w-64">
           <input
             type="text"
-            placeholder="Search hostname, IPv4, plan..."
+            placeholder="Search plan, hostname, or product..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-ink px-3 py-1.5 text-xs rounded-lg border border-hairline text-text-primary-v4 focus:outline-none focus:border-signal"
@@ -491,16 +498,16 @@ export default function ServicesManagementPage() {
       ) : filteredServices.length === 0 ? (
         <div className="text-center py-12 border border-hairline rounded-xl bg-ink-surface">
           <Server className="w-12 h-12 text-text-muted-v4 mx-auto mb-3 opacity-50" />
-          <h3 className="text-lg font-bold text-text-primary-v4">No dedicated systems found</h3>
+          <h3 className="text-lg font-bold text-text-primary-v4">No services found</h3>
           <p className="text-text-secondary-v4 text-sm mt-1 mb-5">
-            Deploy a new server or connect an existing bare-metal / manual server.
+            Purchase a plan, or connect an existing server if this account needs a manual host record.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <button onClick={() => setByoOpen(true)} className="v4-btn-secondary px-4 py-2 text-xs">
               Connect Manual / BYO Server
             </button>
             <Link href="/vaulthost/pricing" className="v4-btn-primary px-4 py-2 text-xs">
-              Deploy Managed Server
+              Browse products
             </Link>
           </div>
         </div>
@@ -514,11 +521,16 @@ export default function ServicesManagementPage() {
             const vcpuLabel = svc.specs_json?.vcpu ? `${svc.specs_json.vcpu} vCPU` : svc.specs?.cpu || 'Managed CPU';
             const ramLabel = svc.specs_json?.ram_gb ? `${svc.specs_json.ram_gb} GB RAM` : svc.specs?.ram || 'NVMe Tier';
             const diskLabel = svc.specs_json?.disk_gb ? `${svc.specs_json.disk_gb} GB NVMe` : svc.specs?.storage || 'Dedicated Disk';
-            const hostLabel = svc.hostname || svc.domain || 'Unassigned hostname';
-            const renewStr = svc.next_renewal_at || svc.renewal_date;
             const kind = customerServiceKind(svc);
+            const desk = serviceProductDesk({ ...svc, id: svc.id });
             const compute = kind === 'compute';
+            const hostLabel = svc.hostname || svc.domain || (compute || desk.usesHostLogin ? 'Unassigned hostname' : desk.label);
+            const renewStr = svc.next_renewal_at || svc.renewal_date;
             const powerLive = serviceCapabilities(svc as unknown as Record<string, unknown>).powerLive;
+            const displayStatus =
+              !desk.usesHostLogin && (svc.status === 'pending_provisioning' || svc.status === 'provisioning')
+                ? 'ready'
+                : svc.status;
 
             return (
               <PanelCard key={svc.id} className="p-0 overflow-hidden">
@@ -531,27 +543,28 @@ export default function ServicesManagementPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
-                          href={`/portal/service/${svc.id}`}
+                          href={desk.serviceHref(svc.id)}
                           className="text-base font-bold text-text-primary-v4 hover:text-signal transition-colors truncate"
                         >
                           {svc.plan_name}
                         </Link>
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                          svc.status === 'active' || svc.status === 'running'
+                          displayStatus === 'active' || displayStatus === 'running' || displayStatus === 'ready'
                             ? 'bg-green-500/10 text-green-400 border border-green-500/20'
-                            : svc.status === 'stopped' || svc.status === 'suspended'
+                            : displayStatus === 'stopped' || displayStatus === 'suspended'
                             ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                             : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
                         }`}>
-                          {svc.status}
+                          {displayStatus}
                         </span>
-                        {svc.provisioning_mode === 'manual' && (
+                        {compute && svc.provisioning_mode === 'manual' && (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-signal/10 text-signal border border-signal/20">
                             Manual / BYO
                           </span>
                         )}
                       </div>
                       <p className="text-text-secondary-v4 text-xs mt-0.5 truncate font-mono">{hostLabel}</p>
+                      {compute ? (
                       <div className="flex flex-wrap items-center gap-2 mt-2">
                         {ip ? (
                           <>
@@ -572,6 +585,9 @@ export default function ServicesManagementPage() {
                           </span>
                         )}
                       </div>
+                      ) : (
+                        <p className="text-[11px] text-text-muted-v4 mt-2">{desk.label} desk</p>
+                      )}
                     </div>
                   </div>
 
@@ -593,7 +609,7 @@ export default function ServicesManagementPage() {
                   </div>
                   ) : (
                     <p className="text-xs text-text-secondary-v4 w-full lg:w-[30%]">
-                      {kind === 'domain' ? 'Domain registration' : 'Email mailboxes'}
+                      {desk.label}
                     </p>
                   )}
 
@@ -649,10 +665,10 @@ export default function ServicesManagementPage() {
                       </button>
                     ) : null}
                     <Link
-                      href={`/portal/service/${svc.id}`}
+                      href={desk.serviceHref(svc.id)}
                       className="px-3.5 py-1.5 v4-btn-primary rounded-lg text-xs font-semibold"
                     >
-                      {svc.setup_status === 'awaiting_activation' ? 'View purchase' : 'Manage System'}
+                      {svc.setup_status === 'awaiting_activation' ? 'View purchase' : `Open ${desk.label}`}
                     </Link>
                   </div>
                 </div>

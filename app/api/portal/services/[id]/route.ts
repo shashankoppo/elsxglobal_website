@@ -165,6 +165,7 @@ async function assembleServiceDetail(
       osTemplate: asText(service.os_template) || null,
       ipAddress: asText(service.ip_address) || null,
       ipv6Address: asText(service.ipv6_address) || null,
+      controlPanelUrl: asText(service.control_panel_url) || null,
       sshPort: Number(service.ssh_port || 22) || 22,
       sshUser: showSecrets ? asText(service.username) || 'root' : 'root',
       sshPublicKeySaved: Boolean(asText(service.ssh_public_key)),
@@ -181,7 +182,9 @@ async function assembleServiceDetail(
           ? 'Domain record; no server login'
           : isDomainServiceRecord(service) && credentials === 'awaiting_credentials'
             ? 'Waiting for registrar or staff to complete registration'
-            : credentialStateLabel(credentials),
+            : credentials === 'not_applicable'
+              ? 'This product is operated from its desk. No server login is issued.'
+              : credentialStateLabel(credentials),
       login: showSecrets ? access.login || asText(service.username) || null : null,
       password: showSecrets ? access.password || null : null,
       consoleLogin: showSecrets ? consoleAccess.login || null : null,

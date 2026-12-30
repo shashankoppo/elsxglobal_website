@@ -10,6 +10,7 @@ import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs } from '@/components/console/ConsoleKit';
 import { DomainControls } from '@/components/domains/domain-controls';
 import { customerServiceKind, customerServiceSituation } from '@/lib/portal/customerServiceSituation';
+import { serviceProductDesk } from '@/lib/portal/serviceProductDesk';
 import {
   Copy, Check, ExternalLink, Eye, EyeOff, Loader2, RefreshCw, Server,
 } from 'lucide-react';
@@ -45,6 +46,7 @@ type ServiceDetail = {
     osTemplate: string | null;
     ipAddress: string | null;
     ipv6Address: string | null;
+    controlPanelUrl: string | null;
     sshPort: number;
     sshUser: string;
     sshPublicKeySaved: boolean;
@@ -311,7 +313,7 @@ export default function ServiceDetailPage() {
       <div className="space-y-6">
         <ConsolePageHeader
           title={detail.order.planName}
-          description="This is a purchase. A server record appears after payment is recorded and the service is created."
+          description="This is a purchase. The matching product record appears after payment is recorded."
           breadcrumbs={[
             { href: '/portal/service', label: 'My services' },
             { label: 'Purchase' },
@@ -346,6 +348,7 @@ export default function ServiceDetailPage() {
     : '';
   const metricsAvailable = metrics?.available === true;
   const kind = customerServiceKind(svc);
+  const desk = serviceProductDesk({ ...svc, id: svc.id });
   const situation = customerServiceSituation({
     kind,
     status: svc.status,
@@ -390,7 +393,7 @@ export default function ServiceDetailPage() {
           { label: 'Status', value: svc.status },
           { label: 'Renews', value: svc.renewsLabel },
           { label: 'Billing', value: svc.billingCycle },
-          { label: 'Kind', value: kind },
+          { label: 'Product', value: desk.label },
         ]}
       />
 
@@ -398,7 +401,7 @@ export default function ServiceDetailPage() {
         items={[
           { label: 'Overview', active: deskTab === 'overview', onClick: () => setDeskTab('overview') },
           ...(situation.showServerAccess ? [{ label: 'Access', active: deskTab === 'access', onClick: () => setDeskTab('access') }] : []),
-          ...((situation.showRegistrar || situation.showMailboxes || situation.showDns)
+          ...((situation.showRegistrar || situation.showMailboxes || situation.showDns || situation.showCertificate)
             ? [{ label: kind === 'domain' ? 'Registrar' : 'Network', active: deskTab === 'network', onClick: () => setDeskTab('network') }]
             : []),
           ...(situation.showHostTools ? [{ label: 'Host tools', active: deskTab === 'host', onClick: () => setDeskTab('host') }] : []),
@@ -410,16 +413,32 @@ export default function ServiceDetailPage() {
       {deskTab === 'overview' ? (
       <section className="v4-panel rounded-2xl p-6 space-y-4">
         <h2 className="text-sm font-semibold text-text-primary-v4 flex items-center gap-2">
-          <Server className="h-4 w-4 text-signal" /> {kind === 'domain' ? 'Domain' : kind === 'email' ? 'Email service' : 'Server'}
+          <Server className="h-4 w-4 text-signal" /> {desk.label}
         </h2>
         <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
           <Info label="Plan" value={svc.planName} />
           <Info label="Status" value={svc.status} />
-          <Info label={kind === 'domain' ? 'Domain' : 'Hostname'} value={svc.hostname || svc.domain || 'Assigned after staff delivery'} />
+          <Info label={kind === 'domain' ? 'Domain' : kind === 'compute' || kind === 'hosting' || kind === 'wordpress' ? 'Hostname' : 'Account record'} value={svc.hostname || svc.domain || (kind === 'compute' ? 'Assigned after staff delivery' : 'Not required for this product')} />
           <Info label="Renews" value={svc.renewsLabel} />
           {kind === 'compute' ? <Info label="Operating system" value={svc.osTemplate || 'Chosen when the server is saved'} /> : null}
           {kind === 'compute' ? <Info label="Plan size" value={`${svc.allocation.vcpu} · ${svc.allocation.ram} · ${svc.allocation.disk}`} /> : null}
+          {situation.showAssignedIp ? <Info label="Assigned IPv4" value={svc.ipAddress || 'Not assigned yet'} /> : null}
+          {desk.usesPanel && svc.controlPanelUrl ? <Info label="Panel" value={svc.controlPanelUrl} /> : null}
         </dl>
+        {desk.portalHref !== `/portal/service/${svc.id}` && kind !== 'domain' ? (
+          <div className="flex flex-wrap gap-2">
+            <Link href={desk.portalHref} className="console-btn" data-variant="primary">
+              Open {desk.label} desk
+            </Link>
+            {kind === 'email' ? <Link href="/portal/email" className="console-btn">Mailbox desk</Link> : null}
+          </div>
+        ) : kind === 'email' ? (
+          <Link href="/portal/email" className="console-btn" data-variant="primary">Open mailbox desk</Link>
+        ) : kind === 'backup' ? (
+          <Link href={`/portal/support?service=${encodeURIComponent(svc.id)}`} className="console-btn" data-variant="primary">Confirm backup coverage</Link>
+        ) : kind === 'ssl' ? (
+          <p className="text-sm text-text-secondary-v4">Save a hostname on this record, then request a certificate from the Network tab. Issuance uses the configured hosting panel.</p>
+        ) : null}
         <details className="rounded-xl border border-hairline bg-ink p-3">
           <summary className="cursor-pointer text-xs text-text-secondary-v4">Record identifiers</summary>
           <dl className="mt-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
@@ -471,13 +490,13 @@ export default function ServiceDetailPage() {
         <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
           <Info label="Delivery state" value={detail.credentials.state.replace(/_/g, ' ')} />
           <CopyField
-            label="Server login (SSH/RDP)"
+            label={kind === 'compute' ? 'Server login (SSH/RDP)' : 'Panel or service login'}
             value={detail.credentials.login || 'Not saved'}
             copied={copied === 'login'}
             onCopy={detail.credentials.login ? () => copy(detail.credentials.login || '', 'login') : undefined}
           />
           <div className="rounded-xl border border-hairline bg-ink p-3">
-            <p className="text-[10px] uppercase tracking-wider text-text-muted-v4 font-semibold">Server password (SSH/RDP)</p>
+            <p className="text-[10px] uppercase tracking-wider text-text-muted-v4 font-semibold">{kind === 'compute' ? 'Server password (SSH/RDP)' : 'Panel or service password'}</p>
             <div className="mt-1 flex items-center gap-2">
               <p className="font-mono text-sm break-all">
                 {detail.credentials.password ? (showPassword ? detail.credentials.password : '••••••••') : 'Not saved'}
@@ -494,20 +513,25 @@ export default function ServiceDetailPage() {
               ) : null}
             </div>
           </div>
+          {kind === 'compute' ? (
           <CopyField
             label="Static IPv4"
             value={svc.ipAddress || STATIC_IP_ABSENT}
             copied={copied === 'ip'}
             onCopy={svc.ipAddress ? () => copy(svc.ipAddress || '', 'ip') : undefined}
           />
-          <Info label="SSH user" value={`${svc.sshUser} · port ${svc.sshPort}`} />
-          {sshCmd ? (
+          ) : null}
+          {kind === 'compute' ? <Info label="SSH user" value={`${svc.sshUser} · port ${svc.sshPort}`} /> : null}
+          {kind === 'compute' ? (sshCmd ? (
             <CopyField label="SSH command" value={sshCmd} copied={copied === 'ssh'} onCopy={() => copy(sshCmd, 'ssh')} />
           ) : (
             <Info label="SSH command" value="Available after a static IPv4 is saved" />
-          )}
+          )) : null}
+          {kind !== 'compute' && svc.controlPanelUrl ? (
+            <CopyField label="Panel URL" value={svc.controlPanelUrl} copied={copied === 'panel'} onCopy={() => copy(svc.controlPanelUrl || '', 'panel')} />
+          ) : null}
         </dl>
-        {detail.credentials.consoleLogin || detail.credentials.consolePassword ? (
+        {kind === 'compute' && (detail.credentials.consoleLogin || detail.credentials.consolePassword) ? (
           <div className="space-y-2">
             <h3 className="text-xs font-semibold text-text-primary-v4">Web console login</h3>
             <p className="text-xs text-text-secondary-v4">Use these to sign in to the browser console. They are separate from the server login.</p>
@@ -542,6 +566,8 @@ export default function ServiceDetailPage() {
         {detail.credentials.notes ? (
           <p className="text-xs text-text-secondary-v4 whitespace-pre-wrap">{detail.credentials.notes}</p>
         ) : null}
+        {kind === 'compute' ? (
+          <>
         {!detail.console.url ? (
           <p className="text-xs text-text-muted-v4">
             {detail.console.reason || 'This server does not have a browser console session yet.'}
@@ -554,10 +580,16 @@ export default function ServiceDetailPage() {
         <Link href={detail.links.console} className="inline-flex text-sm text-signal">
           Open console desk
         </Link>
+          </>
+        ) : svc.controlPanelUrl ? (
+          <a href={svc.controlPanelUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-signal">
+            Open panel <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        ) : null}
       </section>
       ) : null}
 
-      {deskTab === 'network' && (situation.showMailboxes || situation.showDns) ? (
+      {deskTab === 'network' && (situation.showMailboxes || situation.showDns || situation.showCertificate) ? (
       <section className="v4-panel rounded-2xl p-6 space-y-4">
         <h2 className="text-sm font-semibold text-text-primary-v4">Mailbox, DNS, and certificate</h2>
         <p className="text-sm text-text-secondary-v4">
@@ -604,6 +636,7 @@ export default function ServiceDetailPage() {
               </button>
             </form>
             ) : null}
+            {situation.showCertificate ? (
             <button
               type="button"
               disabled={hostActionBusy}
@@ -612,6 +645,7 @@ export default function ServiceDetailPage() {
             >
               Request certificate
             </button>
+            ) : null}
             {situation.showMailboxes && (detail.hostInventory?.mailboxes || []).length > 0 ? (
               <ul className="space-y-2 text-sm">
                 {(detail.hostInventory?.mailboxes || []).map((row) => (

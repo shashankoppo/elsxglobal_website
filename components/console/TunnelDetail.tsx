@@ -4,10 +4,20 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { ConnectorSetup } from '@/components/console/ConnectorSetup';
+import { TunnelRunbook } from '@/components/console/TunnelRunbook';
 import { ConsoleChip } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs } from '@/components/console/ConsoleKit';
 import { DeskCode, DeskField, DeskNotice, deskError, deskInput } from '@/components/console/DeskKit';
 import { formatBytes, type TunnelRoute } from '@/lib/tunnel/routes';
+
+export type TunnelReplica = {
+  id: string;
+  hostname: string;
+  version: string;
+  platform: string;
+  ip: string;
+  connectedAt: string;
+};
 
 export type TunnelExtra = {
   id: string;
@@ -21,7 +31,10 @@ export type TunnelExtra = {
   bytesIn: number;
   bytesOut: number;
   connections: number;
-  live: { online: boolean; clients: number; streams: number };
+  live: { online: boolean; clients: number; streams: number; replicas?: number };
+  publicUrl?: string;
+  replicas?: TunnelReplica[];
+  health?: string;
 };
 
 type Detail = {
@@ -30,7 +43,7 @@ type Detail = {
   apps: Array<{ id: string; name: string; kind: string }>;
 };
 
-type Tab = 'overview' | 'routes' | 'access' | 'setup' | 'activity';
+type Tab = 'overview' | 'hostnames' | 'private' | 'connectors' | 'access' | 'setup' | 'activity';
 
 export function TunnelDetail({
   id,
@@ -76,6 +89,8 @@ export function TunnelDetail({
     setNotice('');
     setForm({ description: '', target, protocol });
     void load();
+    const timer = window.setInterval(() => { void load(); }, 5000);
+    return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -112,6 +127,15 @@ export function TunnelDetail({
   const t = data.tunnel;
   const app = data.apps.find((a) => a.id === t.accessAppId);
   const unit = `vh-tunnel-${name}`.slice(0, 60);
+  const publicRoutes = routes.filter((r) => r.path);
+  const privateRoutes = routes.filter((r) => !r.path);
+  const health = t.health || (t.paused ? 'Paused' : t.live.online ? 'Healthy' : t.lastSeenAt ? 'Down' : 'Inactive');
+  const replicas = t.replicas || [];
+
+  const saveRoutes = (next: TunnelRoute[]) => {
+    setRoutes(next);
+    void act('routes', { routes: next }, 'Routes saved.');
+  };
 
   return (
     <div className="space-y-4">
@@ -119,10 +143,12 @@ export function TunnelDetail({
         items={(
           [
             ['overview', 'Overview'],
-            ['routes', `Routes (${t.routes.length + 1})`],
+            ['hostnames', `Public hostnames (${publicRoutes.length + 1})`],
+            ['private', `Private routes (${privateRoutes.length})`],
+            ['connectors', `Connectors (${replicas.length || t.live.replicas || 0})`],
             ['access', 'Access'],
-            ['setup', 'Connector'],
-            ['activity', 'Activity'],
+            ['setup', 'Install'],
+            ['activity', 'Logs'],
           ] as Array<[Tab, string]>
         ).map(([key, label]) => ({ label, active: tab === key, onClick: () => setTab(key) }))}
       />
@@ -133,9 +159,12 @@ export function TunnelDetail({
         <div className="space-y-4">
           <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
             {[
-              ['Connector', t.paused ? 'Paused' : t.live.online ? 'Online' : 'Offline'],
+              ['Status', health],
+              ['Replicas', String(t.live.replicas || replicas.length || (t.live.online ? 1 : 0))],
+              ['Public URL', t.publicUrl || '—'],
               ['Host', t.connector.hostname || '—'],
               ['Platform', t.connector.platform || '—'],
+              ['Connector version', t.connector.version || '—'],
               ['Last seen', t.lastSeenAt ? new Date(t.lastSeenAt).toLocaleString() : 'Never'],
               ['Clients now', String(t.live.clients)],
               ['Open streams', String(t.live.streams)],
@@ -149,6 +178,14 @@ export function TunnelDetail({
               </div>
             ))}
           </dl>
+          {t.publicUrl ? (
+            <div className="flex flex-wrap gap-2">
+              <a className="inline-flex" href={t.publicUrl} target="_blank" rel="noreferrer">
+                <ConsoleBtn>Open public URL</ConsoleBtn>
+              </a>
+              <DeskCode label="Public URL" value={t.publicUrl} />
+            </div>
+          ) : null}
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void act('update', form, 'Tunnel settings saved.'); }}>
             <DeskField label="Local target">
               <input className={deskInput} value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} />
@@ -176,36 +213,82 @@ export function TunnelDetail({
         </div>
       ) : null}
 
-      {tab === 'routes' ? (
+      {tab === 'hostnames' ? (
         <div className="space-y-3">
-          <p className="text-xs text-text-secondary-v4">One connector can publish several services on its network.</p>
+          <p className="text-xs text-text-secondary-v4">Publish a browser URL for a local HTTP service. The catch-all hostname sends unmatched paths to the default target. A path such as /api sends matching public requests to that service.</p>
           <div className="flex items-center justify-between rounded-lg border border-hairline px-3 py-2 text-xs">
-            <span className="font-mono text-text-primary-v4">default</span>
+            <span className="font-mono text-text-primary-v4">{t.publicUrl || 'public URL'} · catch-all /</span>
             <span className="font-mono text-text-secondary-v4">{target}</span>
           </div>
-          {routes.map((r, i) => (
-            <div key={i} className="grid grid-cols-[1fr_1.4fr_90px_auto] items-end gap-2">
-              <DeskField label="Name"><input className={deskInput} value={r.name} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, name: e.target.value.toLowerCase() } : x)))} /></DeskField>
-              <DeskField label="Host"><input className={deskInput} value={r.host} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, host: e.target.value } : x)))} /></DeskField>
-              <DeskField label="Port"><input className={deskInput} inputMode="numeric" value={r.port || ''} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, port: Number(e.target.value.replace(/\D/g, '')) } : x)))} /></DeskField>
-              <ConsoleBtn aria-label={`Remove route ${r.name}`} onClick={() => setRoutes(routes.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></ConsoleBtn>
-            </div>
-          ))}
+          {publicRoutes.map((r) => {
+            const i = routes.findIndex((x) => x.name === r.name);
+            return (
+              <div key={r.name || i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.2fr_80px_1fr_auto] items-end">
+                <DeskField label="Name"><input className={deskInput} value={r.name} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, name: e.target.value.toLowerCase() } : x)))} /></DeskField>
+                <DeskField label="Host"><input className={deskInput} value={r.host} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, host: e.target.value } : x)))} /></DeskField>
+                <DeskField label="Port"><input className={deskInput} inputMode="numeric" value={r.port || ''} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, port: Number(e.target.value.replace(/\D/g, '')) } : x)))} /></DeskField>
+                <DeskField label="Path"><input className={deskInput} value={r.path || ''} placeholder="/api" onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, path: e.target.value } : x)))} /></DeskField>
+                <ConsoleBtn aria-label={`Remove hostname ${r.name}`} onClick={() => setRoutes(routes.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></ConsoleBtn>
+              </div>
+            );
+          })}
           <div className="flex flex-wrap gap-2">
-            <ConsoleBtn onClick={() => setRoutes([...routes, { name: '', host: '127.0.0.1', port: 0 }])}><Plus className="h-3.5 w-3.5" /> Add route</ConsoleBtn>
+            <ConsoleBtn onClick={() => setRoutes([...routes, { name: '', host: '127.0.0.1', port: 0, path: '/app' }])}><Plus className="h-3.5 w-3.5" /> Add public hostname</ConsoleBtn>
+            <ConsoleBtn variant="primary" disabled={busy} onClick={() => void act('routes', { routes }, 'Public hostnames saved.')}>Save hostnames</ConsoleBtn>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'private' ? (
+        <div className="space-y-3">
+          <p className="text-xs text-text-secondary-v4">Private routes stay off the public URL. A client connector on another machine opens them locally, the same way a private TCP service is reached.</p>
+          {privateRoutes.map((r) => {
+            const i = routes.findIndex((x) => x.name === r.name);
+            return (
+              <div key={r.name || i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.2fr_80px_auto] items-end">
+                <DeskField label="Name"><input className={deskInput} value={r.name} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, name: e.target.value.toLowerCase() } : x)))} /></DeskField>
+                <DeskField label="Host"><input className={deskInput} value={r.host} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, host: e.target.value } : x)))} /></DeskField>
+                <DeskField label="Port"><input className={deskInput} inputMode="numeric" value={r.port || ''} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, port: Number(e.target.value.replace(/\D/g, '')) } : x)))} /></DeskField>
+                <ConsoleBtn aria-label={`Remove route ${r.name}`} onClick={() => setRoutes(routes.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></ConsoleBtn>
+              </div>
+            );
+          })}
+          <div className="flex flex-wrap gap-2">
+            <ConsoleBtn onClick={() => setRoutes([...routes, { name: '', host: '127.0.0.1', port: 0 }])}><Plus className="h-3.5 w-3.5" /> Add private route</ConsoleBtn>
             {[['ssh', 22], ['postgres', 5432], ['rdp', 3389]].filter(([n]) => !routes.some((r) => r.name === n)).map(([n, p]) => (
               <ConsoleBtn key={n} onClick={() => setRoutes([...routes, { name: String(n), host: '127.0.0.1', port: Number(p) }])}>+ {n}</ConsoleBtn>
             ))}
-            <ConsoleBtn variant="primary" disabled={busy} onClick={() => void act('routes', { routes }, 'Routes saved.')}>Save routes</ConsoleBtn>
+            <ConsoleBtn variant="primary" disabled={busy} onClick={() => saveRoutes(routes)}>Save private routes</ConsoleBtn>
           </div>
+        </div>
+      ) : null}
+
+      {tab === 'connectors' ? (
+        <div className="space-y-3">
+          <p className="text-xs text-text-secondary-v4">Each replica is a connector process using this tunnel token. Run the install command on another origin host to add a replica. Up to 8 replicas share the same routes.</p>
+          {replicas.length ? (
+            <ul className="divide-y divide-hairline text-xs">
+              {replicas.map((replica) => (
+                <li key={replica.id} className="grid grid-cols-2 gap-2 py-2 sm:grid-cols-4">
+                  <span className="font-mono text-text-primary-v4">{replica.id}</span>
+                  <span>{replica.hostname || '—'}</span>
+                  <span>{replica.platform || '—'}</span>
+                  <span className="text-text-muted-v4">{replica.version || '—'} · {replica.connectedAt ? new Date(replica.connectedAt).toLocaleString() : '—'}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ConsoleEmpty title="No connector replicas" hint="Install the connector on the origin machine. Status becomes Healthy when a replica checks in." />
+          )}
+          <ConsoleBtn onClick={() => setTab('setup')}>Add a replica</ConsoleBtn>
         </div>
       ) : null}
 
       {tab === 'access' ? (
         <div className="space-y-4">
-          <DeskField label="Who can connect" hint="Attach a Zero Trust application to require its policies for every connection.">
+          <DeskField label="Who can connect" hint="Leave public for the browser URL. Attach a Zero Trust application to require sign-in before the tunnel will answer.">
             <select className={deskInput} value={t.accessAppId || ''} disabled={busy} onChange={(e) => void act('access', { appId: e.target.value || null }, 'Access updated.')}>
-              <option value="">Anyone with the client key</option>
+              <option value="">Public URL, plus private client key</option>
               {data.apps.map((a) => <option key={a.id} value={a.id}>Zero Trust: {a.name}</option>)}
             </select>
           </DeskField>
@@ -235,10 +318,15 @@ export function TunnelDetail({
       ) : null}
 
       {tab === 'setup' ? (
-        <div className="space-y-3">
-          {!token ? <DeskNotice tone="warn">The connector token is shown only once. Rotate the token if you no longer have it.</DeskNotice> : null}
-          <ConnectorSetup mode="tunnel" unit={unit} env={{ VH_TUNNEL: id, VH_TOKEN: token || '<connector token>' }} />
-        </div>
+        <TunnelRunbook
+          tunnelId={id}
+          name={name}
+          token={token}
+          publicUrl={t.publicUrl || ''}
+          online={t.live.online}
+          paused={t.paused}
+          target={target}
+        />
       ) : null}
 
       {tab === 'activity' ? (

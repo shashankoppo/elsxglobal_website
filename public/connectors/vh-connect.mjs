@@ -3,6 +3,7 @@
 //   tunnel   Publish local services through a private tunnel.
 //   connect  Reach a tunnel's services from this machine.
 //   gateway  Protect a web application with Zero Trust access.
+import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
@@ -20,6 +21,13 @@ for (let i = 0; i < rest.length; i += 1) {
   else {
     args[key] = next;
     i += 1;
+  }
+}
+const configPath = args.config || process.env.VH_CONFIG || '';
+if (configPath) {
+  const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  for (const [key, value] of Object.entries(cfg || {})) {
+    if (args[key] === undefined && value != null) args[key] = String(value);
   }
 }
 const opt = (key, fallback = '') => args[key] || process.env[`VH_${key.toUpperCase().replace(/-/g, '_')}`] || fallback;
@@ -129,6 +137,18 @@ async function poll(headers, onData, l) {
       delay = Math.min(delay * 2, 30000);
     }
   }
+}
+
+async function status() {
+  const headers = { authorization: `Bearer ${need('token')}`, 'x-vh-tunnel': need('tunnel'), 'x-vh-peer': crypto.randomBytes(12).toString('hex'), 'x-vh-side': 'origin' };
+  const probe = await call('/api/tunnel-relay', headers, { op: 'probe', info }).catch((e) => {
+    console.error(e.message);
+    process.exit(1);
+  });
+  const health = probe.paused ? 'Paused' : probe.online ? 'Healthy' : 'Down';
+  console.log(`tunnel ${probe.name} ${health}`);
+  console.log(`replicas ${probe.replicas || 0}`);
+  for (const r of probe.routes || []) console.log(`  ${r.name} -> ${r.host}:${r.port}${r.path ? ` path ${r.path}` : ''}`);
 }
 
 async function tunnel() {
@@ -628,10 +648,11 @@ async function gateway() {
   server.listen(port, bindHost, () => log(`protecting ${cfg.app.name} on ${bindHost}:${port} -> ${cfg.app.originUrl}`));
 }
 
-const modes = { tunnel, connect, gateway };
+const modes = { tunnel, connect, gateway, status };
 if (!modes[mode]) {
   console.log(`VaultHost connector ${VERSION}
-  tunnel   --tunnel <id> --token <token>
+  tunnel   --tunnel <id> --token <token> [--config vh-connect.json]
+  status   --tunnel <id> --token <token>
   connect  --tunnel <id> (--key <key> | --session <session> | --client-id <id> --client-secret <secret>) [--route <name> --port <port>]
   gateway  --token <token> [--port 8787] [--bind 127.0.0.1] [--trust-proxy] [--country-header cf-ipcountry]`);
   process.exit(mode ? 2 : 0);

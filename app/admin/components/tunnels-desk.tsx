@@ -31,6 +31,28 @@ export function TunnelsDesk({ showToast }: { showToast: (t: 'success' | 'error',
   const [adapterTitle, setAdapterTitle] = useState('FRP ingress');
   const [adapterDetail, setAdapterDetail] = useState('');
   const [detailRow, setDetailRow] = useState<AdminTunnel | null>(null);
+  const [managing, setManaging] = useState(false);
+
+  const manageTunnel = async (verb: 'pause' | 'resume' | 'revoke') => {
+    if (!selectedId) return;
+    if (verb === 'revoke' && !window.confirm('Revoke this tunnel? The connector token will stop working.')) return;
+    setManaging(true);
+    try {
+      const res = await adminFetch('manage-tunnel', { tunnelId: selectedId, verb });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('error', adminApiError(json, 'The tunnel could not be updated.'));
+        return;
+      }
+      showToast('success', verb === 'revoke' ? 'Tunnel revoked.' : verb === 'pause' ? 'Tunnel paused.' : 'Tunnel resumed.');
+      if (verb === 'revoke') setSelectedId(null);
+      await loadInventory();
+    } catch {
+      showToast('error', 'The tunnel could not be updated.');
+    } finally {
+      setManaging(false);
+    }
+  };
 
   const selected = detailRow && detailRow.id === selectedId
     ? detailRow
@@ -231,6 +253,11 @@ export function TunnelsDesk({ showToast }: { showToast: (t: 'success' | 'error',
                   <div className="grid grid-cols-[7rem_1fr] gap-2"><dt className="text-text-muted-v4">Connected</dt><dd>{formatWhen(selected.connectedAt)}</dd></div>
                 </dl>
                 <p className="text-[12px] text-text-muted-v4">{selected.hostnameNote}</p>
+                <div className="flex flex-wrap gap-2 border-t border-hairline pt-2">
+                  <button type="button" className="console-btn" disabled={managing} onClick={() => void manageTunnel('pause')}>Pause</button>
+                  <button type="button" className="console-btn" disabled={managing} onClick={() => void manageTunnel('resume')}>Resume</button>
+                  <button type="button" className="console-btn" disabled={managing} onClick={() => void manageTunnel('revoke')}>Revoke</button>
+                </div>
                 <p className="text-[12px] text-text-muted-v4 border-t border-hairline pt-2">
                   Connector tokens are hashed after the customer sees them once at create. This desk never returns plaintext tokens or token hashes.
                 </p>

@@ -1,6 +1,6 @@
 /** Named services reachable through one tunnel connector. Client-safe. */
 
-export type TunnelRoute = { name: string; host: string; port: number };
+export type TunnelRoute = { name: string; host: string; port: number; path?: string };
 
 export const MAX_TUNNEL_ROUTES = 20;
 
@@ -12,7 +12,12 @@ export function parseRoute(input: unknown): TunnelRoute | null {
   if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(name) || name === 'default') return null;
   if (!/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/.test(host)) return null;
   if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
-  return { name, host, port };
+  const pathRaw = String(r.path || '').trim();
+  const path = pathRaw && pathRaw !== '/' ? pathRaw : undefined;
+  if (path && (!path.startsWith('/') || path.includes('..') || path.length > 80 || !/^\/[a-zA-Z0-9._~/-]*$/.test(path))) {
+    return null;
+  }
+  return path ? { name, host, port, path } : { name, host, port };
 }
 
 export function readRoutes(input: unknown): TunnelRoute[] {

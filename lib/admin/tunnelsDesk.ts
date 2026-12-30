@@ -114,7 +114,7 @@ export function staffTunnelsBackendCopy(probe: Pick<TunnelIngressProbe, 'configu
     fleet: false,
     title: 'FRP ingress is not configured',
     detail:
-      'Recorded tunnels are inventory only. The probe does not run until FRP_SERVER_URL is set. This desk does not invent a connector fleet, and it does not show customer tokens or hashes.',
+      'Recorded tunnels use the private relay until FRP_SERVER_URL is set. The probe does not run until FRP_SERVER_URL is set. This desk does not invent a connector fleet, and it does not show customer tokens or hashes.',
   };
 }
 

@@ -2,7 +2,8 @@ import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { err, ok } from '@/lib/core/api-response';
 import { callerMayOperateCloudOwner, listCloudDeskOwnerIds } from '@/lib/portal/cloudDeskAccess';
 import { isUuid, sanitizeProtocol, sanitizeTarget } from '@/lib/tunnel/inventory';
-import { dropClients, dropRelay, relayStats } from '@/lib/tunnel/relay';
+import { dropClients, dropRelay, listOrigins, relayStats } from '@/lib/tunnel/relay';
+import { relayPublicUrl } from '@/lib/tunnel/publicHttp';
 import { MAX_TUNNEL_ROUTES, parseRoute, readRoutes } from '@/lib/tunnel/routes';
 import { hashSecret, iso, logEvent, newSecret, one, sql } from '@/lib/zerotrust/db';
 
@@ -10,11 +11,12 @@ export const dynamic = 'force-dynamic';
 
 type Row = Record<string, unknown>;
 
-const SELECT = `id, user_id, name, description, routes, paused, access_app_id, client_prefix, last_seen_at,
+const SELECT = `id, user_id, name, subdomain, protocol, target, description, routes, paused, access_app_id, client_prefix, last_seen_at,
   connector_info, bytes_in, bytes_out, connections`;
 
 function view(r: Row) {
   const live = relayStats(String(r.id));
+  const subdomain = String(r.subdomain || r.name || '');
   return {
     id: String(r.id),
     description: String(r.description || ''),
@@ -27,7 +29,10 @@ function view(r: Row) {
     bytesIn: Number(r.bytes_in) || 0,
     bytesOut: Number(r.bytes_out) || 0,
     connections: Number(r.connections) || 0,
+    publicUrl: subdomain ? relayPublicUrl(subdomain) : '',
     live,
+    replicas: listOrigins(String(r.id)),
+    health: r.paused === true ? 'Paused' : live.online ? 'Healthy' : r.last_seen_at ? 'Down' : 'Inactive',
   };
 }
 

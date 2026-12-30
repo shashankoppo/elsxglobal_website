@@ -5349,6 +5349,38 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'manage-tunnel') {
+      const { isUuid } = await import('@/lib/tunnel/inventory');
+      const { dropRelay } = await import('@/lib/tunnel/relay');
+      const tunnelId = typeof payload.tunnelId === 'string' ? payload.tunnelId.trim() : '';
+      const verb = String(payload.verb || '').trim().toLowerCase();
+      if (!isUuid(tunnelId)) return err('INVALID_TUNNEL', 'Tunnel id is not valid.', { status: 400 });
+      if (!['pause', 'resume', 'revoke'].includes(verb)) {
+        return err('BAD_REQUEST', 'Choose pause, resume, or revoke.', { status: 400 });
+      }
+      const { data: existing, error: existingError } = await supabaseAdmin
+        .from('cloud_tunnels')
+        .select('id, name')
+        .eq('id', tunnelId)
+        .maybeSingle();
+      if (existingError) return err('TUNNEL_MANAGE_FAILED', 'The tunnel could not be updated.', { status: 503 });
+      if (!existing) return err('NOT_FOUND', 'Tunnel not found.', { status: 404 });
+      if (verb === 'revoke') {
+        const { error: deleteError } = await supabaseAdmin.from('cloud_tunnels').delete().eq('id', tunnelId);
+        if (deleteError) return err('TUNNEL_MANAGE_FAILED', 'The tunnel was not revoked.', { status: 503 });
+        dropRelay(tunnelId);
+        return ok({ revoked: true, id: tunnelId });
+      }
+      const paused = verb === 'pause';
+      const { error: updateError } = await supabaseAdmin
+        .from('cloud_tunnels')
+        .update({ paused, status: paused ? 'offline' : 'provisioning' })
+        .eq('id', tunnelId);
+      if (updateError) return err('TUNNEL_MANAGE_FAILED', 'The tunnel could not be updated.', { status: 503 });
+      if (paused) dropRelay(tunnelId);
+      return ok({ id: tunnelId, paused });
+    }
+
     if (action === 'list-containers-inventory') {
       const { isUuid, MAX_WORKLOAD_ROWS, WORKLOAD_TABLE, probeOrchestrator } = await import('@/lib/containers/inventory');
       const {

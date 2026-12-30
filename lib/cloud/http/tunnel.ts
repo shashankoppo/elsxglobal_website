@@ -37,6 +37,7 @@ import {
 } from '@/lib/tunnel/inventory';
 import { generateTunnelToken, hashTunnelToken } from '@/lib/tunnel/tokens';
 import { dropRelay, originOnline } from '@/lib/tunnel/relay';
+import { relayPublicUrl } from '@/lib/tunnel/publicHttp';
 
 function resetRelay(id: string) {
   (globalThis as unknown as { __vhTunnelCache?: Map<string, unknown> }).__vhTunnelCache?.delete(id);
@@ -198,21 +199,26 @@ function mapTunnel(row: TunnelRow, probe: IngressProbe): Tunnel {
     name: row.name,
     status,
     statusLabel: relayed
-      ? 'Online'
+      ? 'Healthy'
       : probe.configured
         ? statusLabel(status, probe.configured, probe.reachable)
         : status === 'offline'
-          ? 'Offline'
-          : 'Waiting for connector',
+          ? 'Down'
+          : 'Inactive',
     protocol,
     subdomain,
     hostname:
-      protocol === 'tcp' || protocol === 'udp'
-        ? publicTunnelUrl(protocol, subdomain, tunnelBaseDomain(), row.remote_port)
-        : publicHostname(subdomain),
+      !probe.configured && protocol !== 'tcp' && protocol !== 'udp'
+        ? relayPublicUrl(subdomain).replace(/^https?:\/\//, '').replace(/\/$/, '')
+        : protocol === 'tcp' || protocol === 'udp'
+          ? publicTunnelUrl(protocol, subdomain, tunnelBaseDomain(), row.remote_port)
+          : publicHostname(subdomain),
     target: parsed?.target || row.target || '',
     localPort: parsed?.localPort || row.local_port || null,
-    publicUrl: publicTunnelUrl(protocol, subdomain, tunnelBaseDomain(), row.remote_port),
+    publicUrl:
+      !probe.configured && protocol !== 'tcp' && protocol !== 'udp'
+        ? relayPublicUrl(subdomain)
+        : publicTunnelUrl(protocol, subdomain, tunnelBaseDomain(), row.remote_port),
     tokenPrefix: row.token_prefix || null,
     tokenMasked: maskedToken(row.token_prefix),
     tokenHashed: Boolean(row.token_hash),

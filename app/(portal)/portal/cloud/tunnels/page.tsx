@@ -363,7 +363,7 @@ export default function TunnelsManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="VaultTunnel"
-        description="Reach private services without opening inbound ports. Run a connector beside the service and control who can connect."
+        description="Create a named tunnel, run the connector on the origin machine, then publish a public URL. Add routes, replicas, and access from this desk."
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { label: 'VaultTunnel' },
@@ -389,7 +389,7 @@ export default function TunnelsManagementPage() {
       <ConsoleStatStrip
         items={[
           { label: 'Tunnels', value: tunnels.length },
-          { label: 'Online', value: onlineCount, tone: onlineCount > 0 ? 'good' : undefined },
+          { label: 'Healthy', value: onlineCount, tone: onlineCount > 0 ? 'good' : undefined },
           {
             label: backend.relay ? 'Relay' : 'Ingress',
             value: backend.configured ? (backend.reachable ? 'Reachable' : 'Unreachable') : 'Not configured',
@@ -438,7 +438,7 @@ export default function TunnelsManagementPage() {
           ) : filtered.length === 0 ? (
             <ConsoleEmpty
               title={tunnels.length === 0 ? 'No tunnels yet' : 'No tunnels match this filter'}
-              hint="Create a named tunnel, copy the connector command, and run it beside the local service. The public URL comes online when the connector checks in."
+              hint="Create a named tunnel, copy the connector command, and run it beside the local service. The public URL becomes Healthy when the connector checks in."
               action={
                 <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
                   Create tunnel
@@ -460,7 +460,7 @@ export default function TunnelsManagementPage() {
                     <span className="text-xs font-semibold text-text-primary-v4">{tunnel.name}</span>
                     <span className={`text-[10px] font-mono ${statusTone(tunnel.status)}`}>{tunnel.statusLabel}</span>
                   </div>
-                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{backend.relay ? tunnel.target : tunnel.hostname}</p>
+                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{tunnel.publicUrl || tunnel.hostname || tunnel.target}</p>
                 </button>
               ))}
             </div>
@@ -469,7 +469,7 @@ export default function TunnelsManagementPage() {
 
         <div className="lg:col-span-8 space-y-4">
           {!selected && !loading ? (
-            <ConsoleEmpty title="Select a tunnel" hint="See routes, access, connector setup, and activity for a tunnel." />
+            <ConsoleEmpty title="Select a tunnel" hint="Install the connector, wait until it is Healthy, then open the public URL or add a public hostname." />
           ) : null}
 
           {selected ? (
@@ -486,9 +486,14 @@ export default function TunnelsManagementPage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {selected.publicUrl ? (
-                    <ConsoleBtn onClick={() => void copyText('public-url', selected.publicUrl)}>
-                      <Copy className="h-3.5 w-3.5" /> {copied === 'public-url' ? 'Copied' : 'Copy public URL'}
-                    </ConsoleBtn>
+                    <>
+                      <a href={selected.publicUrl} target="_blank" rel="noreferrer">
+                        <ConsoleBtn>Open public URL</ConsoleBtn>
+                      </a>
+                      <ConsoleBtn onClick={() => void copyText('public-url', selected.publicUrl)}>
+                        <Copy className="h-3.5 w-3.5" /> {copied === 'public-url' ? 'Copied' : 'Copy public URL'}
+                      </ConsoleBtn>
+                    </>
                   ) : null}
                   <ConsoleBtn onClick={() => void rotateToken()} disabled={busy}>
                     Rotate token
@@ -501,7 +506,7 @@ export default function TunnelsManagementPage() {
 
               {selected.status !== 'online' ? (
                 <p className="text-[11px] text-amber-200 leading-relaxed">
-                  Start the connector on the machine that hosts {selected.target || 'the local service'}. This tunnel comes online when that connector checks in. No inbound port is required.
+                  Start the connector on the machine that hosts {selected.target || 'the local service'}. This tunnel becomes Healthy when that connector checks in. No inbound port is required.
                 </p>
               ) : null}
 

@@ -1,7 +1,7 @@
 import { err, ok } from '@/lib/core/api-response';
 import { clientIpFromHeaders, consumeRateLimit } from '@/lib/http/rateLimit';
 import { sanitizeTarget } from '@/lib/tunnel/inventory';
-import { attachClient, attachOrigin, fromClient, hasOrigin, isOrigin, fromOrigin, originOnline, parseFrames, receive, takeCounters } from '@/lib/tunnel/relay';
+import { attachClient, attachOrigin, fromClient, isOrigin, fromOrigin, originOnline, parseFrames, receive, takeCounters, MAX_ORIGIN_REPLICAS, originCount, noteOrigin } from '@/lib/tunnel/relay';
 import { readRoutes } from '@/lib/tunnel/routes';
 import { hashSecret, logEvent, one, sameSecret, sql } from '@/lib/zerotrust/db';
 import { checkAccess, contextById } from '@/lib/zerotrust/runtime';
@@ -87,14 +87,28 @@ export async function POST(request: Request) {
     if (side === 'origin') {
       const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
       if (!token || !t.token_hash || !sameSecret(hashSecret(token), t.token_hash)) return deny();
+      const info = (body.info || {}) as Record<string, unknown>;
+      const originInfo = { version: str(info.version, 20), hostname: str(info.hostname), platform: str(info.platform, 20), ip };
+      if (op === 'probe') {
+        return ok({
+          name: t.name,
+          routes: routesFor(t),
+          online: originOnline(t.id),
+          replicas: originCount(t.id),
+          paused: Boolean(t.paused),
+        });
+      }
       if (t.paused) return err('PAUSED', 'This tunnel is paused.', { status: 423 });
-      if (op !== 'hello' && hasOrigin(t.id) && !isOrigin(t.id, peer)) {
-        return err('REPLACED', 'Another connector took over this tunnel.', { status: 409 });
+      if (!isOrigin(t.id, peer) && originCount(t.id) >= MAX_ORIGIN_REPLICAS) {
+        return err('BUSY', 'This tunnel already has the maximum number of connector replicas.', { status: 429 });
       }
       const fresh = attachOrigin(t.id, peer);
+      if (!isOrigin(t.id, peer)) {
+        return err('BUSY', 'This tunnel already has the maximum number of connector replicas.', { status: 429 });
+      }
+      noteOrigin(t.id, peer, originInfo);
       if (fresh) {
-        const info = (body.info || {}) as Record<string, unknown>;
-        await heartbeat(t, { version: str(info.version, 20), hostname: str(info.hostname), platform: str(info.platform, 20), ip });
+        await heartbeat(t, originInfo);
         await logEvent({ userId: t.user_id, tunnelId: t.id, kind: 'tunnel', outcome: 'info', actor: str(info.hostname), ip, detail: 'Connector came online' });
       } else {
         await heartbeat(t, null);
@@ -106,7 +120,7 @@ export async function POST(request: Request) {
       const routes = routesFor(t);
       if (op === 'hello') return ok({ name: t.name, routes });
       const frames = await receive(t.id, 'origin', peer);
-      if (!frames) return err('REPLACED', 'Another connector took over this tunnel.', { status: 409 });
+      if (!frames) return err('RESET', 'Reconnect this connector replica.', { status: 409 });
       return ok({ frames, routes });
     }
 

@@ -15,7 +15,7 @@ export default function VaultTunnelPage() {
       <PageHeroV4
         eyebrow="VaultTunnel"
         title={<>Tunnel inventory for this account. <span className="text-signal">Connector required.</span></>}
-        description="Create named tunnels, store a hashed token, and point a hostname at this deployment. Traffic moves only after your connector registers with the configured ingress. This is not a drop-in for a third-party tunnel client."
+        description="Create a named tunnel, run the connector on your origin, and publish a public URL from the portal. Traffic moves only after that connector checks in. This is VaultTunnel on this deployment, not a third-party tunnel network."
       />
 
       <section className="py-24 relative z-10">
@@ -75,8 +75,8 @@ export default function VaultTunnelPage() {
                   icon={<Server className="w-6 h-6 text-signal" />}
                 />
                 <PanelCard
-                  title="Run your connector"
-                  description="If FRP ingress is configured on this deployment, register with the token from the desk. Without ingress, the hostname does not carry traffic."
+                  title="Run the connector, then open the URL"
+                  description="Copy the install command from the portal, run it beside the local service, and wait until the tunnel is Healthy. The public URL then reaches that service."
                   icon={<Key className="w-6 h-6 text-signal" />}
                 />
               </div>
@@ -88,12 +88,12 @@ export default function VaultTunnelPage() {
               <div>
                 <h2 className="text-3xl font-light mb-6 v4-display">Connector notes</h2>
                 <p className="text-gray-400 mb-6">
-                  VaultTunnel on this site is the account desk plus optional FRP ingress. There is no published Vault CLI, no sample vaulttunnel.net hostname, and no third-party tunnel daemon on this page.
+                  The portal shows the install command for Linux, macOS, Windows, Docker, and Kubernetes. The connector is the VaultHost process served from this site. Optional FRP ingress can still publish a hostname when ops has configured it.
                 </p>
                 <ul className="list-disc list-inside text-gray-400 space-y-2 text-sm">
-                  <li>Download the FRP release from the public project page if your operator enabled ingress.</li>
+                  <li>Create the tunnel in the portal, then run the connector command on the origin machine.</li>
                   <li>Keep the one-time token off tickets and chat. The desk stores only the hash after create.</li>
-                  <li>Status stays inventory-only when ingress is not configured or not reachable.</li>
+                  <li>Add path routes, a replica connector, or Zero Trust access after the tunnel is Healthy.</li>
                 </ul>
                 <p className="mt-6 text-sm text-gray-500">Support: {CONTACT.email.support}</p>
                 <div className="mt-6 flex flex-wrap gap-4">

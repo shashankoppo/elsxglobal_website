@@ -271,6 +271,12 @@ export async function invoiceUnbilledUsage(
       continue;
     }
     invoiceIds.push(String(inv.id));
+    const { announceInvoiceOpened } = await import('@/lib/billing/lifecycleNotify');
+    await announceInvoiceOpened(admin, {
+      userId,
+      invoiceId: String(inv.id),
+      planName: productSummary || 'Usage',
+    }).catch(() => undefined);
 
     const ids = userRows.map((r) => r.id);
     await admin.from('usage_records').update({ invoiced: true }).in('id', ids);

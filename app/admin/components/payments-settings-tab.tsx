@@ -341,6 +341,15 @@ export function PaymentsTab() {
   useEffect(() => {
     setLoading(true);
     void fetchTransactions(debouncedQuery, statusFilter);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void fetchTransactions(debouncedQuery, statusFilter);
+    }, 20_000);
+    const onFocus = () => { void fetchTransactions(debouncedQuery, statusFilter); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [debouncedQuery, statusFilter, fetchTransactions]);
 
   const handleAction = async (tx: any, action: 'approve' | 'reject') => {
@@ -372,7 +381,7 @@ export function PaymentsTab() {
     return hay.includes(query.trim().toLowerCase());
   });
 
-  const txStatusColors: Record<string, string> = { success: 'bg-green-500/10 text-green-500 border-green-500/20', pending: 'bg-amber-500/10 text-amber-500 border-amber-500/20', failed: 'bg-red-500/10 text-red-500 border-red-500/20', initiated: 'bg-blue-500/10 text-blue-500 border-blue-500/20', refunded: 'bg-purple-500/10 text-purple-500 border-purple-500/20' };
+  const txStatusColors: Record<string, string> = { success: 'bg-green-500/10 text-green-500 border-green-500/20', captured: 'bg-green-500/10 text-green-500 border-green-500/20', pending: 'bg-amber-500/10 text-amber-500 border-amber-500/20', failed: 'bg-red-500/10 text-red-500 border-red-500/20', initiated: 'bg-blue-500/10 text-blue-500 border-blue-500/20', refunded: 'bg-purple-500/10 text-purple-500 border-purple-500/20' };
 
   const [openTx, setOpenTx] = useState<Row | null>(null);
   const desk = useDesk<Row>(visible, {
@@ -423,7 +432,7 @@ export function PaymentsTab() {
       </div>
       <DeskToolbar
         desk={desk} query={query} onQuery={setQuery} placeholder="Search order, email, gateway, status, or amount"
-        status={statusFilter} onStatus={setStatusFilter} statuses={['pending', 'initiated', 'approved', 'success', 'failed', 'refunded']}
+        status={statusFilter} onStatus={setStatusFilter} statuses={['pending', 'initiated', 'approved', 'captured', 'success', 'failed', 'refunded']}
         presets={[
           { label: 'All' }, { label: 'Pending', status: 'pending' }, { label: 'Failed', status: 'failed' },
           { label: 'Today', filters: { range: 'today' } }, { label: 'With proof', filters: { facets: { proof: 'yes' } } },

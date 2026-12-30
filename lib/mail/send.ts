@@ -32,7 +32,7 @@ async function logEmail(row: {
 function relatedType(event: MailEventId): string {
   if (event.startsWith('ticket_')) return 'ticket'
   if (event === 'contact_lead') return 'lead'
-  if (event === 'credentials_delivered' || event === 'renewal_reminder') return 'service'
+  if (event === 'credentials_delivered' || event === 'renewal_reminder' || event === 'service_suspended' || event === 'service_restored' || event === 'domain_registered') return 'service'
   if (event === 'onion_request_update') return 'onion'
   if (event === 'invoice_issued') return 'invoice'
   if (event === 'offer_notice') return 'offer'
@@ -45,10 +45,10 @@ function relatedType(event: MailEventId): string {
 
 function relatedId(event: MailEventId, payload: MailEventPayload): string | null {
   if (event.startsWith('ticket_')) return payload.ticketId || null
-  if (event === 'credentials_delivered' || event === 'renewal_reminder' || event === 'onion_request_update') {
+  if (event === 'credentials_delivered' || event === 'renewal_reminder' || event === 'onion_request_update' || event === 'service_suspended' || event === 'service_restored' || event === 'domain_registered') {
     return payload.serviceId || null
   }
-  if (event === 'invoice_issued') return payload.invoiceId || payload.orderId || null
+  if (event === 'invoice_issued' || event === 'wallet_topup') return payload.invoiceId || payload.orderId || null
   if (event === 'contact_lead' || event === 'offer_notice') return payload.email || payload.href || null
   return payload.orderId || payload.href || null
 }
@@ -68,6 +68,11 @@ export function mailIdempotencyKey(event: MailEventId, payload: MailEventPayload
   if (event === 'onion_request_update') {
     const stamp = payload.hostname || payload.subject || 'update'
     return `${event}:${to}:${rel}:${stamp}:${hour}`.slice(0, 240)
+  }
+  if (event === 'ticket_replied' || event === 'ticket_customer_replied') {
+    const stamp = crypto.createHash('sha256').update(String(payload.replyPreview || payload.message || '')).digest('hex').slice(0, 12)
+    const minute = new Date().toISOString().slice(0, 16)
+    return `${event}:${to}:${rel}:${stamp}:${minute}`.slice(0, 240)
   }
   return `${event}:${to}:${rel}:${hour}`.slice(0, 240)
 }

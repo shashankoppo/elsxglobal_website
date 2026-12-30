@@ -109,6 +109,12 @@ export async function settleWalletTopup(
     return { handled: true, success: false, error: 'Paid amount does not match the top-up.', status: 409 };
   }
   if (String(topup.status) === 'paid') {
+    await afterWalletTopupSettled(admin, {
+      userId: String(topup.user_id),
+      amountPaise: Number(topup.amount_paise),
+      topupId: String(topup.id),
+      paymentId: opts.paymentId,
+    });
     return { handled: true, success: true };
   }
 
@@ -126,7 +132,15 @@ export async function settleWalletTopup(
 
   if (!claimed?.id) {
     const { data: again } = await admin.from('wallet_topups').select('status').eq('id', topup.id).maybeSingle();
-    if (String(again?.status) === 'paid') return { handled: true, success: true };
+    if (String(again?.status) === 'paid') {
+      await afterWalletTopupSettled(admin, {
+        userId: String(topup.user_id),
+        amountPaise: Number(topup.amount_paise),
+        topupId: String(topup.id),
+        paymentId: opts.paymentId,
+      });
+      return { handled: true, success: true };
+    }
     return { handled: true, success: false, error: 'Wallet top-up could not be claimed', status: 503 };
   }
 
@@ -143,5 +157,38 @@ export async function settleWalletTopup(
     description: `Wallet top-up ${claimed.id}`,
     referenceId: String(claimed.id),
   });
+  await afterWalletTopupSettled(admin, {
+    userId: String(claimed.user_id),
+    amountPaise: Number(claimed.amount_paise),
+    topupId: String(claimed.id),
+    paymentId: opts.paymentId,
+  });
   return { handled: true, success: true };
+}
+
+async function afterWalletTopupSettled(
+  admin: SupabaseClient,
+  input: { userId: string; amountPaise: number; topupId: string; paymentId: string },
+): Promise<void> {
+  const { announceWalletTopup } = await import('@/lib/billing/lifecycleNotify');
+  await announceWalletTopup(admin, input).catch(() => undefined);
+  try {
+    const { data: open } = await admin
+      .from('hosting_invoices')
+      .select('id, user_id, total')
+      .eq('user_id', input.userId)
+      .in('status', ['pending', 'draft', 'unpaid', 'overdue'])
+      .order('due_date', { ascending: true })
+      .limit(8);
+    const { collectPendingInvoice } = await import('@/lib/billing/collectInvoice');
+    for (const invoice of open || []) {
+      await collectPendingInvoice(admin, {
+        id: String(invoice.id),
+        user_id: String(invoice.user_id || input.userId),
+        total: invoice.total,
+      }).catch(() => undefined);
+    }
+  } catch {
+    /* wallet credit already succeeded; collection retries on the next collector run */
+  }
 }

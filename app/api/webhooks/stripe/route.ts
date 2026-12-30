@@ -8,6 +8,8 @@ import { verifyStripeWebhookSignature } from '@/lib/payments';
 import { claimWebhookEvent, finishWebhookEvent } from '@/lib/billing/webhookEvents';
 
 export async function POST(req: Request) {
+  let webhookAdmin: { from: (table: string) => any } | null = null;
+  let claimedEventId = '';
   try {
     const rawBody = await req.text();
     const signature = req.headers.get('stripe-signature');
@@ -42,6 +44,7 @@ export async function POST(req: Request) {
     const admin = createClient(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false },
     });
+    webhookAdmin = admin;
 
     const claim = await claimWebhookEvent(admin, {
       provider: 'stripe',
@@ -56,6 +59,7 @@ export async function POST(req: Request) {
     if (claim.failed || !claim.claimed) {
       return NextResponse.json({ error: 'Webhook claim unavailable', received: false }, { status: 503 });
     }
+    claimedEventId = claim.eventId;
     const settle = async (body: Record<string, unknown>, status = 200) => {
       if (status >= 200 && status < 300) {
         await finishWebhookEvent(admin, 'stripe', claim.eventId, 'processed');
@@ -123,6 +127,9 @@ export async function POST(req: Request) {
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('Stripe webhook error:', msg);
+    if (webhookAdmin && claimedEventId) {
+      await finishWebhookEvent(webhookAdmin as never, 'stripe', claimedEventId, 'failed').catch(() => undefined);
+    }
     return NextResponse.json({ error: 'Internal error' }, { status: 500 });
   }
 }

@@ -11,6 +11,8 @@ import {
 import { claimWebhookEvent, finishWebhookEvent } from '@/lib/billing/webhookEvents';
 
 export async function POST(req: Request) {
+  let webhookAdmin: { from: (table: string) => any } | null = null;
+  let claimedEventId = '';
   try {
     const rawBody = await req.text();
     const signature = req.headers.get('x-razorpay-signature');
@@ -61,6 +63,7 @@ export async function POST(req: Request) {
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false },
     });
+    webhookAdmin = supabaseAdmin;
 
     const paymentEntity = event.payload?.payment?.entity;
     const claim = await claimWebhookEvent(supabaseAdmin, {
@@ -76,6 +79,7 @@ export async function POST(req: Request) {
     if (claim.failed || !claim.claimed) {
       return NextResponse.json({ error: 'Webhook claim unavailable', received: false }, { status: 503 });
     }
+    claimedEventId = claim.eventId;
     const settle = async (body: Record<string, unknown>, status = 200) => {
       if (status >= 200 && status < 300) {
         await finishWebhookEvent(supabaseAdmin, 'razorpay', claim.eventId, 'processed');
@@ -248,7 +252,7 @@ export async function POST(req: Request) {
         try {
           const { data: failedOrder } = await supabaseAdmin
             .from('hosting_orders')
-            .select('id, user_id, user_email')
+            .select('id, user_id, user_email, plan_name')
             .eq('razorpay_order_id', payment.order_id)
             .maybeSingle();
           if (failedOrder?.id) {
@@ -265,6 +269,13 @@ export async function POST(req: Request) {
                 email: failedOrder.user_email,
               },
             });
+            const { announcePaymentFailed } = await import('@/lib/billing/lifecycleNotify');
+            await announcePaymentFailed(supabaseAdmin, {
+              userId: failedOrder.user_id ? String(failedOrder.user_id) : null,
+              email: failedOrder.user_email ? String(failedOrder.user_email) : null,
+              orderId: String(failedOrder.id),
+              planName: failedOrder.plan_name ? String(failedOrder.plan_name) : null,
+            });
           }
         } catch {
           /* automation tables exist after migration */
@@ -277,6 +288,9 @@ export async function POST(req: Request) {
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error('Razorpay webhook error:', msg);
+    if (webhookAdmin && claimedEventId) {
+      await finishWebhookEvent(webhookAdmin as never, 'razorpay', claimedEventId, 'failed').catch(() => undefined);
+    }
     return NextResponse.json({ error: 'Internal error' }, { status: 500 });
   }
 }

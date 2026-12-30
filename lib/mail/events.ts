@@ -15,7 +15,7 @@ export const MAIL_EVENTS = {
     id: 'payment_received',
     trigger: 'Atomic claim succeeds in fulfillOrder (verify or Razorpay webhook)',
     audience: 'customer',
-    required: ['to', 'orderId', 'planName'] as const,
+    required: ['to', 'planName'] as const,
   },
   awaiting_credentials: {
     id: 'awaiting_credentials',
@@ -33,7 +33,7 @@ export const MAIL_EVENTS = {
     id: 'invoice_issued',
     trigger: 'hosting_invoices row created during fulfillment',
     audience: 'customer',
-    required: ['to', 'orderId', 'invoiceId'] as const,
+    required: ['to', 'invoiceId'] as const,
   },
   ticket_created: {
     id: 'ticket_created',
@@ -118,6 +118,54 @@ export const MAIL_EVENTS = {
     trigger: 'Master admin creates a customer account from the onboarding desk',
     audience: 'customer',
     required: ['to', 'name'] as const,
+  },
+  payment_failed: {
+    id: 'payment_failed',
+    trigger: 'Razorpay payment.failed or customer payment attempt failed',
+    audience: 'customer',
+    required: ['to', 'orderId', 'planName'] as const,
+  },
+  refund_issued: {
+    id: 'refund_issued',
+    trigger: 'Staff refunds an order and writes a credit note',
+    audience: 'customer',
+    required: ['to', 'orderId'] as const,
+  },
+  service_suspended: {
+    id: 'service_suspended',
+    trigger: 'Staff, expiry, or dunning suspends a service',
+    audience: 'customer',
+    required: ['to', 'serviceId'] as const,
+  },
+  service_restored: {
+    id: 'service_restored',
+    trigger: 'A paid renewal or staff restore returns a suspended service to active',
+    audience: 'customer',
+    required: ['to', 'serviceId'] as const,
+  },
+  wallet_topup: {
+    id: 'wallet_topup',
+    trigger: 'Wallet top-up captured and credited',
+    audience: 'customer',
+    required: ['to'] as const,
+  },
+  payment_proof_received: {
+    id: 'payment_proof_received',
+    trigger: 'Customer uploads UPI or bank proof for verification',
+    audience: 'customer',
+    required: ['to', 'orderId'] as const,
+  },
+  domain_registered: {
+    id: 'domain_registered',
+    trigger: 'Paid domain registration succeeds at the registrar',
+    audience: 'customer',
+    required: ['to', 'serviceId'] as const,
+  },
+  ticket_customer_replied: {
+    id: 'ticket_customer_replied',
+    trigger: 'Customer replies on a support ticket',
+    audience: 'staff',
+    required: ['to', 'ticketId', 'subject'] as const,
   },
 } as const
 

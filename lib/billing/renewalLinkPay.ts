@@ -124,6 +124,19 @@ export async function fulfillRenewalPaymentLink(
   }
 
   if (String(link.status) === 'paid') {
+    const { announcePaidCapture, restorePaidService } = await import('@/lib/billing/lifecycleNotify');
+    if (link.service_id) await restorePaidService(admin, String(link.service_id));
+    await announcePaidCapture(admin, {
+      userId: link.user_id ? String(link.user_id) : null,
+      orderId: link.order_id ? String(link.order_id) : null,
+      invoiceId: link.invoice_id ? String(link.invoice_id) : null,
+      serviceId: link.service_id ? String(link.service_id) : null,
+      amountInr: expected / 100,
+      gateway: 'razorpay_payment_link',
+      transactionId: String(input.paymentId || link.razorpay_payment_link_id || ''),
+      href: link.service_id ? `/portal/service/${link.service_id}` : '/portal/billing',
+      renewal: true,
+    }).catch(() => undefined);
     return { handled: true, success: true };
   }
 
@@ -173,6 +186,18 @@ export async function fulfillRenewalPaymentLink(
         })
         .eq('id', link.id);
     }
+    const { announcePaidCapture } = await import('@/lib/billing/lifecycleNotify');
+    await announcePaidCapture(admin, {
+      userId: link.user_id ? String(link.user_id) : null,
+      orderId: orderId || null,
+      invoiceId: link.invoice_id ? String(link.invoice_id) : null,
+      amountInr: expected / 100,
+      gateway: 'razorpay_payment_link',
+      transactionId: String(input.paymentId || link.razorpay_payment_link_id || ''),
+      href: '/portal/billing',
+      title: 'Invoice paid',
+      message: 'Your invoice payment was received.',
+    });
     return { handled: true, success: true };
   }
 
@@ -245,6 +270,23 @@ export async function fulfillRenewalPaymentLink(
     const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
     await writeTaxRecordForInvoice(admin, String(link.invoice_id)).catch(() => false);
   }
+
+  const { announcePaidCapture, restorePaidService } = await import('@/lib/billing/lifecycleNotify');
+  await restorePaidService(admin, serviceId);
+  await announcePaidCapture(admin, {
+    userId: service.user_id ? String(service.user_id) : (link.user_id ? String(link.user_id) : null),
+    orderId: service.order_id ? String(service.order_id) : null,
+    invoiceId: link.invoice_id ? String(link.invoice_id) : null,
+    serviceId,
+    planName: service.plan_name ? String(service.plan_name) : null,
+    amountInr: expected / 100,
+    gateway: 'razorpay_payment_link',
+    transactionId: String(input.paymentId || link.razorpay_payment_link_id || ''),
+    href: `/portal/service/${serviceId}`,
+    title: 'Renewal paid',
+    message: `${service.plan_name || 'Your plan'} was renewed.`,
+    renewal: true,
+  });
 
   return { handled: true, success: true };
 }

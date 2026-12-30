@@ -122,6 +122,46 @@ async function markInvoicePaid(
   return alreadyPaid;
 }
 
+async function announceCollectedInvoice(
+  admin: SupabaseClient,
+  invoiceId: string,
+  userId: string,
+  gateway: string,
+): Promise<void> {
+  const { data: invoice } = await admin
+    .from('hosting_invoices')
+    .select('id, user_id, order_id, subscription_id, total, invoice_number')
+    .eq('id', invoiceId)
+    .maybeSingle();
+  let serviceId: string | null = null;
+  let planName: string | null = invoice?.invoice_number ? String(invoice.invoice_number) : null;
+  if (invoice?.subscription_id) {
+    const { data: sub } = await admin
+      .from('hosting_subscriptions')
+      .select('service_id, plan_name')
+      .eq('id', invoice.subscription_id)
+      .maybeSingle();
+    serviceId = sub?.service_id ? String(sub.service_id) : null;
+    if (sub?.plan_name) planName = String(sub.plan_name);
+  }
+  const { announcePaidCapture, restorePaidService } = await import('@/lib/billing/lifecycleNotify');
+  if (serviceId) await restorePaidService(admin, serviceId);
+  await announcePaidCapture(admin, {
+    userId,
+    orderId: invoice?.order_id ? String(invoice.order_id) : null,
+    invoiceId,
+    serviceId,
+    planName,
+    amountInr: Number(invoice?.total || 0),
+    gateway,
+    transactionId: `${gateway}-${invoiceId}`,
+    href: serviceId ? `/portal/service/${serviceId}` : '/portal/billing',
+    title: 'Invoice paid',
+    message: `${planName || 'Your invoice'} is paid.`,
+    renewal: Boolean(invoice?.subscription_id),
+  });
+}
+
 export async function collectPendingInvoice(
   admin: SupabaseClient,
   invoice: { id: string; user_id: string; total?: number | null; user_email?: string | null }
@@ -155,6 +195,7 @@ export async function collectPendingInvoice(
       const extended = await extendInvoiceService(admin, invoiceId, userId);
       if (!extended) return { invoiceId, collected: false, method: 'none' };
     }
+    await announceCollectedInvoice(admin, invoiceId, userId, 'wallet_auto');
     return { invoiceId, collected: true, method: 'wallet' };
   }
   if (invoiceStatus && !['pending', 'draft', 'unpaid', 'overdue'].includes(invoiceStatus)) {
@@ -170,6 +211,7 @@ export async function collectPendingInvoice(
       if (!extended) return { invoiceId, collected: false, method: 'none', walletAppliedPaise: walletApplied };
     }
     const paid = await markInvoicePaid(admin, invoiceId, 'wallet_auto');
+    if (paid) await announceCollectedInvoice(admin, invoiceId, userId, 'wallet_auto');
     return { invoiceId, collected: paid, method: paid ? 'wallet' : 'none', walletAppliedPaise: walletApplied };
   }
 
@@ -207,6 +249,7 @@ export async function collectPendingInvoice(
       referenceId: invoiceId,
     });
     if (nextApplied >= totalPaise) {
+      await announceCollectedInvoice(admin, invoiceId, userId, 'wallet_auto');
       return { invoiceId, collected: true, method: 'wallet', walletAppliedPaise: nextApplied, remainderPaise: 0 };
     }
     return {

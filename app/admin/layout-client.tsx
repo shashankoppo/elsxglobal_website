@@ -319,11 +319,11 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }, [debouncedSearch, statusFilter]);
 
   const fetchInvoices = useCallback(async () => {
-    const res = await adminRead('get-invoices', { q: debouncedSearch, status: statusFilter });
+    const res = await adminRead('get-invoices', { q: debouncedSearch, status: 'all' });
     const d = await res.json().catch(() => ({}));
     if (res.ok) { setInvoices((d as { data?: Record<string, unknown>[] }).data || []); return; }
     showToast('error', (d as { error?: string }).error || 'Could not load invoices');
-  }, [debouncedSearch, statusFilter]);
+  }, [debouncedSearch]);
 
   const fetchLeads = useCallback(async () => {
     const res = await adminRead('get-leads');
@@ -437,8 +437,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   usePlatformBus((events) => {
     const home = deskId === 'overview' || deskId === 'admin';
-    if (events.some((event) => event.channel === 'sale.quote' || event.channel === 'billing.order' || event.event_type.includes('order'))) {
+    if (events.some((event) => event.channel === 'sale.quote' || event.channel === 'billing.order' || event.event_type.includes('order') || event.event_type.includes('payment'))) {
       if (home || deskId === 'orders') void fetchOrders();
+      if (deskId === 'invoices') void fetchInvoices();
       void fetchStats();
     }
     if (events.some((event) => event.channel === 'ops.ticket' || event.channel === 'helpdesk.ticket')) {

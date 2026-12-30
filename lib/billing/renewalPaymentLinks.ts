@@ -87,7 +87,7 @@ export async function createRenewalPaymentLinks(
   const { data: invoices } = await admin
     .from('hosting_invoices')
     .select('id, user_id, subscription_id, total, status, due_date')
-    .in('status', ['pending', 'draft', 'unpaid'])
+    .in('status', ['pending', 'draft', 'unpaid', 'overdue'])
     .not('subscription_id', 'is', null)
     .lte('due_date', horizon.toISOString())
     .limit(limit);

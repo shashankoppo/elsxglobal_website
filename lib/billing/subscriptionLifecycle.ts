@@ -101,6 +101,7 @@ export async function ensureHostingSubscription(
       current_period_end: payload.current_period_end,
       amount: payload.amount,
       amount_paise: payload.amount_paise,
+      status: 'active',
       updated_at: payload.updated_at,
     }).eq('id', byService.id);
     return byService.id as string;
@@ -362,7 +363,15 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
       status: 'pending',
       due_date: sub.current_period_end,
     }).select('id').maybeSingle();
-    if (!error) opened += 1;
+    if (!error && created?.id) {
+      opened += 1;
+      const { announceInvoiceOpened } = await import('@/lib/billing/lifecycleNotify');
+      await announceInvoiceOpened(admin as never, {
+        userId: String(sub.user_id),
+        invoiceId: String(created.id),
+        planName: sub.plan_name ? String(sub.plan_name) : null,
+      }).catch(() => undefined);
+    }
   }
   return { opened };
 }

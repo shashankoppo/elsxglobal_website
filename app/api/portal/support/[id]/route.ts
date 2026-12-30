@@ -115,5 +115,19 @@ export async function POST(request: Request, { params }: { params: { id: string 
   }
   await auth.supabase.from('support_tickets').update(updates).eq('id', id).eq('user_id', ownerId)
 
+  try {
+    const { emitMailEvent, staffOpsInbox } = await import('@/lib/mail')
+    const { ticketTitle } = await import('@/lib/support/tickets')
+    await emitMailEvent('ticket_customer_replied', {
+      to: staffOpsInbox(),
+      ticketId: id,
+      subject: ticketTitle(ticket as never),
+      replyPreview: message.slice(0, 400),
+      href: '/admin/tickets/',
+    })
+  } catch {
+    /* reply is stored; staff inbox mail retries from the outbox */
+  }
+
   return ok({ reply: inserted.reply, status: nextStatus || ticket.status })
 }

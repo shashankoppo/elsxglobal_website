@@ -382,7 +382,8 @@ export async function POST(request: Request) {
       try {
         const { ilikeOr } = await import('@/lib/admin/listQuery');
         let db = supabaseAdmin.from('hosting_orders').select('*').order('created_at', { ascending: false }).limit(query.q || query.status !== 'all' ? 2000 : 2000);
-        if (query.status !== 'all') db = db.eq('status', query.status);
+        if (query.status !== 'all' && query.status !== 'paid') db = db.eq('status', query.status);
+        if (query.status === 'paid') db = db.or('status.eq.paid,status.eq.provisioning,status.eq.active,status.eq.completed,payment_status.eq.paid');
         if (query.q && isUuidLike(query.q)) db = db.or(`id.eq.${query.q},user_id.eq.${query.q}`);
         else if (query.q) db = db.or(ilikeOr(['plan_name', 'user_email', 'domain', 'status', 'razorpay_order_id'], query.q));
         const listed = await db;
@@ -399,7 +400,15 @@ export async function POST(request: Request) {
       if (query.q && !isUuidLike(query.q)) {
         data = data.filter((row) => haystackMatch(row, query.q, ['id', 'plan_name', 'user_email', 'customer_email', 'domain', 'status', 'razorpay_order_id', 'user_id']));
       }
-      if (query.status !== 'all') data = data.filter((row) => String(row.status || '') === query.status);
+      if (query.status === 'paid') {
+        data = data.filter((row) => {
+          const status = String(row.status || '');
+          const payment = String(row.payment_status || '');
+          return status === 'paid' || payment === 'paid' || ['provisioning', 'active', 'completed', 'fulfilled'].includes(status);
+        });
+      } else if (query.status !== 'all') {
+        data = data.filter((row) => String(row.status || '') === query.status);
+      }
       const missingOrderUsers = [
         ...new Set(
           data
@@ -898,6 +907,22 @@ export async function POST(request: Request) {
             if (!extended.success) {
               return NextResponse.json({ error: extended.error || 'Renewal period could not be extended' }, { status: 409 });
             }
+            const { announcePaidCapture, restorePaidService } = await import('@/lib/billing/lifecycleNotify');
+            await restorePaidService(supabaseAdmin, String(sub.service_id));
+            await announcePaidCapture(supabaseAdmin, {
+              userId: invoice.user_id ? String(invoice.user_id) : null,
+              orderId: invoice.order_id ? String(invoice.order_id) : null,
+              invoiceId: String(invoiceId),
+              serviceId: String(sub.service_id),
+              planName: sub.plan_name ? String(sub.plan_name) : null,
+              amountInr: Number(invoice.total || 0),
+              gateway: 'staff_recorded',
+              transactionId: staffTxn || `staff-${invoiceId}`,
+              href: `/portal/service/${sub.service_id}`,
+              title: 'Renewal paid',
+              message: `${sub.plan_name || 'Your plan'} was renewed.`,
+              renewal: true,
+            });
           }
         }
       }
@@ -911,6 +936,20 @@ export async function POST(request: Request) {
       if (status === 'paid') {
         const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
         await writeTaxRecordForInvoice(supabaseAdmin, String(invoiceId)).catch(() => false);
+        const paidInvoice = data as { user_id?: string; order_id?: string; total?: number; subscription_id?: string } | null;
+        const { announcePaidCapture } = await import('@/lib/billing/lifecycleNotify');
+        await announcePaidCapture(supabaseAdmin, {
+          userId: paidInvoice?.user_id ? String(paidInvoice.user_id) : null,
+          orderId: paidInvoice?.order_id ? String(paidInvoice.order_id) : null,
+          invoiceId: String(invoiceId),
+          amountInr: Number(paidInvoice?.total || 0),
+          gateway: 'staff_recorded',
+          transactionId: staffTxn || `staff-${invoiceId}`,
+          href: '/portal/billing',
+          title: 'Invoice paid',
+          message: 'Your invoice is marked paid.',
+          renewal: Boolean(paidInvoice?.subscription_id),
+        }).catch(() => undefined);
       }
       await logActivity('invoice_status', `Set invoice ${invoiceId} to ${status}`, { invoiceId, status });
       return NextResponse.json({ ok: true, data });
@@ -3787,9 +3826,16 @@ export async function POST(request: Request) {
         .select('id, amount, tax_amount, total')
         .eq('order_id', order.id)
         .neq('status', 'refunded')
+        .gte('total', 0)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (originalInvoice?.id) {
+        await supabaseAdmin
+          .from('hosting_invoices')
+          .update({ status: 'refunded', updated_at: new Date().toISOString() })
+          .eq('id', originalInvoice.id);
+      }
       const originalTax = Math.abs(Number(originalInvoice?.tax_amount ?? order.tax_amount) || 0);
       const originalGross = Math.abs(Number(originalInvoice?.total ?? order.total) || 0);
       const creditTax =
@@ -3829,7 +3875,7 @@ export async function POST(request: Request) {
       const creditNotePayload = {
         user_id: order.user_id,
         order_id: order.id,
-        invoice_id: creditInvoiceId,
+        invoice_id: originalInvoice?.id || creditInvoiceId,
         amount: Math.round(refundTotal),
         reason: refundReason.slice(0, 2000),
         refund_reference: refundId || (markOnly ? 'mark_only' : null),
@@ -3867,6 +3913,42 @@ export async function POST(request: Request) {
         creditNoteId,
         invoiceId: creditInvoiceId,
       });
+
+      try {
+        const { recordCapturedPayment } = await import('@/lib/billing/paymentLedger');
+        await recordCapturedPayment(supabaseAdmin, {
+          orderId: String(order.id),
+          invoiceId: originalInvoice?.id ? String(originalInvoice.id) : creditInvoiceId,
+          userId: order.user_id ? String(order.user_id) : null,
+          customerEmail: order.user_email ? String(order.user_email) : null,
+          amountInr: refundTotal,
+          gateway: String(order.payment_method || 'razorpay'),
+          gatewayTransactionId: refundId || `refund-${orderId}`,
+          status: 'refunded',
+          notes: refundReason.slice(0, 500),
+        });
+        const { announceLifecycle } = await import('@/lib/billing/lifecycleNotify');
+        await announceLifecycle(supabaseAdmin, {
+          userId: order.user_id ? String(order.user_id) : null,
+          email: order.user_email ? String(order.user_email) : null,
+          event: 'refund_issued',
+          orderId: String(order.id),
+          planName: order.plan_name ? String(order.plan_name) : null,
+          title: 'Refund recorded',
+          message: `A refund was recorded for ${order.plan_name || 'this order'}.`,
+          href: '/portal/credit-notes',
+        });
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'billing.order',
+          eventType: 'billing.refund_issued',
+          modelId: 'sale.order',
+          recordId: String(order.id),
+          payload: { orderId: order.id, refundId },
+        });
+      } catch {
+        /* refund is already recorded; mail and ledger retry on the next staff view */
+      }
 
       return NextResponse.json({
         ok: true,
@@ -7442,6 +7524,13 @@ export async function POST(request: Request) {
         created_at: order.created_at,
       }));
       let combined = [...failedRows, ...paymentRows, ...ledgerRows] as Record<string, unknown>[];
+      const seenPay = new Set<string>();
+      combined = combined.filter((row) => {
+        const key = `${row.order_id || ''}|${row.gateway_transaction_id || row.id || ''}|${row.status || ''}`;
+        if (seenPay.has(key)) return false;
+        seenPay.add(key);
+        return true;
+      });
       if (query.status !== 'all') combined = combined.filter((row) => String(row.status || '') === query.status);
       if (query.q) {
         combined = combined.filter((row) =>

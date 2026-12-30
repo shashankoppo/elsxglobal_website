@@ -109,6 +109,11 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
       }
     };
     void loadAccount().catch(() => undefined);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadAccount().catch(() => undefined);
+    }, 30_000);
+    const onFocus = () => { void loadAccount().catch(() => undefined); };
+    window.addEventListener('focus', onFocus);
     const init = async () => {
       try {
         const [brandRes, appsRes] = await Promise.all([
@@ -133,6 +138,10 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
       }
     };
     init();
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   const navGroups = PORTAL_NAV_GROUPS.map((group) => ({

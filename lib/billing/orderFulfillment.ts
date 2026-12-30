@@ -293,7 +293,34 @@ export async function fulfillOrder(
                 };
               }
             }
-            return { success: true, message: 'Order already fulfilled', serviceId: existingSvc.id };
+            const { data: existingInvoice } = await supabaseAdmin
+              .from('hosting_invoices')
+              .select('id')
+              .eq('order_id', orderId)
+              .limit(1)
+              .maybeSingle();
+            if (!existingInvoice?.id && existingOrder) {
+              order = existingOrder;
+            } else {
+              try {
+                const { announcePaidCapture } = await import('@/lib/billing/lifecycleNotify');
+                await announcePaidCapture(supabaseAdmin, {
+                  userId: existingOrder?.user_id ? String(existingOrder.user_id) : null,
+                  email: existingOrder?.user_email ? String(existingOrder.user_email) : null,
+                  orderId,
+                  invoiceId: existingInvoice?.id ? String(existingInvoice.id) : null,
+                  planName: existingOrder?.plan_name ? String(existingOrder.plan_name) : null,
+                  amountInr: Number(existingOrder?.total || 0),
+                  gateway: String(existingOrder?.payment_method || paymentMethod || 'razorpay'),
+                  transactionId: existingOrder?.transaction_id ? String(existingOrder.transaction_id) : transactionId,
+                  href: `/portal/service/${existingSvc.id}`,
+                  message: `${existingOrder?.plan_name || 'Your plan'} payment is recorded.`,
+                });
+              } catch {
+                /* retry mail/ledger is best-effort after the service already exists */
+              }
+              return { success: true, message: 'Order already fulfilled', serviceId: existingSvc.id };
+            }
           }
           // Incomplete claim: active/completed/provisioning/paid without a service
           // row must retry fulfillment instead of reporting success.
@@ -415,6 +442,26 @@ export async function fulfillOrder(
         const { domainYearsFromTermMonths } = await import('@/lib/admin/renewalTerm');
         await renewPaidDomain(supabaseAdmin, renewalServiceId, domainYearsFromTermMonths(order.term_months)).catch((err) => {
           console.warn('[fulfillOrder] domain renewal warn:', err instanceof Error ? err.message : err);
+        });
+      }
+      if (renewed.success) {
+        const { announcePaidCapture } = await import('@/lib/billing/lifecycleNotify');
+        const { restorePaidService } = await import('@/lib/billing/lifecycleNotify');
+        await restorePaidService(supabaseAdmin, renewalServiceId);
+        await announcePaidCapture(supabaseAdmin, {
+          userId: order.user_id ? String(order.user_id) : null,
+          email: order.user_email ? String(order.user_email) : null,
+          orderId,
+          invoiceId: settleInvoiceId,
+          serviceId: renewalServiceId,
+          planName: order.plan_name ? String(order.plan_name) : null,
+          amountInr: Number(order.total || 0),
+          gateway: paymentMethod,
+          transactionId,
+          href: `/portal/service/${renewalServiceId}`,
+          title: 'Renewal paid',
+          message: `${order.plan_name || 'Your plan'} was renewed.`,
+          renewal: true,
         });
       }
       return renewed;
@@ -661,6 +708,14 @@ export async function fulfillOrder(
         invoiceId = createdInvoice.id;
       }
     }
+    if (!invoiceId) {
+      return {
+        success: false,
+        failClosed: true,
+        error: 'Paid order could not write the invoice. Retry shortly.',
+        serviceId: serviceId || undefined,
+      };
+    }
     if (invoiceId) {
       const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
       await writeTaxRecordForInvoice(supabaseAdmin, String(invoiceId)).catch(() => false);
@@ -703,79 +758,48 @@ export async function fulfillOrder(
 
     console.log(`Order ${orderId} fulfilled via ${paymentMethod} (manualOnly=${manualOnly}).`);
 
-    // 7. Transactional mail (Next.js SMTP/Resend — not Edge Functions)
     const userEmail = config?.user_email || order.user_email || null;
-    if (userEmail) {
-      const { emitMailEvent, staffOpsInbox } = await import('@/lib/mail');
-      const mailFailures: string[] = [];
-      const recordMail = async (
-        event: Parameters<typeof emitMailEvent>[0],
-        payload: Parameters<typeof emitMailEvent>[1]
-      ) => {
-        const result = await emitMailEvent(event, payload);
-        if (!result.sent && !result.skipped) {
-          mailFailures.push(`${event}:${result.error || 'outbox failed'}`);
-        } else if (!result.sent && result.error) {
-          mailFailures.push(`${event}:${result.error}`);
-        }
-      };
-      await recordMail('payment_received', {
+    // Mail, ledger, bus, and portal notices share announcePaidCapture (mail outbox failure recorded there).
+    const { announcePaidCapture } = await import('@/lib/billing/lifecycleNotify');
+    await announcePaidCapture(supabaseAdmin, {
+      userId: order.user_id ? String(order.user_id) : null,
+      email: userEmail ? String(userEmail) : null,
+      orderId,
+      invoiceId,
+      serviceId,
+      planName: order.plan_name ? String(order.plan_name) : null,
+      amountInr: Number(order.total || 0),
+      gateway: paymentMethod,
+      transactionId,
+      href: serviceId ? purchasedDesk.serviceHref(serviceId) : '/portal',
+      message: deskReady
+        ? `${order.plan_name || 'Your plan'} is paid. Open the ${purchasedDesk.label} desk to operate it.`
+        : manualOnly
+        ? `${order.plan_name || 'Your plan'} is paid. Credentials will appear in the portal when setup is complete.`
+        : `${order.plan_name || 'Your plan'} is paid and provisioning has started.`,
+    });
+    if (userEmail && manualOnly && !domainRegistered && !deskReady) {
+      const { emitMailEvent } = await import('@/lib/mail');
+      await emitMailEvent('awaiting_credentials', {
         to: String(userEmail),
         orderId,
         planName: order.plan_name,
-        email: String(userEmail),
-      });
-      if (manualOnly && !domainRegistered && !deskReady) {
-        await recordMail('awaiting_credentials', {
-          to: String(userEmail),
-          orderId,
-          planName: order.plan_name,
-          manualOnly: true,
-        });
-      }
-      if (invoiceId) {
-        await recordMail('invoice_issued', {
-          to: String(userEmail),
-          orderId,
-          invoiceId,
-          planName: order.plan_name,
-        });
-      }
-      await recordMail('admin_payment_alert', {
-        to: staffOpsInbox(),
-        orderId,
-        planName: order.plan_name,
-        email: String(userEmail),
-        manualOnly,
-      });
-      if (mailFailures.length) {
-        console.warn('[fulfillOrder] mail outbox failure recorded', { orderId, mailFailures });
-        try {
-          const mailNotes = { ...config, mail_outbox_failures: mailFailures };
-          await supabaseAdmin
-            .from('hosting_orders')
-            .update({ notes: JSON.stringify(mailNotes), updated_at: new Date().toISOString() })
-            .eq('id', order.id);
-        } catch {
-          /* fulfillment already succeeded; outbox remains the durable retry source */
-        }
-      }
+        manualOnly: true,
+      }).catch(() => undefined);
     }
-
-    // 8. In-app notification bus (portal Notifications Center)
-    if (order.user_id) {
-      const { notifyBillingEvent } = await import('@/lib/notifications');
-      void notifyBillingEvent({
-        userId: String(order.user_id),
-        title: 'Payment confirmed',
-        message: deskReady
-          ? `${order.plan_name || 'Your plan'} is paid. Open the ${purchasedDesk.label} desk to operate it.`
-          : manualOnly
-          ? `${order.plan_name || 'Your plan'} is paid. Credentials will appear in the portal when setup is complete.`
-          : `${order.plan_name || 'Your plan'} is paid and provisioning has started.`,
-        href: serviceId ? purchasedDesk.serviceHref(serviceId) : '/portal',
-        relatedId: orderId,
-        severity: 'success',
+    if (domainRegistered && userEmail && serviceId) {
+      const { announceLifecycle } = await import('@/lib/billing/lifecycleNotify');
+      await announceLifecycle(supabaseAdmin, {
+        userId: order.user_id ? String(order.user_id) : null,
+        email: String(userEmail),
+        event: 'domain_registered',
+        orderId,
+        serviceId,
+        hostname: order.domain ? String(order.domain) : null,
+        planName: order.plan_name ? String(order.plan_name) : null,
+        title: 'Domain registered',
+        message: `${order.domain || 'Your domain'} is registered.`,
+        href: `/portal/service/${serviceId}`,
       });
     }
 

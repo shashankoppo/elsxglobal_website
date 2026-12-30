@@ -16,6 +16,9 @@ describe('mail catalog', () => {
         'onion_request_update',
         'contact_lead',
         'staff_notice',
+        'payment_failed',
+        'wallet_topup',
+        'refund_issued',
       ])
     )
   })

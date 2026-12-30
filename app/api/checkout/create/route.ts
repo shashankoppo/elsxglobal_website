@@ -759,7 +759,7 @@ export async function POST(req: Request) {
       fulfilledImmediately = true;
     }
 
-    if (authUser.email && data.id) {
+    if (authUser.email && data.id && !fulfilledImmediately) {
       const { emitMailEvent } = await import('@/lib/mail');
       void emitMailEvent('order_placed', {
         to: authUser.email,

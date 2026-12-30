@@ -42,9 +42,9 @@ export function isRefundedStatus(status: string): boolean {
 }
 
 export function isPaidStatus(status: string): boolean {
-  return status === 'paid' || status === 'active' || status === 'fulfilled' || status === 'completed';
+  return ['paid', 'active', 'fulfilled', 'completed', 'provisioning', 'approved'].includes(status);
 }
 
 export function isUnpaidStatus(status: string): boolean {
-  return ['pending', 'pending_payment', 'payment_cancelled', 'payment_failed', 'unpaid', 'processing', 'draft', 'overdue', 'past_due'].includes(status);
+  return ['pending', 'pending_payment', 'pending_verification', 'payment_cancelled', 'payment_failed', 'unpaid', 'processing', 'draft', 'overdue', 'past_due'].includes(status);
 }

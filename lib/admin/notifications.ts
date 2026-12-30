@@ -398,6 +398,137 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
   tasks.push((async () => {
   const drafts: AdminNotificationDraft[] = [];
   try {
+    const { data: proofs } = await admin
+      .from('hosting_orders')
+      .select('id, user_email, plan_name, status, payment_proof_url, updated_at')
+      .eq('status', 'pending_verification')
+      .order('updated_at', { ascending: false })
+      .limit(20);
+    for (const row of proofs || []) {
+      if (!String(row.payment_proof_url || '').trim()) continue;
+      drafts.push({
+        event_key: `billing.proof.${row.id}`,
+        category: 'billing',
+        type: 'payment_proof',
+        title: 'Payment proof waiting',
+        message: `${text(row.user_email) || 'Customer'} · ${text(row.plan_name) || 'order'} needs verification.`,
+        severity: 'warning',
+        href: `/admin/orders/?q=${encodeURIComponent(String(row.id))}`,
+      });
+    }
+  } catch {
+    /* optional source */
+  }
+  return drafts;
+  })());
+
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
+  try {
+    const { data: waiting } = await admin
+      .from('hosting_orders')
+      .select('id, user_email, plan_name, status, payment_status, updated_at')
+      .in('status', ['provisioning', 'paid'])
+      .order('updated_at', { ascending: false })
+      .limit(20);
+    for (const row of waiting || []) {
+      drafts.push({
+        event_key: `billing.paid_waiting.${row.id}`,
+        category: 'billing',
+        type: 'paid_waiting',
+        title: 'Paid order waiting on setup',
+        message: `${text(row.user_email) || 'Customer'} · ${text(row.plan_name) || 'order'} is ${text(row.status)}.`,
+        severity: 'warning',
+        href: `/admin/orders/?q=${encodeURIComponent(String(row.id))}`,
+      });
+    }
+  } catch {
+    /* optional source */
+  }
+  return drafts;
+  })());
+
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
+  try {
+    const { data: pendingSetup } = await admin
+      .from('hosting_services')
+      .select('id, plan_name, hostname, status, setup_status')
+      .in('status', ['pending_provisioning', 'provisioning'])
+      .limit(20);
+    for (const row of pendingSetup || []) {
+      drafts.push({
+        event_key: `ops.credentials.${row.id}`,
+        category: 'ops',
+        type: 'pending_credentials',
+        title: 'Service waiting on credentials',
+        message: `${text(row.plan_name) || 'Service'} ${text(row.hostname)} is ${text(row.setup_status) || text(row.status)}.`,
+        severity: 'warning',
+        href: `/admin/services/?q=${encodeURIComponent(String(row.id))}`,
+      });
+    }
+  } catch {
+    /* optional source */
+  }
+  return drafts;
+  })());
+
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
+  try {
+    const { data: freshTickets } = await admin
+      .from('support_tickets')
+      .select('id, subject, status, created_at, first_response_at')
+      .in('status', ['open', 'pending'])
+      .order('created_at', { ascending: false })
+      .limit(20);
+    for (const row of freshTickets || []) {
+      if (row.first_response_at) continue;
+      drafts.push({
+        event_key: `ops.ticket_new.${row.id}`,
+        category: 'ops',
+        type: 'ticket_new',
+        title: 'New support ticket',
+        message: `${text(row.subject) || row.id} is waiting for a first reply.`,
+        severity: 'warning',
+        href: `/admin/tickets/?q=${encodeURIComponent(String(row.subject || row.id))}`,
+      });
+    }
+  } catch {
+    /* optional source */
+  }
+  return drafts;
+  })());
+
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
+  try {
+    const { data: queued } = await admin
+      .from('mail_outbox')
+      .select('id, recipient, subject, status, created_at')
+      .in('status', ['queued', 'failed'])
+      .order('created_at', { ascending: false })
+      .limit(15);
+    for (const row of queued || []) {
+      drafts.push({
+        event_key: `system.outbox.${row.id}`,
+        category: 'system',
+        type: 'mail_queued',
+        title: row.status === 'failed' ? 'Mail outbox failed' : 'Mail waiting in outbox',
+        message: `${text(row.recipient) || 'unknown'} · ${text(row.subject) || 'transactional mail'}`,
+        severity: row.status === 'failed' ? 'warning' : 'info',
+        href: '/admin/emails/',
+      });
+    }
+  } catch {
+    /* optional source */
+  }
+  return drafts;
+  })());
+
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
+  try {
     const { data: mailFails } = await admin
       .from('email_log')
       .select('id, recipient, subject, status, created_at')

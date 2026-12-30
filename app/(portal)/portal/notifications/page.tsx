@@ -42,7 +42,6 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     async function fetchNotifications() {
-      setLoading(true);
       try {
         const [listRes, prefsRes] = await Promise.all([
           fetch('/api/portal/notifications'),
@@ -103,7 +102,16 @@ export default function NotificationsPage() {
       }
     }
 
-    fetchNotifications();
+    void fetchNotifications();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void fetchNotifications();
+    }, 20_000);
+    const onFocus = () => { void fetchNotifications(); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   const savePrefs = async (next: Prefs) => {

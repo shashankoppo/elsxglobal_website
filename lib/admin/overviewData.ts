@@ -23,13 +23,13 @@ function trend(current: number, previous: number): number {
 export const STATS_SQL = `
 WITH o AS (
   SELECT COALESCE(total, 0)::numeric AS total, status, created_at, plan_name,
-         COALESCE(status, '') NOT IN ('cancelled', 'refunded') AS counted
+         (COALESCE(payment_status, '') = 'paid' OR COALESCE(status, '') IN ('paid', 'provisioning', 'active', 'completed', 'fulfilled')) AS counted
   FROM public.hosting_orders
 ), agg AS (
   SELECT
     count(*) AS total_orders,
     COALESCE(sum(total) FILTER (WHERE counted), 0) AS revenue,
-    count(*) FILTER (WHERE status IN ('pending_payment', 'provisioning')) AS pending,
+    count(*) FILTER (WHERE status IN ('pending', 'pending_payment', 'pending_verification', 'processing')) AS pending,
     COALESCE(sum(total) FILTER (WHERE counted AND created_at >= now() - interval '7 days'), 0) AS rev_week,
     COALESCE(sum(total) FILTER (WHERE counted AND created_at >= now() - interval '14 days' AND created_at < now() - interval '7 days'), 0) AS rev_prev,
     count(*) FILTER (WHERE created_at >= now() - interval '7 days') AS ord_week,

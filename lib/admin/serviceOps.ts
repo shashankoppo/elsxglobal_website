@@ -131,6 +131,7 @@ export async function runAdminServiceCommand(
           : command === 'terminate'
             ? 'terminated'
             : 'active';
+      await announceServiceLifecycle(supabaseAdmin, row, current, nextStatus);
       return {
         ok: true,
         status: 200,
@@ -199,6 +200,7 @@ export async function runAdminServiceCommand(
     };
   }
 
+  await announceServiceLifecycle(supabaseAdmin, row, current, nextStatus);
   return {
     ok: true,
     status: 200,
@@ -207,4 +209,29 @@ export async function runAdminServiceCommand(
     serviceStatus: nextStatus,
     message: `Record set to ${nextStatus}. This instance is on manual fulfillment, so the machine was not contacted.`,
   };
+}
+
+async function announceServiceLifecycle(
+  supabaseAdmin: { from: (table: string) => any },
+  row: ServiceRow,
+  previous: string,
+  nextStatus: string,
+): Promise<void> {
+  if (!row.user_id) return;
+  const suspended = ['suspended', 'stopped', 'terminated'].includes(nextStatus) && !['suspended', 'stopped', 'terminated'].includes(previous);
+  const restored = nextStatus === 'active' && ['suspended', 'stopped'].includes(previous);
+  if (!suspended && !restored) return;
+  try {
+    const { announceLifecycle } = await import('@/lib/billing/lifecycleNotify');
+    await announceLifecycle(supabaseAdmin as never, {
+      userId: String(row.user_id),
+      event: restored ? 'service_restored' : 'service_suspended',
+      serviceId: row.id,
+      title: restored ? 'Service restored' : 'Service suspended',
+      message: restored ? 'Your service is active again.' : 'Your service was suspended.',
+      href: `/portal/service/${row.id}`,
+    });
+  } catch {
+    /* command already applied */
+  }
 }

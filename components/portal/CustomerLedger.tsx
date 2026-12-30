@@ -75,18 +75,31 @@ export function CustomerLedger() {
   const [range, setRange] = useState<RangeKey>('all');
   const [statusFilter, setStatusFilter] = useState<StatusKey>('all');
   const [paymentReturn, setPaymentReturn] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('payment') === 'returned' || params.get('renewal') === 'paid') {
       setPaymentReturn('Payment return received. Refreshing invoice and order status.');
+      setReloadTick((n) => n + 1);
     }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setReloadTick((n) => n + 1);
+    }, 25_000);
+    const onFocus = () => setReloadTick((n) => n + 1);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      setLoading(true);
       const supabase = createClient();
       const { data: authData } = await supabase.auth.getUser();
       const user = authData.user;
@@ -183,7 +196,7 @@ export function CustomerLedger() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadTick]);
 
   const ordersById = useMemo(() => {
     const map = new Map<string, Row>();

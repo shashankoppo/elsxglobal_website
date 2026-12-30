@@ -107,7 +107,7 @@ export async function POST(req: Request) {
       if (!payment || payment.order_id !== razorpay_order_id) {
         return NextResponse.json({ error: 'Payment could not be confirmed with the gateway.' }, { status: 409 });
       }
-      if (!['captured', 'authorized'].includes(payment.status)) {
+      if (payment.status !== 'captured') {
         return NextResponse.json({ error: 'Payment is not captured.' }, { status: 409 });
       }
       const { settleWalletTopup } = await import('@/lib/billing/walletTopup');
@@ -139,7 +139,7 @@ export async function POST(req: Request) {
     if (!payment || payment.order_id !== razorpay_order_id) {
       return NextResponse.json({ error: 'Payment could not be confirmed with the gateway.' }, { status: 409 });
     }
-    if (!['captured', 'authorized'].includes(payment.status)) {
+    if (payment.status !== 'captured') {
       return NextResponse.json({ error: 'Payment is not captured.' }, { status: 409 });
     }
     const expectedPaise = inrToPaise(order.total);

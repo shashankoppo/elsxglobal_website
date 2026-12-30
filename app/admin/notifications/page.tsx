@@ -25,6 +25,15 @@ export default function AdminNotificationsPage() {
 
   useEffect(() => {
     void load();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30_000);
+    const onFocus = () => { void load(); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [load]);
 
   const visible = rows.filter((row) => filter === 'all' || row.category === filter || (filter === 'unread' && !row.read));

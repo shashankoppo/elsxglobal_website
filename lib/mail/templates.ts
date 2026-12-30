@@ -343,6 +343,106 @@ export function renderMail(
       )
       return { subject, html, text }
     }
+    case 'payment_failed': {
+      const subject = `Payment failed — ${plan}`
+      const href = `${siteUrl()}/portal/billing`
+      const text = `Payment for order ${payload.orderId || ''} did not complete. Retry from ${href}.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Payment failed</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">The payment for ${escapeHtml(plan)} did not complete. Open billing to retry or choose another method.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Order', payload.orderId)}${row('Plan', plan)}</table>
+         ${cta(href, 'Open billing')}`
+      )
+      return { subject, html, text }
+    }
+    case 'refund_issued': {
+      const subject = `Refund recorded — ${plan}`
+      const href = `${siteUrl()}/portal/credit-notes`
+      const text = `A refund was recorded for order ${payload.orderId || ''}. Credit notes are at ${href}.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Refund recorded</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">A refund was recorded for this order. The credit note is on your account.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Order', payload.orderId)}${row('Plan', plan)}</table>
+         ${cta(href, 'Open credit notes')}`
+      )
+      return { subject, html, text }
+    }
+    case 'service_suspended': {
+      const subject = `Service suspended — ${plan}`
+      const href = payload.serviceId ? `${siteUrl()}/portal/service/${payload.serviceId}` : services
+      const text = `${plan} is suspended. Open ${href} or billing to restore it after payment.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Service suspended</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">${escapeHtml(plan)} is suspended. Pay any open invoice or contact support to restore it.</p>
+         ${cta(href, 'Open service')}`
+      )
+      return { subject, html, text }
+    }
+    case 'service_restored': {
+      const subject = `Service restored — ${plan}`
+      const href = payload.serviceId ? `${siteUrl()}/portal/service/${payload.serviceId}` : services
+      const text = `${plan} is active again.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Service restored</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">${escapeHtml(plan)} is active again after payment or staff restore.</p>
+         ${cta(href, 'Open service')}`
+      )
+      return { subject, html, text }
+    }
+    case 'wallet_topup': {
+      const subject = 'Wallet credited'
+      const href = `${siteUrl()}/portal/billing`
+      const amount = payload.totalInr ? `₹${payload.totalInr}` : 'Your wallet'
+      const text = `${amount} was added to your wallet.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Wallet credited</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">${escapeHtml(amount)} was added to your wallet. Open billing to see the balance and any invoices it can pay.</p>
+         ${cta(href, 'Open billing')}`
+      )
+      return { subject, html, text }
+    }
+    case 'payment_proof_received': {
+      const subject = 'Payment proof received'
+      const href = `${siteUrl()}/portal/billing`
+      const text = `We received payment proof for order ${payload.orderId || ''}. Staff will verify it.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Payment proof received</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Staff will verify the UPI or bank proof for this order. The order stays pending until that check finishes.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Order', payload.orderId)}</table>
+         ${cta(href, 'Open billing')}`
+      )
+      return { subject, html, text }
+    }
+    case 'domain_registered': {
+      const subject = `Domain registered — ${payload.hostname || plan}`
+      const href = payload.serviceId ? `${siteUrl()}/portal/service/${payload.serviceId}` : `${siteUrl()}/portal/domains`
+      const text = `${payload.hostname || 'Your domain'} is registered.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Domain registered</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">${escapeHtml(payload.hostname || 'Your domain')} is registered. Manage nameservers and lock from the domain desk.</p>
+         ${cta(href, 'Open domain')}`
+      )
+      return { subject, html, text }
+    }
+    case 'ticket_customer_replied': {
+      const subject = `Customer reply — ${payload.subject || 'Support ticket'}`
+      const href = payload.href || `${siteUrl()}/admin/tickets/`
+      const text = `A customer replied on ticket ${payload.ticketId || ''}.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Customer replied</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">${escapeHtml(payload.replyPreview || 'A customer posted a reply on a support ticket.')}</p>
+         ${cta(href.startsWith('http') ? href : `${siteUrl()}${href.startsWith('/') ? href : `/${href}`}`, 'Open tickets')}`
+      )
+      return { subject, html, text }
+    }
     default: {
       const subject = 'ELSxGlobal notification'
       return { subject, html: layout(subject, '<p>Notification</p>'), text: subject }

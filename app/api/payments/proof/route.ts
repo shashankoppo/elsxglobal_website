@@ -35,6 +35,32 @@ export async function POST(req: Request) {
     const type = sniffProofType(bytes);
     if (!type) return fail('Upload a PNG, JPG, WebP image or a PDF.', 415);
     const proofUrl = await saveProof(order, auth.userId, file.name || 'proof', type, bytes);
+    try {
+      const { emitMailEvent, staffOpsInbox } = await import('@/lib/mail');
+      if (auth.user.email) {
+        await emitMailEvent('payment_proof_received', {
+          to: auth.user.email,
+          orderId,
+          email: auth.user.email,
+        });
+      }
+      await emitMailEvent('admin_payment_alert', {
+        to: staffOpsInbox(),
+        orderId,
+        planName: 'VaultHost plan',
+        email: auth.user.email || undefined,
+      });
+      const { notifyBillingEvent } = await import('@/lib/notifications');
+      await notifyBillingEvent({
+        userId: String(order.user_id || auth.userId),
+        title: 'Payment proof received',
+        message: 'Staff will verify the UPI or bank proof for this order.',
+        href: '/portal/billing',
+        relatedId: orderId,
+      });
+    } catch {
+      /* proof is stored; mail/notify retry from the outbox */
+    }
     return NextResponse.json({ success: true, proofUrl });
   } catch (e) {
     console.error('[payments/proof]', e instanceof Error ? e.message : 'unknown');

@@ -122,12 +122,13 @@ export default function PlatformSettingsPage() {
             <label className="block">
               Mail provider
               <select className="mt-1 w-full rounded border border-border bg-background px-3 py-2" value={(form.mail_provider || 'auto').toLowerCase()} onChange={(e) => setForm({ ...form, mail_provider: e.target.value })}>
-                <option value="auto">auto — SMTP, then Resend</option>
+                <option value="auto">auto — SMTP, then Postal, then Resend</option>
                 <option value="smtp">smtp — SMTP only</option>
+                <option value="postal">postal — Postal only</option>
                 <option value="resend">resend — Resend only</option>
               </select>
             </label>
-            <p className="text-muted-foreground">MAIL_PROVIDER=smtp, resend, or auto. Auto is the only mode that falls back between SMTP and Resend.</p>
+            <p className="text-muted-foreground">MAIL_PROVIDER=smtp, postal, resend, or auto. Auto is the only mode that falls back between configured transports.</p>
             <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="SMTP host" value={form.smtp_host} onChange={(e) => setForm({ ...form, smtp_host: e.target.value })} />
             <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="SMTP port" value={form.smtp_port} onChange={(e) => setForm({ ...form, smtp_port: e.target.value })} />
             <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="SMTP user" value={form.smtp_user} onChange={(e) => setForm({ ...form, smtp_user: e.target.value })} />

@@ -43,6 +43,7 @@ describe('mail provider choice', () => {
   it('accepts smtp, resend, and auto only', () => {
     expect(mailProviderChoice('smtp')).toBe('smtp');
     expect(mailProviderChoice('resend')).toBe('resend');
+    expect(mailProviderChoice('postal')).toBe('postal');
     expect(mailProviderChoice('auto')).toBe('auto');
     expect(mailProviderChoice('other')).toBe('auto');
   });

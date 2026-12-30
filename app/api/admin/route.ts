@@ -8345,7 +8345,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Console URL must start with http(s)' }, { status: 400 });
       }
       const mailProviderRaw = String(payload.mail_provider ?? current.mail_provider ?? process.env.MAIL_PROVIDER ?? 'auto').trim().toLowerCase();
-      const mailProvider = mailProviderRaw === 'smtp' || mailProviderRaw === 'resend' ? mailProviderRaw : 'auto';
+      const mailProvider = mailProviderRaw === 'smtp' || mailProviderRaw === 'resend' || mailProviderRaw === 'postal' ? mailProviderRaw : 'auto';
       const row = {
         id: 1,
         smtp_host: String(payload.smtp_host ?? current.smtp_host).trim(),

@@ -91,8 +91,10 @@ export async function GET(req: Request) {
     domains.forEach((domain, index) => statuses.set(domain, results[index]));
   }
 
+  const registrarLive = registrarReadiness(settings).live;
   return NextResponse.json({
     source,
+    registrarLive,
     results: domains.map((domain) => {
       const tld = catalog.find((row) => row.planId === tldForDomain(domain, catalog)?.planId)!;
       return {

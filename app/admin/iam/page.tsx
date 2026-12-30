@@ -178,7 +178,7 @@ export default function AdminIamPage() {
         <h2 className="sm:col-span-2 text-sm font-semibold">PAM grant (60 minutes)</h2>
         <AdminUserPicker value={pam.user_id} onChange={(id) => setPam({ ...pam, user_id: id })} placeholder="Staff email or UUID" />
         <select value={pam.pam_action} onChange={(e) => setPam({ ...pam, pam_action: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm">
-          {['refund-order', 'revoke-admin', 'set-admin-role', 'save-payment-settings', 'delete-node', 'bulk-delete-orders'].map((a) => (
+          {['refund-order', 'revoke-admin', 'set-admin-role', 'save-payment-settings', 'delete-node', 'bulk-delete-orders', 'delete-customer-user', 'correct-customer-identity'].map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
         </select>

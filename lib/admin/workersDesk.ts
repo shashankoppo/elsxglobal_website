@@ -95,7 +95,7 @@ type DeploymentRow = {
 const SECRET_KEYS = /secret|password|token|credential|access_key|api_key|env_var|script_code|source/i;
 const PREVIEW_CHARS = 280;
 
-export const WORKERS_INVENTORY_LIMIT = 200;
+export const WORKERS_INVENTORY_LIMIT = 500;
 export const WORKERS_DETAIL_LOG_LIMIT = 50;
 export const WORKERS_DETAIL_DEPLOY_LIMIT = 40;
 

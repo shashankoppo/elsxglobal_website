@@ -14,6 +14,7 @@ import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { resolveAccessFields, resolveConsoleAccess, STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
 import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
 import { customerServiceKind } from '@/lib/portal/customerServiceSituation';
+import { serviceCapabilities } from '@/lib/portal/serviceDetail';
 
 interface ServiceItem {
   id: string;
@@ -25,6 +26,7 @@ interface ServiceItem {
   status: string;
   setup_status?: string | null;
   provisioning_mode?: string | null;
+  adapter?: string | null;
   ip?: string;
   ip_address?: string | null;
   ipv6_address?: string | null;
@@ -516,6 +518,7 @@ export default function ServicesManagementPage() {
             const renewStr = svc.next_renewal_at || svc.renewal_date;
             const kind = customerServiceKind(svc);
             const compute = kind === 'compute';
+            const powerLive = serviceCapabilities(svc as unknown as Record<string, unknown>).powerLive;
 
             return (
               <PanelCard key={svc.id} className="p-0 overflow-hidden">
@@ -623,7 +626,7 @@ export default function ServicesManagementPage() {
                         <span>Console</span>
                       </Link>
                     ) : null}
-                    {compute ? (
+                    {compute && powerLive ? (
                       <button
                         type="button"
                         onClick={() =>
@@ -635,7 +638,7 @@ export default function ServicesManagementPage() {
                         {svc.status === 'stopped' ? <Play className="w-3.5 h-3.5 text-green-400" /> : <Power className="w-3.5 h-3.5" />}
                       </button>
                     ) : null}
-                    {compute && svc.status !== 'stopped' ? (
+                    {compute && powerLive && svc.status !== 'stopped' ? (
                       <button
                         type="button"
                         onClick={() => dispatchPowerOrSnapshot(svc, 'stop')}

@@ -178,8 +178,8 @@ export const INDUSTRIES_MENU: NavMenu = {
     {
       heading: 'More Industries',
       items: [
-        { label: 'Manufacturing', href: '/industries/manufacturing', desc: 'Industry 4.0', icon: Building2 },
-        { label: 'Healthcare', href: '/industries/healthcare', desc: 'EMR & telemedicine', icon: ShieldCheck },
+        { label: 'Manufacturing', href: '/industries/manufacturing-iot', desc: 'Industry 4.0', icon: Building2 },
+        { label: 'Healthcare', href: '/industries/healthcare-pharma', desc: 'EMR & telemedicine', icon: ShieldCheck },
         { label: 'Financial Services', href: '/industries/financial-services', desc: 'Fintech & banking', icon: Database },
         { label: 'Retail', href: '/industries/retail', desc: 'Omnichannel', icon: ShoppingCart },
         { label: 'Logistics', href: '/industries/logistics', desc: 'Fleet & warehouse', icon: Network },

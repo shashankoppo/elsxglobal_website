@@ -29,7 +29,8 @@ export async function GET(req: Request) {
     return NextResponse.json({
       live: false,
       domain,
-      message: 'Availability is confirmed at fulfillment. This search does not mark the name available or taken.',
+      available: false,
+      message: ready.message || 'Domain registration is not live yet. Contact support to register this name.',
     });
   }
 

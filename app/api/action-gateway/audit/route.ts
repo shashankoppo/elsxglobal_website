@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     const riskTierParam = searchParams.get('riskTier');
     const riskTier = riskTierParam !== null ? (parseInt(riskTierParam, 10) as RiskTier) : undefined;
     const outcome = searchParams.get('outcome') || undefined;
-    const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 100;
+    const limit = Math.min(500, searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 200);
 
     const filter: AuditLogFilter = {
       tenantId: effectiveTenantId,

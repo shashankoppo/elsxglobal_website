@@ -56,7 +56,7 @@ const ACCOUNT_FACTS = [
   {
     title: 'Organization and company seats',
     detail:
-      'GET and POST /api/portal/organizations require a signed-in session. Roles are owner, operator, billing, and viewer. Invitees must already have a portal account. /portal/company records seats on the signed-in account. Org roles never grant staff admin.',
+      'GET and POST /api/portal/organizations require a signed-in session. Roles are owner, operator, billing, and viewer. Invite by email; the teammate can sign up later and accept. /portal/company records seats on the signed-in account. Org roles never grant staff admin.',
   },
   {
     title: 'Account API keys stay on the profile',

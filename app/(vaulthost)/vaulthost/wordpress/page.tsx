@@ -28,11 +28,11 @@ export default function WordPressHostingPage() {
         { title: 'Choose your plan', body: 'Select monthly or annual billing.' },
         { title: 'Add your domain', body: 'Enter your domain and location at checkout.' },
         { title: 'Pay securely', body: 'Complete payment through Razorpay.' },
-        { title: 'Launch your site', body: 'Our team installs WordPress, or you can use Portal → Deploy after setup.' },
+        { title: 'Launch your site', body: 'Our team installs WordPress on this managed plan. Portal → Deploy is for VPS, cloud VPS, and dedicated servers.' },
       ]}
       faqs={[
         { question: 'When will my site be ready?', answer: 'Setup is staff-managed. Your access details appear in the portal once setup is complete.' },
-        { question: 'Who installs WordPress?', answer: 'Our team can install it for you, or you can install it yourself from Portal → Deploy once your service is ready.' },
+        { question: 'Who installs WordPress?', answer: 'Our team installs WordPress on this managed plan. You can use Portal → Deploy on a VPS, cloud VPS, or dedicated server once SSH credentials exist.' },
         { question: 'Are backups included?', answer: 'Daily backups are available as an add-on.' },
         { question: 'Can you help migrate my site?', answer: `Contact ${CONTACT.email.sales} to discuss your migration.` },
       ]}

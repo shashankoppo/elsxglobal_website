@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Info, ShieldAlert } from 'lucide-react';
+import { useRegistrarLive } from '@/components/domains/use-domain-pricing';
 import { domainCheckoutHref, tldForDomain } from '@/lib/domains/catalog';
 import type { DomainPreferences, PortfolioAction, PortfolioReport } from '@/lib/domains/portfolio';
 import type { DomainPriceBook } from '@/lib/domains/pricing';
@@ -118,6 +119,7 @@ const WATCH_LABEL: Record<string, string> = {
 };
 
 export function DomainWatchlist({ rows, onChanged }: { rows: WatchRow[]; onChanged: () => void }) {
+  const registrar = useRegistrarLive();
   const [domain, setDomain] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<DomainActionResult | null>(null);
@@ -159,7 +161,7 @@ export function DomainWatchlist({ rows, onChanged }: { rows: WatchRow[]; onChang
                     {row.checked_at ? ` · checked ${new Date(row.checked_at).toLocaleString('en-IN')}` : ''}
                   </p>
                 </div>
-                {open && tld ? <Link href={domainCheckoutHref(tld.planId, row.domain)} className="v4-btn-primary px-3 py-1.5 text-xs">Register</Link> : null}
+                {open && tld && registrar.live ? <Link href={domainCheckoutHref(tld.planId, row.domain)} className="v4-btn-primary px-3 py-1.5 text-xs">Register</Link> : null}
                 <button type="button" disabled={busy} onClick={() => void run('watch-remove', { domain: row.domain })} className="text-xs text-text-muted-v4 hover:text-red-500">Remove</button>
               </li>
             );

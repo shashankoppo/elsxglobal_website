@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAdmin } from '../layout-client';
 import { adminFetch } from '../components/admin-fetch';
-import { Loader2, Zap, HardDrive, Network, Lock, Server, Database, Globe, Bot } from 'lucide-react';
+import { Loader2, Zap, HardDrive, Network, Lock, Server, Database, Globe, Bot, Shield } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 
 const PRODUCTS = [
@@ -18,6 +18,8 @@ const PRODUCTS = [
   { kind: 'kv', label: 'VaultKV', href: '/admin/kv/', icon: Database },
   { kind: 'queues', label: 'VaultQueues', href: '/admin/queues/', icon: Server },
   { kind: 'ai_providers', label: 'AI Gateway', href: '/admin/ai-governance/', icon: Bot },
+  { kind: 'cdn', label: 'CDN policies', href: '/admin/cdn/', icon: Globe },
+  { kind: 'waf', label: 'WAF policies', href: '/admin/waf/', icon: Shield },
 ] as const;
 
 export default function AdminCloudOverviewPage() {
@@ -35,10 +37,10 @@ export default function AdminCloudOverviewPage() {
       const failed: string[] = [];
       await Promise.all(
         PRODUCTS.map(async (p) => {
-          const res = await adminFetch('list-cloud-resources', { resource: p.kind });
+          const res = await adminFetch('list-cloud-resources', { resource: p.kind, countOnly: true });
           if (res.ok) {
             const data = await res.json();
-            next[p.kind] = Array.isArray(data.data) ? data.data.length : 0;
+            next[p.kind] = typeof data.count === 'number' ? data.count : (Array.isArray(data.data) ? data.data.length : 0);
           } else {
             failed.push(p.label);
             next[p.kind] = 0;

@@ -48,6 +48,12 @@ describe('public status payload', () => {
       const row = fulfillmentComponent();
       expect(row.status).toBe('operational');
       expect(row.detail).toMatch(/manual staff/);
+      const blocked = fulfillmentComponent({
+        ...healthy,
+        schema: { ...healthy.schema, claimFunction: false },
+      });
+      expect(blocked.status).toBe('degraded');
+      expect(blocked.detail).toMatch(/order claim/);
     } finally {
       if (prev === undefined) delete process.env.FULFILLMENT_MODE;
       else process.env.FULFILLMENT_MODE = prev;

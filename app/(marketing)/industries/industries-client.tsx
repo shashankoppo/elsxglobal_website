@@ -16,7 +16,7 @@ export default function IndustriesPage() {
       title: 'Healthcare & Life Sciences',
       icon: <HeartPulse className="w-8 h-8 text-signal" />,
       desc: 'HIPAA-aligned software patterns, patient support BPO, and healthcare analytics. A BAA is scoped per engagement.',
-      link: '/industries/healthcare'
+      link: '/industries/healthcare-pharma'
     },
     {
       title: 'Financial Services & Fintech',
@@ -40,7 +40,7 @@ export default function IndustriesPage() {
       title: 'Manufacturing',
       icon: <Factory className="w-8 h-8 text-signal" />,
       desc: 'IoT integration, predictive maintenance analytics, and ERP implementation for Industry 4.0.',
-      link: '/industries/manufacturing'
+      link: '/industries/manufacturing-iot'
     },
     {
       title: 'Real Estate & PropTech',

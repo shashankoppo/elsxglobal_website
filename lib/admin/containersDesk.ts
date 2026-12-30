@@ -97,7 +97,7 @@ export const CONTAINER_STAFF_SELECT =
 export const CONTAINER_WORKLOAD_STAFF_SELECT =
   'id, namespace_id, user_id, name, image, requested_replicas, container_port, status, created_at';
 
-export const CONTAINERS_INVENTORY_LIMIT = 200;
+export const CONTAINERS_INVENTORY_LIMIT = 500;
 export const CONTAINERS_WORKLOAD_SCAN_LIMIT = 2000;
 export { MAX_WORKLOAD_ROWS, WORKLOAD_TABLE };
 

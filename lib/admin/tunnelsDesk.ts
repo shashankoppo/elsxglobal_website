@@ -63,7 +63,7 @@ const SECRET_KEYS = /secret|password|token|credential|access_key|api_key|frpc_co
 export const TUNNEL_STAFF_SELECT =
   'id, user_id, tenant_id, name, subdomain, protocol, local_port, remote_port, status, public_url, target, created_at, updated_at, connected_at';
 
-export const TUNNELS_INVENTORY_LIMIT = 200;
+export const TUNNELS_INVENTORY_LIMIT = 500;
 
 export function stripTunnelSecrets<T extends Record<string, unknown>>(row: T): T {
   const out = { ...row };

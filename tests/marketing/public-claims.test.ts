@@ -1781,6 +1781,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/getActivePlans/);
     expect(source).toMatch(/CONTACT/);
     expect(source).toMatch(/Portal → Deploy/);
+    expect(source).toMatch(/VPS, cloud VPS, and dedicated/);
     expect(source).not.toMatch(/99\.99%/);
     expect(source).not.toMatch(/Lightsail/i);
     expect(source).not.toMatch(/LiteSpeed/i);

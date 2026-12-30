@@ -72,7 +72,7 @@ type ProviderRow = {
 export const AI_PROVIDER_STAFF_SELECT =
   'id, tenant_id, provider_id, provider_name, default_model, status, api_key_masked, spend_limit_usd, spend_current_usd, rate_limit_tpm, rate_limit_rpm, created_at, updated_at';
 
-export const AI_PROVIDERS_INVENTORY_LIMIT = 200;
+export const AI_PROVIDERS_INVENTORY_LIMIT = 500;
 
 export function isUuid(value: string): boolean {
   return UUID_RE.test(value);

@@ -50,6 +50,13 @@ export default function OrganizationPage() {
     setLoading(true)
     const res = await fetch('/api/portal/organizations')
     const json = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      setMemberships([])
+      setPendingInvites([])
+      setMsg(json?.error?.message || json?.error || 'Organizations could not be loaded')
+      setLoading(false)
+      return
+    }
     const list = json?.data?.memberships || json?.memberships || []
     const pending = json?.data?.pendingInvites || json?.pendingInvites || []
     setMemberships(list)
@@ -303,7 +310,7 @@ export default function OrganizationPage() {
               type="email"
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
-              placeholder="Teammate email (must already have a portal login)"
+              placeholder="Teammate email. They can sign up later and accept the invite."
               className="w-full rounded-md border border-hairline bg-ink-surface px-3 py-2 text-sm"
             />
             <select
@@ -414,7 +421,7 @@ export default function OrganizationPage() {
                 className="flex flex-wrap items-center justify-between gap-2 text-sm border border-hairline rounded-lg px-3 py-2"
               >
                 <span className="font-mono text-xs">
-                  {m.invited_email || `${m.user_id.slice(0, 8)}…`}
+                  {m.invited_email || (m.user_id ? `${m.user_id.slice(0, 8)}…` : 'Pending invite')}
                   {m.status === 'pending' ? ' · pending' : ''}
                 </span>
                 {canManageRoster ? (

@@ -58,18 +58,22 @@ export default function CloudOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
   const [entitledDesks, setEntitledDesks] = useState<PortalCloudDesk[]>([]);
+  const [appsError, setAppsError] = useState('');
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
     setUsage({ status: 'loading' });
+    setAppsError('');
     let desksToLoad: PortalCloudDesk[] = [];
     try {
       const appsRes = await fetch('/api/portal/apps/');
       const appsJson = await appsRes.json().catch(() => ({}));
+      if (!appsRes.ok) throw new Error(typeof appsJson.error === 'string' ? appsJson.error : 'Cloud apps could not be loaded');
       const ids = new Set<string>((appsJson.data?.apps || []).map((app: { id: string }) => String(app.id)));
       desksToLoad = PORTAL_CLOUD_DESKS.filter((desk) => ids.has(CLOUD_DESK_APP_IDS[desk.id] || desk.id));
-    } catch {
+    } catch (err) {
       desksToLoad = [];
+      setAppsError(err instanceof Error ? err.message : 'Cloud apps could not be loaded');
     }
     setEntitledDesks(desksToLoad);
     const next: Record<string, DeskState> = {};
@@ -163,6 +167,8 @@ export default function CloudOverviewPage() {
           },
         ]}
       />
+
+      {appsError ? <p className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">{appsError}</p> : null}
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div className="rounded-md border border-hairline bg-ink-surface p-3">

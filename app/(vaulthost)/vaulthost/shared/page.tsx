@@ -33,7 +33,7 @@ export default function SharedHostingPage() {
       faqs={[
         { question: 'When will my hosting be ready?', answer: 'Setup is staff-managed unless your service is assigned to automated provisioning. Access details appear in the portal after setup.' },
         { question: 'Is email included?', answer: 'Mailboxes are available through our separate email hosting plans.' },
-        { question: 'Can I run WordPress?', answer: 'Yes. You can install WordPress from Portal → Deploy after setup, or choose our Managed WordPress plan.' },
+        { question: 'Can I run WordPress?', answer: 'Shared hosting setup is staff-managed. One-click WordPress from Portal → Deploy is available on VPS, cloud VPS, and dedicated servers, or choose our Managed WordPress plan.' },
         { question: 'Are backups included?', answer: 'Daily backups are available as an add-on.' },
         { question: 'How do I contact support?', answer: `Open a ticket in the portal, email ${CONTACT.email.support}, or call ${CONTACT.phone.primary}.` },
       ]}

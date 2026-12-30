@@ -111,8 +111,8 @@ async function dailyOps(role: AdminRole, days: number) {
            COALESCE(o.user_email, u.email) AS customer_email
          FROM public.hosting_orders o LEFT JOIN auth.users u ON u.id = o.user_id
          WHERE o.status IN ('pending_payment', 'payment_failed', 'payment_cancelled', 'pending_verification')
-           AND o.created_at >= now() - interval '30 days'
-         ORDER BY o.created_at DESC LIMIT 200`) : none,
+           AND o.created_at >= now() - interval '90 days'
+         ORDER BY o.created_at DESC LIMIT 500`) : none,
     support ? sql(`SELECT t.id, COALESCE(t.title, t.subject) AS subject, t.status, t.priority, t.assigned_to, t.created_at,
            t.first_response_at, t.resolved_at, COALESCE(t.user_email, u.email) AS customer_email
          FROM public.support_tickets t LEFT JOIN auth.users u ON u.id = t.user_id

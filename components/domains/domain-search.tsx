@@ -23,7 +23,7 @@ const STATUS: Record<Status, { label: string; tone: 'good' | 'bad' | 'neutral'; 
   invalid: { label: 'Not registrable', tone: 'bad', buy: false },
 };
 
-type SearchBody = { error?: string; results?: Result[]; source?: 'registrar' | 'registry' };
+type SearchBody = { error?: string; results?: Result[]; source?: 'registrar' | 'registry'; registrarLive?: boolean };
 const pendingSearches = new Map<string, Promise<{ ok: boolean; body: SearchBody }>>();
 
 function fetchSearch(params: string) {
@@ -51,8 +51,8 @@ function StatusBadge({ status }: { status: Status }) {
   );
 }
 
-function Action({ row, years }: { row: Result; years: number }) {
-  if (STATUS[row.status].buy) {
+function Action({ row, years, canBuy }: { row: Result; years: number; canBuy: boolean }) {
+  if (canBuy && STATUS[row.status].buy) {
     return (
       <Link href={domainCheckoutHref(row.planId, row.domain, years)} className="v4-btn-primary inline-flex items-center justify-center rounded-btn px-4 py-2 text-sm font-medium whitespace-nowrap">
         Register
@@ -81,6 +81,7 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
   const [error, setError] = useState('');
   const [results, setResults] = useState<Result[]>([]);
   const [source, setSource] = useState<'registrar' | 'registry' | null>(null);
+  const [registrarLive, setRegistrarLive] = useState(false);
   const [years, setYears] = useState(1);
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [sort, setSort] = useState<'relevance' | 'price'>('relevance');
@@ -130,6 +131,7 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
       } else {
         setResults(body.results);
         setSource(body.source || null);
+        setRegistrarLive(body.registrarLive === true);
         const next = new URL(window.location.href);
         next.searchParams.set('q', q);
         window.history.replaceState(window.history.state, '', next.toString());
@@ -225,14 +227,14 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
                 ) : null}
               </div>
               <div className="flex items-center gap-4">
-                {STATUS[primary.status].buy ? (
+                {registrarLive && STATUS[primary.status].buy ? (
                   <div className="text-right">
                     <p className="text-xl font-semibold text-text-primary-v4">{formatPaise(totalFor(primary))}</p>
                     <p className="text-xs text-text-muted-v4">for {termFor(primary)} {termFor(primary) === 1 ? 'year' : 'years'}</p>
                     <p className="text-xs text-text-muted-v4">Renews at {formatPaise(quoteFor(primary)?.nextRenewalPaise ?? primary.pricePaise)}/yr</p>
                   </div>
                 ) : null}
-                <Action row={primary} years={termFor(primary)} />
+                <Action row={primary} years={termFor(primary)} canBuy={registrarLive} />
               </div>
             </div>
 
@@ -267,21 +269,23 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
                       <p className="font-medium text-text-primary-v4 break-all">{row.domain}</p>
                       <div className="flex items-center gap-3"><StatusBadge status={row.status} /><WatchButton domain={row.domain} /></div>
                     </div>
-                    {STATUS[row.status].buy ? (
+                    {registrarLive && STATUS[row.status].buy ? (
                       <div className="sm:w-36 sm:text-right">
                         <p className="text-sm font-semibold text-text-primary-v4">{formatPaise(totalFor(row))}{termFor(row) !== years ? <span className="text-xs font-normal text-text-muted-v4"> / {termFor(row)} yrs</span> : null}</p>
                         <p className="text-[11px] text-text-muted-v4">Renews {formatPaise(quoteFor(row)?.nextRenewalPaise ?? row.pricePaise)}/yr</p>
                       </div>
                     ) : null}
-                    <div className="sm:w-40 flex sm:justify-end"><Action row={row} years={termFor(row)} /></div>
+                    <div className="sm:w-40 flex sm:justify-end"><Action row={row} years={termFor(row)} canBuy={registrarLive} /></div>
                   </li>
                 ))}
               </ul>
             ) : null}
 
             <p className="text-xs text-text-muted-v4">
-              {source === 'registry'
-                ? 'Results come from public registry records. Final availability is confirmed when your order is processed. '
+              {!registrarLive
+                ? 'Registration is paused until the registrar connector is live. Search stays available for reference. '
+                : source === 'registry'
+                ? 'Results come from public registry records. The registrar confirms availability at checkout. '
                 : 'Availability is checked with our registrar partner. '}
               {CATALOG_TAX_CARD_NOTE}.
             </p>

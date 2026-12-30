@@ -2,7 +2,11 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
-import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
+import {
+  hasAdminPermission,
+  isStaffAdminFromAppMetadata,
+  resolveAdminRoleFromAppMetadata,
+} from '@/lib/billing/adminPrivilege';
 import {
   listAppStates,
   setAppEnabled,
@@ -34,6 +38,9 @@ export async function GET() {
 export async function PATCH(request: Request) {
   const staff = await requireStaff();
   if (!staff) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+  if (!hasAdminPermission(resolveAdminRoleFromAppMetadata(staff), 'admin.site_settings')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   const body = (await request.json().catch(() => ({}))) as {

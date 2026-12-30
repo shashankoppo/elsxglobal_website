@@ -156,7 +156,15 @@ export async function inviteOrgMember(
   }
 
   const userId = await lookupUserIdByEmail(client, email)
-  if (!userId) throw new Error('Invitee must already have a portal account')
+  if (!userId) {
+    const saved = await saveOrgEmailInvite(client, {
+      orgId: input.orgId,
+      email,
+      role: input.role,
+      invitedBy: input.invitedBy,
+    })
+    return saved
+  }
 
   const { data: existing } = await client
     .from('organization_members')
@@ -193,6 +201,109 @@ export async function listPendingOrgInvites(client: SupabaseClient, userId: stri
     .eq('user_id', userId)
     .eq('status', 'pending')
   return data || []
+}
+
+async function saveOrgEmailInvite(
+  client: SupabaseClient,
+  input: {
+    orgId: string
+    email: string
+    role: OrgMemberRole
+    invitedBy: string
+  },
+) {
+  const { data: existing } = await client
+    .from('organization_email_invites')
+    .select('id, status')
+    .eq('org_id', input.orgId)
+    .eq('email', input.email)
+    .maybeSingle()
+  if (existing?.status === 'pending') throw new Error('Invite failed')
+
+  const { data: row, error } = await client
+    .from('organization_email_invites')
+    .upsert(
+      {
+        org_id: input.orgId,
+        email: input.email,
+        role: input.role,
+        invited_by: input.invitedBy,
+        status: 'pending',
+      },
+      { onConflict: 'org_id,email' },
+    )
+    .select('id, org_id, email, role, status, created_at')
+    .single()
+  if (error || !row) throw new Error('Invite failed')
+  return {
+    id: String(row.id),
+    org_id: String(row.org_id),
+    user_id: '',
+    role: String(row.role),
+    status: 'pending',
+    invited_email: String(row.email),
+    created_at: row.created_at,
+  }
+}
+
+export async function claimOrgEmailInvites(client: SupabaseClient, userId: string, email: string) {
+  const normalized = email.trim().toLowerCase()
+  if (!normalized.includes('@')) return
+  const { data: pending } = await client
+    .from('organization_email_invites')
+    .select('id, org_id, email, role, invited_by')
+    .eq('status', 'pending')
+  for (const invite of pending || []) {
+    if (String(invite.email || '').toLowerCase() !== normalized) continue
+    await client.from('organization_members').upsert(
+      {
+        org_id: invite.org_id,
+        user_id: userId,
+        role: invite.role,
+        invited_email: invite.email,
+        status: 'pending',
+        invited_by: invite.invited_by,
+      },
+      { onConflict: 'org_id,user_id' },
+    )
+    await client
+      .from('organization_email_invites')
+      .update({ status: 'claimed' })
+      .eq('id', invite.id)
+  }
+}
+
+export async function listOrgEmailInvites(client: SupabaseClient, orgId: string) {
+  const { data, error } = await client
+    .from('organization_email_invites')
+    .select('id, org_id, email, role, status, created_at')
+    .eq('org_id', orgId)
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+  if (error || !data) return []
+  return data.map((row) => ({
+    id: `email:${String(row.id)}`,
+    org_id: String(row.org_id),
+    user_id: '',
+    role: String(row.role),
+    status: 'pending',
+    invited_email: String(row.email),
+    created_at: row.created_at,
+  }))
+}
+
+export async function cancelOrgEmailInvite(client: SupabaseClient, orgId: string, inviteId: string) {
+  const id = inviteId.startsWith('email:') ? inviteId.slice(6) : inviteId
+  const { data, error } = await client
+    .from('organization_email_invites')
+    .update({ status: 'cancelled' })
+    .eq('id', id)
+    .eq('org_id', orgId)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle()
+  if (error || !data) throw new Error('Member not found')
+  return { ok: true }
 }
 
 export async function acceptOrgInvite(
@@ -263,7 +374,8 @@ export async function listOrgMembers(client: SupabaseClient, orgId: string) {
     .in('status', ['active', 'pending'])
     .order('created_at', { ascending: true })
   if (error) throw new Error('Unable to load members')
-  return data || []
+  const pendingEmail = await listOrgEmailInvites(client, orgId)
+  return [...(data || []), ...pendingEmail]
 }
 
 export async function updateOrgMemberRole(

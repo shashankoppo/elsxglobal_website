@@ -80,7 +80,7 @@ async function listRecentDirectory(admin: ReturnType<typeof createServiceClient>
                 (SELECT count(*)::int FROM public.hosting_services s WHERE s.user_id = u.id AND s.status = 'active') AS active_services
          FROM auth.users u
          ORDER BY u.created_at DESC NULLS LAST
-         LIMIT 40`
+         LIMIT 200`
       );
       return (res.rows || []).map((r: Record<string, unknown>) => ({
         id: String(r.id),
@@ -92,7 +92,7 @@ async function listRecentDirectory(admin: ReturnType<typeof createServiceClient>
       }));
     });
   } catch {
-    const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 40 });
+    const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
     return (data?.users || []).map((u) => ({
       id: u.id,
       email: u.email || '',

@@ -22,7 +22,7 @@ export async function GET() {
       .in('user_id', ownerIds)
       .in('status', ['sent', 'accepted', 'declined', 'expired', 'converted'])
       .order('created_at', { ascending: false })
-      .limit(50);
+      .limit(200);
 
     if (listErr) {
       return err('QUOTES_LOAD_FAILED', 'Quotes could not be loaded', { status: 500 });

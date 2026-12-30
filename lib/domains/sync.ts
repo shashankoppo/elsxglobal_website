@@ -20,7 +20,7 @@ export type DomainSyncSettings = {
 };
 
 export const DEFAULT_SYNC_SETTINGS: DomainSyncSettings = {
-  enabled: true, batchSize: 40, staleHours: 12, notifyDrift: true, refreshWatchlist: true, syncCosts: false, lowBalanceUsd: 50,
+  enabled: true, batchSize: 40, staleHours: 12, notifyDrift: true, refreshWatchlist: true, syncCosts: true, lowBalanceUsd: 50,
 };
 
 export function normalizeSyncSettings(raw: Partial<DomainSyncSettings> | null | undefined): DomainSyncSettings {

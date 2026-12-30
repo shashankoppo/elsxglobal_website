@@ -62,7 +62,7 @@ const SECRET_KEYS = /secret|password|token|credential|access_key|api_key|hash|me
 export const CDN_STAFF_SELECT =
   'id, user_id, org_id, name, domain, origin_url, cache_ttl_seconds, status, provider, external_id, created_at, updated_at';
 
-export const CDN_INVENTORY_LIMIT = 200;
+export const CDN_INVENTORY_LIMIT = 500;
 
 export function stripCdnSecrets<T extends Record<string, unknown>>(row: T): T {
   const out = { ...row };

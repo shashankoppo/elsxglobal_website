@@ -32,8 +32,9 @@ export async function POST(req: Request) {
       );
     }
 
+    const parsed = parseResult.data;
+    const planId = parsed.planId === 'custom' ? 'custom-compute' : parsed.planId;
     const {
-      planId,
       planName,
       planTier,
       billingCycle,
@@ -267,7 +268,17 @@ export async function POST(req: Request) {
     let baseMonthly = 0;
     let resolvedTier = planTier;
     let dbPlanExists = false;
-    if (planId === 'custom') {
+    if (planId === 'custom-compute') {
+      const cycleForValidation =
+        String(billingCycle || 'monthly').toLowerCase() === 'annual' ||
+        String(billingCycle || '').toLowerCase() === 'yearly'
+          ? 'annual'
+          : 'monthly';
+      const { validatePlanForOrder } = await import('@/lib/platform/plan-registry');
+      const planCheck = validatePlanForOrder(planId, cycleForValidation);
+      if (!planCheck.valid) {
+        return NextResponse.json({ error: planCheck.error || 'Plan is not purchasable' }, { status: 400 });
+      }
       baseMonthly = calculateCustomComputeMonthly(
         Number(custom_vcpu || 4),
         Number(custom_ram || 8),
@@ -391,7 +402,7 @@ export async function POST(req: Request) {
     }
 
     const { getPlan: lookupCatalogPlan } = await import('@/lib/platform/plan-registry');
-    const catalogPlan = planId === 'custom' ? null : lookupCatalogPlan(planId);
+    const catalogPlan = lookupCatalogPlan(planId);
     const isDomainSku = catalogPlan?.category === 'domains' || String(resolvedTier || '').toLowerCase() === 'domain';
     let domainQuote: import('@/lib/domains/pricing').DomainQuote | null = null;
     let checkoutDomain = domain || '';
@@ -574,9 +585,9 @@ export async function POST(req: Request) {
         hostname: hostname || null,
         ssh_public_key: ssh_public_key || null,
         one_click_app: one_click_app || null,
-        custom_vcpu: planId === 'custom' ? Number(custom_vcpu || 4) : undefined,
-        custom_ram: planId === 'custom' ? Number(custom_ram || 8) : undefined,
-        custom_storage: planId === 'custom' ? Number(custom_storage || 100) : undefined,
+        custom_vcpu: planId === 'custom-compute' ? Number(custom_vcpu || 4) : undefined,
+        custom_ram: planId === 'custom-compute' ? Number(custom_ram || 8) : undefined,
+        custom_storage: planId === 'custom-compute' ? Number(custom_storage || 100) : undefined,
         coupon_code: validCoupon?.code || null,
         renewal_service_id: requestedRenewalServiceId || null,
         coupon_discount: math.couponDiscount,

@@ -1,12 +1,13 @@
 import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { err, ok } from '@/lib/core/api-response';
 import { withPgClient } from '@/lib/db/pgFallback';
+import { normalizeGstin, validateGstin } from '@/lib/billing/gstin';
 
 export const dynamic = 'force-dynamic';
 
-const COLUMNS = 'display_name, phone, country, company';
+const COLUMNS = 'display_name, phone, country, company, gstin';
 
-type ProfileFields = { display_name: string; phone: string; country: string; company: string };
+type ProfileFields = { display_name: string; phone: string; country: string; company: string; gstin: string };
 
 function field(value: unknown, max: number): string {
   return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
@@ -43,7 +44,15 @@ export async function PUT(request: Request) {
     phone: field(body.phone, 32),
     country: field(body.country, 80),
     company: field(body.company, 160),
+    gstin: normalizeGstin(field(body.gstin, 15)),
   };
+  if (profile.gstin) {
+    const gstinCheck = validateGstin(profile.gstin);
+    if (!gstinCheck.ok) {
+      return err('BAD_REQUEST', 'Enter a valid 15-character GSTIN, or leave it blank.', { status: 400 });
+    }
+    profile.gstin = gstinCheck.gstin;
+  }
   if (profile.phone && !/^\+?[0-9 ()\-.]{6,32}$/.test(profile.phone)) {
     return err('BAD_REQUEST', 'Enter a phone number using digits, spaces, or a leading +.', { status: 400 });
   }
@@ -55,11 +64,11 @@ export async function PUT(request: Request) {
     try {
       await withPgClient((client) =>
         client.query(
-          `INSERT INTO public.user_profiles (user_id, display_name, phone, country, company, updated_at)
-           VALUES ($1, $2, $3, $4, $5, now())
+          `INSERT INTO public.user_profiles (user_id, display_name, phone, country, company, gstin, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, now())
            ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name, phone = EXCLUDED.phone,
-             country = EXCLUDED.country, company = EXCLUDED.company, updated_at = now()`,
-          [auth.userId, profile.display_name, profile.phone, profile.country, profile.company],
+             country = EXCLUDED.country, company = EXCLUDED.company, gstin = EXCLUDED.gstin, updated_at = now()`,
+          [auth.userId, profile.display_name, profile.phone, profile.country, profile.company, profile.gstin],
         ),
       );
     } catch {

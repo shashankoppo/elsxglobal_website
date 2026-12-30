@@ -64,7 +64,7 @@ const FEATURE_COPY: Record<string, string> = {
   'Domain-validated certificate request': 'Domain-validated certificate',
   'WHOIS privacy when registrar supports': 'WHOIS privacy where supported',
   'Checkout term 1–10 years': 'Register for 1 to 10 years',
-  'DNS at VaultDNS optional': 'DNS management included',
+  'DNS at VaultDNS optional': 'VaultDNS is optional',
 };
 
 /** Customer-facing wording for a catalog feature. */
@@ -97,8 +97,8 @@ const CATEGORY_COPY: Record<string, string> = {
   website_builder: 'A managed website builder for small businesses.',
   cdn: 'Content delivery controls for your websites (beta).',
   waf: 'Web application firewall controls for your sites (beta).',
-  backup: 'Daily backups for your hosting service.',
-  reseller: 'Reseller hosting and a white-label panel for agencies.',
+  backup: 'Backup add-ons fulfilled by staff after purchase.',
+  reseller: 'Reseller hosting with a staff-issued white-label brand kit.',
   domains: 'Register and manage your domain in one place.',
   ssl: 'An SSL certificate for your website.',
   static_ip: 'A static IPv4 address for your service.',

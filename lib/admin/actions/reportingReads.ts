@@ -93,8 +93,7 @@ export const marketplaceListListings: AdminActionHandler = async ({ supabaseAdmi
     .order('updated_at', { ascending: false })
     .limit(Number(payload.limit || 100));
   if (error) {
-    const { listSeedListings } = await import('@/lib/marketplace');
-    return NextResponse.json({ ok: true, listings: listSeedListings({ includeRoadmap: true }) });
+    return NextResponse.json({ error: 'Marketplace listings could not be loaded' }, { status: 503 });
   }
   return NextResponse.json({ ok: true, listings: data || [] });
 };

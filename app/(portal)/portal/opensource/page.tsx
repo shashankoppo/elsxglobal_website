@@ -44,15 +44,25 @@ export default function OpensourceStackPage() {
   const [connectors, setConnectors] = useState<
     Array<{ id: string; name: string; status: string; summary: string }>
   >([]);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     fetch('/api/opensource/catalog')
-      .then((r) => r.json())
-      .then((j) => {
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          setLoadError(j.error?.message || j.error || 'Open-source catalog could not be loaded');
+          setCatalog([]);
+          setConnectors([]);
+          return;
+        }
+        setLoadError('');
         setCatalog(j.data?.catalog || []);
         setConnectors(j.data?.connectors || []);
       })
-      .catch(() => {});
+      .catch(() => {
+        setLoadError('Open-source catalog could not be loaded');
+      });
   }, []);
 
   return (
@@ -62,6 +72,7 @@ export default function OpensourceStackPage() {
         <p className="text-sm text-muted-foreground mt-1">
           VaultHost collaboration tools for deal rooms, files, and connected services.
         </p>
+        {loadError ? <p className="mt-2 text-sm text-red-500">{loadError}</p> : null}
         <p className="text-xs mt-2">
           <Link href="/portal/deal-room" className="text-signal underline">
             Deal rooms

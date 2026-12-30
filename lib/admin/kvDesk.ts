@@ -87,7 +87,7 @@ export const KV_ENTRY_SIZE_SELECT = 'namespace_id, key, value, expires_at';
 /** Detail select includes the stored customer value for an explicit key open. */
 export const KV_ENTRY_DETAIL_SELECT = 'id, namespace_id, user_id, key, value, expires_at, created_at, updated_at';
 
-export const KV_INVENTORY_LIMIT = 200;
+export const KV_INVENTORY_LIMIT = 500;
 export const KV_ENTRY_SCAN_LIMIT = 2000;
 export const KV_ENTRY_DETAIL_LIMIT = 500;
 export const KV_MAX_VALUE_BYTES = MAX_VALUE_BYTES;

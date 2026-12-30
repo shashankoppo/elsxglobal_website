@@ -53,7 +53,7 @@ export async function createFailedPaymentCollectionLink(
       reference_id: referenceId,
       customer: order.user_email ? { email: order.user_email } : undefined,
       notify: { email: Boolean(order.user_email), sms: false },
-      callback_url: `${site}/portal/billing`,
+      callback_url: `${site}/portal/billing?payment=returned`,
       callback_method: 'get',
       notes: { order_id: order.id, kind: 'failed_payment_retry', reference_id: referenceId },
     }),

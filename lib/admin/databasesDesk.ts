@@ -150,7 +150,7 @@ export function planStaffManagedDbHost(input: {
   return { ok: true, host, port: portRaw, databaseName, username, secret, status };
 }
 
-export const MANAGED_DB_INVENTORY_LIMIT = 200;
+export const MANAGED_DB_INVENTORY_LIMIT = 500;
 
 export function stripDatabaseSecrets<T extends Record<string, unknown>>(row: T): T {
   const out = { ...row };

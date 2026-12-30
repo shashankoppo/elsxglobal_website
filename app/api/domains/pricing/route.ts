@@ -4,7 +4,7 @@ import { consumeRateLimit, clientIpFromHeaders } from '@/lib/http/rateLimit';
 import { loadPriceBook, serverQuote } from '@/lib/domains/pricingStore';
 import { purchaseBlockReason, type DomainOperationKind } from '@/lib/domains/pricing';
 import { pgFindOneByColumn } from '@/lib/db/pgFallback';
-import { registrarSummary } from '@/lib/domains/registrarDesk';
+import { loadRegistrarSettings, registrarReadiness, registrarSummary } from '@/lib/domains/registrarDesk';
 import { callerMayBillOwner } from '@/lib/portal/serviceAccess';
 
 export const dynamic = 'force-dynamic';
@@ -32,14 +32,22 @@ export async function GET(req: Request) {
   }
 
   const ctx = await loadPriceBook(userId);
+  const ready = registrarReadiness(await loadRegistrarSettings());
+  const registrarLive = ready.live;
+  const registrarMessage = registrarLive
+    ? null
+    : ready.message || 'Domain registration is paused until the registrar connector is live.';
   const planId = params.get('plan');
   const kind = (params.get('kind') || 'register') as DomainOperationKind;
-  if (!planId) return NextResponse.json({ book: ctx.book });
+  if (!planId) return NextResponse.json({ book: ctx.book, registrarLive, registrarMessage });
   if (!KINDS.has(kind)) return NextResponse.json({ error: 'Unknown domain operation.' }, { status: 400 });
 
   const rate = ctx.book.rates.find((row) => row.planId === planId);
   if (!rate) return NextResponse.json({ error: 'Unknown domain extension.' }, { status: 404 });
   const quote = serverQuote(ctx, planId, kind, Number(params.get('years')) || 1, expires);
-  const blocked = purchaseBlockReason(ctx.book, rate, kind) || (quote ? null : 'This domain is already registered for the maximum term.');
-  return NextResponse.json({ book: ctx.book, quote, blocked, expires });
+  const blocked =
+    (!registrarLive ? registrarMessage : null) ||
+    purchaseBlockReason(ctx.book, rate, kind) ||
+    (quote ? null : 'This domain is already registered for the maximum term.');
+  return NextResponse.json({ book: ctx.book, quote, blocked, expires, registrarLive, registrarMessage });
 }

@@ -328,7 +328,12 @@ export default function PortalDomainsPage() {
             ))}
           </div>
 
-          {view === 'transfers' ? <div className="max-w-2xl rounded-2xl border border-hairline p-5"><TransferRequestForm embedded /></div> : null}
+          {view === 'transfers' ? (
+            <div className="max-w-2xl space-y-3 rounded-2xl border border-hairline p-5">
+              <TransferRequestForm embedded />
+              <p className="text-xs text-text-muted-v4">If a transfer failed, submit the domain and authorization code again. The previous request is reused.</p>
+            </div>
+          ) : null}
           {view === 'watchlist' ? <DomainWatchlist rows={watchlist} onChanged={() => void load()} /> : null}
           {view === 'defaults' ? (loading ? null : <DomainDefaults preferences={preferences} account={account} onChanged={() => void load()} />) : null}
           {view === 'analytics' ? (rows.length ? (
@@ -454,7 +459,17 @@ export default function PortalDomainsPage() {
                               {row.renewal_paise ? formatPaise(row.renewal_paise) : '—'}
                               {row.auto_renew != null ? <span className="block text-xs text-text-muted-v4">{row.auto_renew ? 'Auto billing' : 'Manual'}</span> : null}
                             </td>
-                            <td className="px-4 py-3 text-right"><button type="button" onClick={() => open(row.id)} className="v4-btn-secondary px-3 py-1.5 text-xs">Manage</button></td>
+                            <td className="px-4 py-3 text-right">
+                              <div className="flex justify-end gap-2">
+                                {row.manageable !== false && row.lifecycle === 'renew_failed' ? (
+                                  <button type="button" disabled={busy} onClick={() => void act('retry-renewal', { serviceId: row.id, years: 1 })} className="v4-btn-primary px-3 py-1.5 text-xs disabled:opacity-50">Retry renewal</button>
+                                ) : null}
+                                {row.manageable !== false && row.lifecycle === 'pending_registration' && ['failed', 'pending', 'staff'].includes(String(row.registrar?.status || '')) ? (
+                                  <button type="button" disabled={busy} onClick={() => void act('retry-register', { serviceId: row.id })} className="v4-btn-primary px-3 py-1.5 text-xs disabled:opacity-50">Retry registration</button>
+                                ) : null}
+                                <button type="button" onClick={() => open(row.id)} className="v4-btn-secondary px-3 py-1.5 text-xs">Manage</button>
+                              </div>
+                            </td>
                           </tr>
                         );
                       })}

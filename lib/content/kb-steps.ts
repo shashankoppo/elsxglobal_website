@@ -479,7 +479,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'Confirm there is no Zero Trust plan id in the registry. Do not check out an access SKU that is not published.',
       'Create a portal account at /portal/signup and confirm email when the auth service asks for it. Sign in at /portal/login with a password, an email code when mail is configured, or a passkey when the auth service has passkeys enabled.',
       'To add a second factor, open Portal → Profile → Security and enroll an authenticator. The factor is on only after the six-digit code verifies. Hardware security keys are not a published enrollment flow.',
-      'If more than one person needs account access, open /portal/organization or /portal/company. Invitees must already have a portal account. Org roles do not grant staff admin.',
+      'If more than one person needs account access, open /portal/organization or /portal/company. Invite by email; the teammate can sign up later and accept. Org roles do not grant staff admin.',
       'If you need WAF policy records, buy plan id waf-starter and open /portal/cloud/waf. Save detect or block mode. Read adapter status on the desk. Stored policy is not SSO in front of an internal app.',
       'If you need an onion hostname, buy plan id onion-hosting-starter and open /portal/cloud/onion. Status starts pending_manual. The hostname appears only after staff record it. That mapping is not a VPN replacement.',
       'There is no /portal/cloud/zero-trust desk, no identity-proxy API, and no published access hostname.',

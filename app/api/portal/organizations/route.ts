@@ -8,6 +8,8 @@ import {
   createOrganization,
   getOrgMembership,
   inviteOrgMember,
+  claimOrgEmailInvites,
+  cancelOrgEmailInvite,
   listPendingOrgInvites,
   acceptOrgInvite,
   declineOrgInvite,
@@ -29,7 +31,6 @@ const SAFE_ORG_ERRORS = new Set([
   'Organization name required',
   'Valid email required',
   'Invalid role',
-  'Invitee must already have a portal account',
   'Invitee is already an active member',
   'Invite not found',
   'Invite accept failed',
@@ -64,6 +65,7 @@ async function requireUser() {
 export async function GET() {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
+  await claimOrgEmailInvites(auth.session, auth.userId, String(auth.user.email || ''));
   const [memberships, pendingInvites] = await Promise.all([
     listUserOrganizations(auth.session, auth.userId),
     listPendingOrgInvites(auth.session, auth.userId),
@@ -229,9 +231,14 @@ export async function POST(request: Request) {
       if (!actor || actor.role !== 'owner') {
         return err('FORBIDDEN', 'Only org owners can remove members', { status: 403 });
       }
+      const memberId = String(body.member_id || '');
+      if (memberId.startsWith('email:')) {
+        const result = await cancelOrgEmailInvite(auth.session, orgId, memberId);
+        return ok(result);
+      }
       const result = await removeOrgMember(auth.session, {
         orgId,
-        memberId: String(body.member_id || ''),
+        memberId,
       });
       return ok(result);
     }

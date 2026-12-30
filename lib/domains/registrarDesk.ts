@@ -183,7 +183,13 @@ export async function assertDomainCheckout(input: {
 
   const settings = await loadRegistrarSettings(input.admin);
   const ready = registrarReadiness(settings);
-  if (!ready.live) return { ok: true, domain };
+  if (!ready.live) {
+    return {
+      ok: false,
+      status: 503,
+      error: ready.message || 'Domain registration is not live yet. Contact support to register this name.',
+    };
+  }
 
   const client = nameSiloFromSettings(settings);
   const checked = await client.checkAvailability([domain]);
@@ -211,7 +217,27 @@ async function writeRegistrarState(
       : {};
   specs.registrar = registrar;
   const update = { ...patch, specs_json: specs, updated_at: new Date().toISOString() };
-  await admin.from('hosting_services').update(update).eq('id', service.id);
+  const { data: written, error } = await admin.from('hosting_services').update(update).eq('id', service.id).select('id');
+  if (!error && written?.length) return;
+  const { withPgClient } = await import('@/lib/db/pgFallback');
+  await withPgClient((client) => client.query(
+    `UPDATE public.hosting_services
+     SET specs_json = $2::jsonb,
+         status = COALESCE($3, status),
+         setup_status = COALESCE($4, setup_status),
+         domain = COALESCE($5, domain),
+         hostname = COALESCE($6, hostname),
+         updated_at = now()
+     WHERE id = $1`,
+    [
+      service.id,
+      JSON.stringify(specs),
+      patch.status ?? null,
+      patch.setup_status ?? null,
+      patch.domain ?? null,
+      patch.hostname ?? null,
+    ],
+  ));
 }
 
 async function reconcileRegistered(client: NameSiloClient, domain: string) {
@@ -222,7 +248,8 @@ async function reconcileRegistered(client: NameSiloClient, domain: string) {
 
 async function paidTransferId(admin: AdminLike, orderId: unknown): Promise<string> {
   if (!orderId) return '';
-  const { data: order } = await admin.from('hosting_orders').select('notes').eq('id', orderId).maybeSingle();
+  const { data: loaded } = await admin.from('hosting_orders').select('notes').eq('id', orderId).maybeSingle();
+  const order = loaded || await pgFindOneByColumn('hosting_orders', 'id', String(orderId)).catch(() => null);
   try {
     const notes = typeof order?.notes === 'string' ? JSON.parse(order.notes) : order?.notes;
     return notes?.domain_operation === 'transfer' ? text(notes.domain_transfer_id) : '';
@@ -260,7 +287,8 @@ async function runRegistration(
   admin: AdminLike,
   serviceId: string,
 ): Promise<{ ok: boolean; message: string }> {
-  const { data: service } = await admin.from('hosting_services').select('*').eq('id', serviceId).maybeSingle();
+  const { data: loaded } = await admin.from('hosting_services').select('*').eq('id', serviceId).maybeSingle();
+  const service = loaded || await pgFindOneByColumn('hosting_services', 'id', serviceId).catch(() => null);
   if (!service) return { ok: false, message: 'Service not found' };
   if (!isDomainService(service)) return { ok: false, message: 'This service is not a domain registration.' };
 
@@ -340,7 +368,8 @@ async function runRegistration(
   const { domainYearsFromTermMonths } = await import('@/lib/admin/renewalTerm');
   let years = 1;
   if (service.order_id) {
-    const { data: order } = await admin.from('hosting_orders').select('term_months').eq('id', service.order_id).maybeSingle();
+    const { data: loadedOrder } = await admin.from('hosting_orders').select('term_months').eq('id', service.order_id).maybeSingle();
+    const order = loadedOrder || await pgFindOneByColumn('hosting_orders', 'id', String(service.order_id)).catch(() => null);
     years = domainYearsFromTermMonths(order?.term_months);
   }
   const registered = await client.registerDomain(domain, years);
@@ -421,7 +450,8 @@ export async function renewPaidDomain(admin: AdminLike, serviceId: string, years
 }
 
 async function runRenewal(admin: AdminLike, serviceId: string, years: number): Promise<{ ok: boolean; message: string }> {
-  const { data: service } = await admin.from('hosting_services').select('*').eq('id', serviceId).maybeSingle();
+  const { data: loaded } = await admin.from('hosting_services').select('*').eq('id', serviceId).maybeSingle();
+  const service = loaded || await pgFindOneByColumn('hosting_services', 'id', serviceId).catch(() => null);
   if (!service || !isDomainService(service)) return { ok: true, message: 'Not a domain service.' };
   const domain = normalizeDomainName(service.domain || service.hostname);
   const settings = await loadRegistrarSettings(admin);

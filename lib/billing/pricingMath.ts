@@ -9,6 +9,8 @@
  * - Coupons, GST/Tax breakdown, and Prepaid Wallet Credits
  */
 
+import { CUSTOM_COMPUTE_RATES_PAISE } from '@/lib/platform/plan-registry';
+
 export type CanonicalBillingCycle = 'pay_as_you_go' | 'monthly' | 'semi_annual' | 'annual';
 export type ShortBillingCycle = 'payg' | 'monthly' | 'semi_annual' | 'annual';
 
@@ -100,14 +102,17 @@ export function calculateHourlyRate(monthlyPrice: number): number {
 }
 
 /**
- * Custom compute pricing formula:
- * VaultHost: ₹1,488/vCPU, ₹211/GB RAM, ₹6.70/GB NVMe Gen4 + ₹0 egress
+ * Custom compute pricing formula from PLAN_REGISTRY unit rates (paise → rupees).
  */
 export function calculateCustomComputeMonthly(vcpu: number, ramGb: number, storageGb: number): number {
   const safeCpu = Math.max(1, Number(vcpu) || 1);
   const safeRam = Math.max(1, Number(ramGb) || 1);
   const safeDisk = Math.max(10, Number(storageGb) || 10);
-  return Math.round(safeCpu * 1488 + safeRam * 211 + safeDisk * 6.7);
+  const paise =
+    safeCpu * CUSTOM_COMPUTE_RATES_PAISE.vcpu +
+    safeRam * CUSTOM_COMPUTE_RATES_PAISE.ramGb +
+    safeDisk * CUSTOM_COMPUTE_RATES_PAISE.storageGb;
+  return Math.round(paise / 100);
 }
 
 /**

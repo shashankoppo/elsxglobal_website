@@ -3,8 +3,9 @@ import Link from 'next/link'
 import { DomainSearch } from '@/components/domains/domain-search'
 import { DomainToolPage } from '@/components/domains/domain-tool-page'
 import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation'
-import { domainCheckoutHref, listDomainTlds } from '@/lib/domains/catalog'
+import { listDomainTlds } from '@/lib/domains/catalog'
 import { DomainCalculator } from '@/components/domains/domain-pricing-table'
+import { DomainCheckoutCta } from '@/components/domains/domain-checkout-cta'
 import { ServiceSeo, metadataForServicePath } from '@/lib/seo/service-page'
 import { getDomainPlanByTldParam, getProductLandingByPlanId, listTldStaticParams, publicPathForPlan } from '@/lib/seo/product-landings'
 
@@ -50,7 +51,7 @@ export default function TldLandingPage({ params }: { params: { tld: string } }) 
               <li>WHOIS privacy where the registrar supports it</li>
               <li>Renewal reminders</li>
             </ul>
-            <Link href={domainCheckoutHref(plan.id)} className="mt-5 inline-flex v4-btn-secondary px-4 py-2 text-sm">Go to checkout</Link>
+            <DomainCheckoutCta planId={plan.id} />
           </div>
           <div className="vh-card p-6">
             <h2 className="font-medium text-text-primary-v4">Other extensions</h2>

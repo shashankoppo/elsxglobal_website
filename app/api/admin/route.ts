@@ -377,11 +377,11 @@ export async function POST(request: Request) {
     if (action === 'get-orders') {
       const { parseListQuery, haystackMatch } = await import('@/lib/admin/listQuery');
       const { isUuidLike } = await import('@/lib/admin/ops-search');
-      const query = parseListQuery(payload, { limit: 500 });
+      const query = parseListQuery(payload, { limit: 2000 });
       let data: Record<string, unknown>[] = [];
       try {
         const { ilikeOr } = await import('@/lib/admin/listQuery');
-        let db = supabaseAdmin.from('hosting_orders').select('*').order('created_at', { ascending: false }).limit(query.q || query.status !== 'all' ? 800 : 500);
+        let db = supabaseAdmin.from('hosting_orders').select('*').order('created_at', { ascending: false }).limit(query.q || query.status !== 'all' ? 2000 : 2000);
         if (query.status !== 'all') db = db.eq('status', query.status);
         if (query.q && isUuidLike(query.q)) db = db.or(`id.eq.${query.q},user_id.eq.${query.q}`);
         else if (query.q) db = db.or(ilikeOr(['plan_name', 'user_email', 'domain', 'status', 'razorpay_order_id'], query.q));
@@ -580,6 +580,7 @@ export async function POST(request: Request) {
           });
         }
       }
+      await logActivity('ticket_reply', `Replied to ticket ${ticketId}`, { ticketId });
       return NextResponse.json({ ok: true, reply: inserted.reply });
     }
 
@@ -848,6 +849,30 @@ export async function POST(request: Request) {
           .select('id, user_id, subscription_id, order_id, total, status')
           .eq('id', invoiceId)
           .maybeSingle();
+        if (invoice?.order_id && !invoice.subscription_id && String(invoice.status || '') !== 'paid') {
+          const { data: linkedOrder } = await supabaseAdmin
+            .from('hosting_orders')
+            .select('id, status, payment_proof_url, payment_status')
+            .eq('id', invoice.order_id)
+            .maybeSingle();
+          const orderStatus = String(linkedOrder?.status || '');
+          const alreadyLive = ['provisioning', 'active', 'approved', 'completed'].includes(orderStatus);
+          if (linkedOrder && !alreadyLive) {
+            const paidAlready = ['paid', 'provisioning', 'active', 'approved'].includes(orderStatus)
+              || String(linkedOrder.payment_status || '') === 'paid';
+            const proofReady = orderStatus === 'pending_verification' && Boolean(String(linkedOrder.payment_proof_url || '').trim());
+            if (!paidAlready && !proofReady) {
+              return NextResponse.json(
+                { error: 'Mark the invoice paid only after Razorpay capture or a submitted UPI/bank proof. Unpaid orders stay unpaid.' },
+                { status: 409 },
+              );
+            }
+            const fulfilled = await fulfillOrder(String(invoice.order_id), 'staff_invoice', staffTxn || `staff-${invoiceId}`);
+            if (!fulfilled.success) {
+              return NextResponse.json({ error: fulfilled.error || 'Order fulfillment failed' }, { status: 409 });
+            }
+          }
+        }
         if (invoice?.subscription_id && String(invoice.status || '') !== 'paid') {
           const { data: sub } = await supabaseAdmin
             .from('hosting_subscriptions')
@@ -887,6 +912,7 @@ export async function POST(request: Request) {
         const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
         await writeTaxRecordForInvoice(supabaseAdmin, String(invoiceId)).catch(() => false);
       }
+      await logActivity('invoice_status', `Set invoice ${invoiceId} to ${status}`, { invoiceId, status });
       return NextResponse.json({ ok: true, data });
     }
 
@@ -2192,7 +2218,7 @@ export async function POST(request: Request) {
         .eq('user_id', user.id)
         .eq('dismissed', false)
         .order('created_at', { ascending: false })
-        .limit(50);
+        .limit(200);
       if (error) return NextResponse.json({ error: 'Notifications could not be loaded' }, { status: 503 });
       const rows = data || [];
       return NextResponse.json({
@@ -4422,13 +4448,18 @@ export async function POST(request: Request) {
       const table = CLOUD_RESOURCE_TABLES[resource];
       if (!table) return NextResponse.json({ error: 'Unknown cloud resource' }, { status: 400 });
       try {
+        if (payload.countOnly === true) {
+          const { count, error } = await supabaseAdmin.from(table).select('id', { count: 'exact', head: true });
+          if (error) return NextResponse.json({ data: [], count: 0 });
+          return NextResponse.json({ data: [], count: count || 0 });
+        }
         if (resource === 'databases') {
           const { MANAGED_DB_STAFF_SELECT } = await import('@/lib/admin/databasesDesk');
           const { data, error } = await supabaseAdmin
             .from('cloud_databases')
             .select(MANAGED_DB_STAFF_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (error) return NextResponse.json({ data: [] });
           return NextResponse.json({ data: data || [] });
         }
@@ -4438,7 +4469,7 @@ export async function POST(request: Request) {
             .from('cloud_tunnels')
             .select(TUNNEL_STAFF_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (error) return NextResponse.json({ data: [] });
           return NextResponse.json({
             data: (data || []).map((row: Record<string, unknown>) => staffSafeTunnelRow(row)),
@@ -4450,7 +4481,7 @@ export async function POST(request: Request) {
             .from('cloud_containers')
             .select(CONTAINER_STAFF_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (error) return NextResponse.json({ data: [] });
           return NextResponse.json({
             data: (data || []).map((row: Record<string, unknown>) => staffSafeContainerRow(row)),
@@ -4462,7 +4493,7 @@ export async function POST(request: Request) {
             .from('cloud_dns_zones')
             .select(DNS_ZONE_STAFF_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (error) return NextResponse.json({ data: [] });
           return NextResponse.json({
             data: (data || []).map((row: Record<string, unknown>) => staffSafeDnsRow(row)),
@@ -4486,7 +4517,7 @@ export async function POST(request: Request) {
             .from('cloud_kv_namespaces')
             .select(KV_NAMESPACE_STAFF_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (error) return NextResponse.json({ data: [] });
           return NextResponse.json({
             data: (data || []).map((row: Record<string, unknown>) => staffSafeKvRow(row)),
@@ -4498,7 +4529,7 @@ export async function POST(request: Request) {
             .from('cloud_queues')
             .select(QUEUE_STAFF_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (error) return NextResponse.json({ data: [] });
           return NextResponse.json({
             data: (data || []).map((row: Record<string, unknown>) => staffSafeQueueRow(row)),
@@ -4510,7 +4541,7 @@ export async function POST(request: Request) {
             .from('edge_cdn_policies')
             .select(CDN_STAFF_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (error) return NextResponse.json({ data: [] });
           return NextResponse.json({
             data: (data || []).map((row: Record<string, unknown>) => staffSafeCdnRow(row)),
@@ -4522,7 +4553,7 @@ export async function POST(request: Request) {
             .from('cloud_ai_providers')
             .select(AI_PROVIDER_STAFF_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (error) return NextResponse.json({ data: [] });
           return NextResponse.json({
             data: (data || []).map((row: Record<string, unknown>) => staffSafeAiProviderRow(row)),
@@ -4536,12 +4567,12 @@ export async function POST(request: Request) {
             .from('hosting_services')
             .select(SERVICES_STAFF_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (listed.error) {
             if (isDeskReadError(listed.error)) {
               healPostgrestSchema().catch(() => {});
               const fallback = ((await pgListTable('hosting_services', 'created_at', false)) || [])
-                .slice(0, 200)
+                .slice(0, 500)
                 .map((row) => stripServicesSecrets(row as Record<string, unknown>));
               return NextResponse.json({ data: staffSafeServiceRows(fallback) });
             }
@@ -4551,19 +4582,19 @@ export async function POST(request: Request) {
         }
         if (resource === 'workers') {
           const { stripWorkerSecrets } = await import('@/lib/admin/workersDesk');
-          const rows = ((await resilientList(supabaseAdmin, table, 'created_at', false, 200)) ||
+          const rows = ((await resilientList(supabaseAdmin, table, 'created_at', false, 500)) ||
             []) as Record<string, unknown>[];
           return NextResponse.json({ data: rows.map((row) => stripWorkerSecrets(row)) });
         }
         if (resource === 'storage') {
           const { stripStorageSecrets } = await import('@/lib/admin/storageDesk');
-          const rows = ((await resilientList(supabaseAdmin, table, 'created_at', false, 200)) ||
+          const rows = ((await resilientList(supabaseAdmin, table, 'created_at', false, 500)) ||
             []) as Record<string, unknown>[];
           return NextResponse.json({ data: rows.map((row) => stripStorageSecrets(row)) });
         }
         if (resource === 'pages') {
           const { stripPagesSecrets } = await import('@/lib/admin/pagesDesk');
-          const rows = ((await resilientList(supabaseAdmin, table, 'created_at', false, 200)) ||
+          const rows = ((await resilientList(supabaseAdmin, table, 'created_at', false, 500)) ||
             []) as Record<string, unknown>[];
           return NextResponse.json({ data: rows.map((row) => stripPagesSecrets(row)) });
         }
@@ -4572,7 +4603,7 @@ export async function POST(request: Request) {
             .from('onion_services')
             .select(ONION_ADMIN_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (error) return NextResponse.json({ data: [] });
           return NextResponse.json({ data: data || [] });
         }
@@ -4583,13 +4614,13 @@ export async function POST(request: Request) {
             .from('edge_waf_policies')
             .select(WAF_STAFF_SELECT)
             .order('created_at', { ascending: false })
-            .limit(200);
+            .limit(500);
           if (error && isMissingWafColumn(error)) {
             const fallback = await supabaseAdmin
               .from('edge_waf_policies')
               .select(WAF_STAFF_SELECT_CORE)
               .order('created_at', { ascending: false })
-              .limit(200);
+              .limit(500);
             data = fallback.data as typeof data;
             error = fallback.error;
           }
@@ -4598,7 +4629,7 @@ export async function POST(request: Request) {
             data: (data || []).map((row: Record<string, unknown>) => staffSafeWafRow(row)),
           });
         }
-        const data = await resilientList(supabaseAdmin, table, 'created_at', false, 200);
+        const data = await resilientList(supabaseAdmin, table, 'created_at', false, 500);
         return NextResponse.json({ data: data || [] });
       } catch {
         return NextResponse.json({ data: [] });
@@ -4692,7 +4723,7 @@ export async function POST(request: Request) {
           .select('id, object_key, size_bytes, content_type, uploaded_at')
           .eq('bucket_id', bucketId)
           .order('uploaded_at', { ascending: false })
-          .limit(200);
+          .limit(500);
         if (objectError) return err('STORAGE_INVENTORY_FAILED', 'Bucket objects could not be loaded.', { status: 503 });
         return ok({
           objects: (objectRows || []).map((row: Record<string, unknown>) => mapAdminObject(row)),
@@ -4706,7 +4737,7 @@ export async function POST(request: Request) {
         .from('cloud_storage_buckets')
         .select('id, name, region, status, public_access, created_at, tenant_id, object_count, size_bytes')
         .order('created_at', { ascending: false })
-        .limit(200);
+        .limit(500);
       if (bucketsError) return err('STORAGE_INVENTORY_FAILED', 'Storage inventory could not be loaded.', { status: 503 });
 
       const rows = bucketRows || [];
@@ -6737,6 +6768,7 @@ export async function POST(request: Request) {
           controlPanelUrl: (updates.control_panel_url as string) || before.control_panel_url || null,
         });
       }
+      await logActivity('service_update', `Updated service ${serviceId}`, { serviceId, fields: Object.keys(updates) });
       return NextResponse.json({ ok: true });
     }
 
@@ -7151,29 +7183,65 @@ export async function POST(request: Request) {
     if (action === 'bulk-update-orders') {
       const { orderIds, newStatus } = payload;
       if (!Array.isArray(orderIds)) throw new Error('orderIds must be an array');
-      
-      for (const orderId of orderIds) {
-        await supabaseAdmin.from('hosting_orders').update({ status: newStatus }).eq('id', orderId);
-        
-        if (newStatus === 'active' || newStatus === 'provisioning') {
-          const { data: order } = await supabaseAdmin.from('hosting_orders').select('*').eq('id', orderId).single();
-          if (order) {
-            const { data: existingSvc } = await supabaseAdmin.from('hosting_services').select('id').eq('order_id', orderId).maybeSingle();
-            if (!existingSvc) {
-              await supabaseAdmin.from('hosting_services').insert({
-                user_id: order.user_id,
-                order_id: order.id,
-                plan_id: order.plan_id,
-                plan_name: order.plan_name,
-                domain: order.domain,
-                status: 'active',
-                renewal_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
-              });
-            }
+      const status = String(newStatus || '');
+      const fulfillStatuses = new Set(['paid', 'active', 'provisioning', 'approved']);
+      const failed: Array<{ orderId: string; error: string }> = [];
+      let updated = 0;
+
+      for (const rawId of orderIds) {
+        const orderId = String(rawId || '');
+        if (!orderId) continue;
+        if (fulfillStatuses.has(status)) {
+          const { data: current } = await supabaseAdmin
+            .from('hosting_orders')
+            .select('id, status, payment_proof_url, payment_status')
+            .eq('id', orderId)
+            .maybeSingle();
+          const currentStatus = String(current?.status || '');
+          const paidAlready = ['paid', 'provisioning', 'active', 'approved'].includes(currentStatus)
+            || String(current?.payment_status || '') === 'paid';
+          const proofReady = currentStatus === 'pending_verification' && Boolean(String(current?.payment_proof_url || '').trim());
+          if (!current) {
+            failed.push({ orderId, error: 'Order not found' });
+            continue;
           }
+          if (!paidAlready && !proofReady) {
+            failed.push({ orderId, error: 'Unpaid orders stay unpaid until Razorpay capture or a submitted proof.' });
+            continue;
+          }
+          const res = await fulfillOrder(orderId, 'admin_bulk', `ADM-BULK-${Date.now()}`);
+          if (!res.success) {
+            failed.push({ orderId, error: res.error || 'Order fulfillment failed' });
+            continue;
+          }
+          await supabaseAdmin.from('transactions').update({ status: 'approved' }).eq('order_id', orderId).eq('status', 'pending');
+          updated += 1;
+          continue;
         }
+        const { error } = await supabaseAdmin
+          .from('hosting_orders')
+          .update({ status, updated_at: new Date().toISOString() })
+          .eq('id', orderId);
+        if (error) {
+          failed.push({ orderId, error: 'Order status could not be updated' });
+          continue;
+        }
+        if (status === 'cancelled') {
+          await supabaseAdmin.from('transactions').update({ status: 'cancelled' }).eq('order_id', orderId).eq('status', 'pending');
+        }
+        updated += 1;
       }
-      return NextResponse.json({ ok: true });
+
+      await logActivity('order_bulk_update', `Bulk set ${updated} orders to ${status}`, {
+        orderIds,
+        newStatus: status,
+        updated,
+        failed: failed.length,
+      });
+      if (failed.length && updated === 0) {
+        return NextResponse.json({ error: failed[0].error, failed }, { status: 409 });
+      }
+      return NextResponse.json({ ok: true, updated, failed });
     }
 
     if (action === 'bulk-delete-orders') {
@@ -7186,6 +7254,7 @@ export async function POST(request: Request) {
       for (const orderId of orderIds) {
         await supabaseAdmin.from('hosting_orders').delete().eq('id', orderId);
       }
+      await logActivity('order_bulk_delete', `Bulk deleted ${orderIds.length} orders`, { orderIds });
       return NextResponse.json({ ok: true });
     }
 
@@ -7858,9 +7927,13 @@ export async function POST(request: Request) {
     }
 
     if (action === 'domain-console') {
+      const op = String(payload.op || '');
+      const readOp = /(-list|^detail|^health|^balance|^reconcile|^transfer-status|^transfer-check|^search-ops|^quote|^api-calls)$/.test(op);
+      if (!readOp && staffRole !== 'master' && !hasAdminPermission(staffRole, 'admin.provision')) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
       const { handleDomainConsoleAdmin } = await import('@/lib/domains/consoleAdmin');
       const result = await handleDomainConsoleAdmin(action, payload, supabaseAdmin);
-      const op = String(payload.op || '');
       if (result.status === 200 && !/(-list|^detail|^health|^balance|^reconcile|^transfer-status|^transfer-check|^search-ops|^quote|^api-calls)$/.test(op)) {
         await logActivity('domain-console', `${op}: ${String(result.body.message || 'done')}`, {
           op, serviceId: payload.serviceId || result.body.serviceId || null,

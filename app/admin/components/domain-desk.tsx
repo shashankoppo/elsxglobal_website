@@ -431,6 +431,7 @@ export function DomainDesk({ showToast, view, onView }: { showToast: (t: 'succes
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {t.service_id ? <button type="button" className={small} onClick={() => open(t.service_id!)}>Domain</button> : null}
+                      {t.service_id ? <a href={`/admin/services/?q=${encodeURIComponent(t.service_id)}`} className={small}>Refund or cancel</a> : null}
                       {t.status === 'completed' && data.registrar.live ? <button type="button" disabled={busy} className={small} onClick={async () => {
                         const b = await op('transfer-check', { operationId: t.id }, false);
                         if (b?.transfer) setTransferInfo((m) => ({ ...m, [t.id]: [b.transfer.status, b.transfer.date, b.transfer.message].filter(Boolean).join(' · ') }));

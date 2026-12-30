@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
-import { useDomainPricing } from '@/components/domains/use-domain-pricing';
+import { useDomainPricing, useRegistrarLive } from '@/components/domains/use-domain-pricing';
 import { cleanDomainInput, domainCheckoutHref, tldForDomain } from '@/lib/domains/catalog';
 import { quoteDomain } from '@/lib/domains/pricing';
 import { formatPaise } from '@/lib/i18n/format';
@@ -61,6 +61,7 @@ export function TransferRequestForm({ embedded = false }: { embedded?: boolean }
 
   const name = cleanDomainInput(domain);
   const book = useDomainPricing();
+  const registrar = useRegistrarLive();
   const supported = name.includes('.') ? tldForDomain(name) : undefined;
   const quote = supported ? quoteDomain(book, supported.planId, 'transfer', 1) : null;
 
@@ -139,9 +140,10 @@ export function TransferRequestForm({ embedded = false }: { embedded?: boolean }
               </div>
               <p className="mt-1 text-xs text-text-muted-v4">The code is kept for submission and is not displayed again.</p>
             </div>
-            <button type="submit" disabled={busy || !name.includes('.') || authCode.trim().length < 6} className="v4-btn-primary px-5 py-2.5 text-sm disabled:opacity-50">
+            <button type="submit" disabled={busy || !registrar.live || !name.includes('.') || authCode.trim().length < 6} className="v4-btn-primary px-5 py-2.5 text-sm disabled:opacity-50">
               {busy ? 'Checking' : quote ? 'Continue to payment' : 'Submit transfer request'}
             </button>
+            {!registrar.live ? <p className="text-xs text-amber-500">{registrar.message || 'Transfers are paused until the registrar connector is live.'}</p> : null}
           </>
         ) : signedIn === false ? (
           <Link href={loginHref} className="v4-btn-primary inline-flex px-5 py-2.5 text-sm">Sign in to continue</Link>
@@ -167,7 +169,7 @@ export function TransferRequestForm({ embedded = false }: { embedded?: boolean }
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs rounded-full border border-hairline px-2.5 py-1 text-text-secondary-v4">{STATUS_LABEL[row.status] || row.status}</span>
-                    {row.status === 'awaiting_payment' && tldForDomain(row.domain) ? (
+                    {row.status === 'awaiting_payment' && registrar.live && tldForDomain(row.domain) ? (
                       <Link href={domainCheckoutHref(tldForDomain(row.domain)!.planId, row.domain, 1, undefined, row.id)} className="v4-btn-primary px-3 py-1 text-xs">Pay now</Link>
                     ) : null}
                     {!row.service_id && ['awaiting_payment', 'pending', 'failed'].includes(row.status) ? (

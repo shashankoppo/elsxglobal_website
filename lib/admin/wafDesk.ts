@@ -74,7 +74,7 @@ export const WAF_STAFF_SELECT =
 export const WAF_STAFF_SELECT_CORE =
   'id, user_id, org_id, name, mode, ruleset, status, provider, external_id, created_at, updated_at';
 
-export const WAF_INVENTORY_LIMIT = 200;
+export const WAF_INVENTORY_LIMIT = 500;
 
 export function isMissingWafColumn(error: { code?: string } | null | undefined): boolean {
   return error?.code === '42703' || error?.code === 'PGRST204';

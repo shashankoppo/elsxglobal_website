@@ -14,6 +14,7 @@ type Summary = {
   sinceHours: number;
   retentionHours?: number;
   topPaths?: Array<{ path: string; count: number }>;
+  funnel?: { steps: Array<{ step: string; visitors: number }> };
 };
 
 const PERIODS = [
@@ -28,6 +29,7 @@ export default function PortalAnalyticsPage() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [queryError, setQueryError] = useState('');
   const [hours, setHours] = useState(24);
+  const [funnel, setFunnel] = useState('');
   const [writeKeyOnce, setWriteKeyOnce] = useState('');
   const [rename, setRename] = useState('');
   const [msg, setMsg] = useState('');
@@ -48,7 +50,9 @@ export default function PortalAnalyticsPage() {
   useEffect(() => {
     if (!selected) return;
     setQueryError('');
-    fetch(`/api/v1/analytics/query?site_id=${selected}&since_hours=${hours}`)
+    const funnelQuery = funnel.split(',').map((step) => step.trim()).filter(Boolean);
+    const funnelParam = funnelQuery.length >= 2 ? `&funnel=${encodeURIComponent(funnelQuery.join(','))}` : '';
+    fetch(`/api/v1/analytics/query?site_id=${selected}&since_hours=${hours}${funnelParam}`)
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!r.ok) {
@@ -62,7 +66,7 @@ export default function PortalAnalyticsPage() {
         setSummary(null);
         setQueryError('Analytics counts could not be loaded.');
       });
-  }, [selected, hours]);
+  }, [selected, hours, funnel]);
 
   async function onCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -176,7 +180,23 @@ export default function PortalAnalyticsPage() {
                 </button>
               ))}
             </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={funnel}
+                onChange={(e) => setFunnel(e.target.value)}
+                placeholder="Funnel steps, comma separated: /, /pricing, /checkout"
+                className="min-w-[16rem] flex-1 rounded border border-hairline bg-background px-3 py-2 text-sm"
+              />
+            </div>
             {queryError ? <p className="text-sm text-error">{queryError}</p> : null}
+            {summary?.funnel?.steps?.length ? (
+              <div className="space-y-1">
+                <p className="text-[10px] uppercase tracking-wider text-text-muted-v4">Funnel</p>
+                {summary.funnel.steps.map((step) => (
+                  <p key={step.step} className="flex justify-between text-[12px]"><span className="font-mono">{step.step}</span><span>{step.visitors}</span></p>
+                ))}
+              </div>
+            ) : null}
             {summary ? (
               <div className="space-y-3">
                 <p className="text-text-muted-v4">

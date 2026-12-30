@@ -324,7 +324,7 @@ export async function collectPendingInvoice(
       reminder_enable: true,
       notify: { email: true, sms: false },
       customer: invoice.user_email ? { email: invoice.user_email } : undefined,
-      callback_url: `${site}/portal/billing/`,
+      callback_url: `${site}/portal/billing?payment=returned`,
       callback_method: 'get',
       notes: {
         kind: isRenewal ? 'renewal' : 'usage',

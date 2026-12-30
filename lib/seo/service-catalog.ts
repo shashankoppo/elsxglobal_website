@@ -907,7 +907,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/email',
     'Business email hosting in India',
-    'Business email on your own domain with webmail, spam filtering, and INR billing.',
+    'Business email on your own domain with IMAP/SMTP after credential delivery, spam filtering, and INR billing.',
     'platform',
     { keywords: ['business email hosting India', 'VaultHost email INR', 'email-starter email-business', 'mailbox after credentials'] }
   ),

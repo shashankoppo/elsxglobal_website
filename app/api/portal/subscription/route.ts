@@ -59,7 +59,7 @@ export async function GET(request: Request) {
     .select(SUBSCRIPTION_SELECT)
     .in('user_id', ownerIds)
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(200);
   if (listError) {
     return NextResponse.json({ error: 'Unable to load subscriptions' }, { status: 500 });
   }

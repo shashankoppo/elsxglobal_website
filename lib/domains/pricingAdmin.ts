@@ -16,7 +16,14 @@ const err = (error: string, status = 400): Result => ({ status, body: { error } 
 export async function handleDomainPricingAdmin(action: string, payload: Record<string, unknown>, admin: { from: (table: string) => unknown }, actor = ''): Promise<Result> {
   try {
     if (action === 'get-domain-pricing') {
-      const [config, accounts, history] = await Promise.all([loadPricingConfig(true), listAccountPolicies(), listPriceHistory()]);
+      let [config, accounts, history] = await Promise.all([loadPricingConfig(true), listAccountPolicies(), listPriceHistory()]);
+      const uncosted = (config.overrides || []).every((row) => !row.costRegisterPaise);
+      if (uncosted) {
+        const synced = await handleDomainPricingAdmin('sync-domain-costs', {}, admin, actor || 'pricing desk');
+        if (synced.status === 200) {
+          [config, accounts, history] = await Promise.all([loadPricingConfig(true), listAccountPolicies(), listPriceHistory()]);
+        }
+      }
       return ok({ ...config, catalog: listDomainTlds(), accounts, history });
     }
 

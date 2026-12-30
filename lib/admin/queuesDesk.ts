@@ -78,7 +78,7 @@ export const QUEUE_STAFF_SELECT =
 /** List/detail metadata only. Payloads stay off the staff desk. */
 export const QUEUE_MESSAGE_META_SELECT = 'id, queue_id, user_id, created_at';
 
-export const QUEUES_INVENTORY_LIMIT = 200;
+export const QUEUES_INVENTORY_LIMIT = 500;
 export const QUEUE_MESSAGE_SCAN_LIMIT = 2000;
 export const QUEUE_MESSAGE_DETAIL_LIMIT = 50;
 export { QUEUE_MESSAGE_TABLE };

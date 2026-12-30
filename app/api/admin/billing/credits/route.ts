@@ -45,9 +45,17 @@ export async function GET(request: Request) {
     const ledger = ledgerRes.data || [];
     const balances = balancesRes.data || [];
 
-    // Compute totals
-    const totalCreditsOutstandingPaise = balances.reduce((sum, b) => sum + (Number(b.balance_paise) || 0), 0);
-    const totalLifetimeCreditedPaise = balances.reduce((sum, b) => sum + (Number(b.lifetime_credited_paise) || 0), 0);
+    let summaryRows = balances;
+    if (!userId) {
+      const { data: allBalances } = await auth.supabaseAdmin
+        .from('credit_balances')
+        .select('balance_paise, lifetime_credited_paise');
+      if (Array.isArray(allBalances)) summaryRows = allBalances;
+    }
+
+    const totalCreditsOutstandingPaise = summaryRows.reduce((sum, b) => sum + (Number(b.balance_paise) || 0), 0);
+    const totalLifetimeCreditedPaise = summaryRows.reduce((sum, b) => sum + (Number(b.lifetime_credited_paise) || 0), 0);
+    const totalCustomersWithBalance = summaryRows.filter((b) => Number(b.balance_paise) > 0).length;
 
     return NextResponse.json({
       success: true,
@@ -56,7 +64,7 @@ export async function GET(request: Request) {
       summary: {
         totalCreditsOutstandingPaise,
         totalLifetimeCreditedPaise,
-        totalCustomersWithBalance: balances.filter(b => b.balance_paise > 0).length,
+        totalCustomersWithBalance,
       },
     });
   } catch {

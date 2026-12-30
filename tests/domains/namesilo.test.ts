@@ -62,4 +62,22 @@ describe('registrar readiness and checkout gate', () => {
     expect(gate.ok).toBe(false);
     if (!gate.ok) expect(gate.status).toBe(400);
   });
+
+  it('blocks domain checkout while the registrar is not live', async () => {
+    const gate = await assertDomainCheckout({
+      planId: 'domain-com',
+      domain: 'example.com',
+      admin: {
+        from: () => ({
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: {}, error: null }),
+            }),
+          }),
+        }),
+      },
+    });
+    expect(gate.ok).toBe(false);
+    if (!gate.ok) expect(gate.status).toBe(503);
+  });
 });

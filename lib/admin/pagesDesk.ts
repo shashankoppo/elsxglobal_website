@@ -80,7 +80,7 @@ type DeploymentRow = {
 
 const SECRET_KEYS = /secret|password|token|credential|access_key|api_key|env_var|coolify/i;
 
-export const PAGES_INVENTORY_LIMIT = 200;
+export const PAGES_INVENTORY_LIMIT = 500;
 
 export function stripPagesSecrets<T extends Record<string, unknown>>(row: T): T {
   const out = { ...row };

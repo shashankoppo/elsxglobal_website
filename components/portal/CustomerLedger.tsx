@@ -74,6 +74,14 @@ export function CustomerLedger() {
   const [errors, setErrors] = useState<string[]>([]);
   const [range, setRange] = useState<RangeKey>('all');
   const [statusFilter, setStatusFilter] = useState<StatusKey>('all');
+  const [paymentReturn, setPaymentReturn] = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('payment') === 'returned' || params.get('renewal') === 'paid') {
+      setPaymentReturn('Payment return received. Refreshing invoice and order status.');
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -213,6 +221,7 @@ export function CustomerLedger() {
       <div>
         <p className="text-sm text-text-muted-v4 mb-1">Portal → Billing</p>
         <h1 className="text-2xl sm:text-3xl font-bold text-text-primary-v4">Orders, invoices, and credit notes</h1>
+        {paymentReturn ? <p className="mt-2 rounded-md border border-signal/30 bg-signal/10 px-3 py-2 text-sm text-text-primary-v4">{paymentReturn}</p> : null}
         <p className="text-sm text-text-secondary-v4 mt-2 max-w-2xl">
           These lists are the rows stored for your account, including unpaid and refunded ones. Tax follows the stored tax profile and amount. Missing tax is shown as unavailable.
         </p>

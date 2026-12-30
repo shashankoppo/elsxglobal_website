@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { useAdmin } from '../layout-client';
 import { BrandChromePreview } from '@/components/portal/BrandChromePreview';
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { RefreshCw, Loader2 } from 'lucide-react';
 
 type BrandRow = {
@@ -24,6 +25,7 @@ export default function AdminBrandReviewPage() {
   const [selected, setSelected] = useState<BrandRow | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const desk = useAutoDesk(rows, 'brand-review');
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -66,9 +68,10 @@ export default function AdminBrandReviewPage() {
       </div>
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
 
+      <AutoToolbar desk={desk} placeholder="Search brand, status, or email" />
       <div className="grid lg:grid-cols-2 gap-4">
         <ul className="space-y-2 max-h-[28rem] overflow-auto">
-          {rows.map((r) => (
+          {desk.visible.map((r) => (
             <li key={r.id}>
               <button
                 type="button"
@@ -84,10 +87,11 @@ export default function AdminBrandReviewPage() {
               </button>
             </li>
           ))}
-          {rows.length === 0 && (
-            <p className="text-sm text-muted-foreground">No reseller brand kits yet.</p>
+          {desk.visible.length === 0 && (
+            <p className="text-sm text-muted-foreground">No reseller brand kits match.</p>
           )}
         </ul>
+        <DeskPager desk={desk} />
         <div>
           {selected ? (
             <div className="space-y-3">

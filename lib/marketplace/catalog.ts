@@ -172,6 +172,7 @@ export async function listPublishedListings(
 ): Promise<MarketplaceListing[]> {
   const seeds = listSeedListings({ category: opts?.category });
   let dbRows: MarketplaceListing[] = [];
+  let tableReady = false;
   try {
     let q = admin
       .from('marketplace_listings')
@@ -183,6 +184,7 @@ export async function listPublishedListings(
     if (opts?.category) q = q.eq('category', opts.category);
     const { data, error } = await q;
     if (!error && data) {
+      tableReady = true;
       dbRows = data as MarketplaceListing[];
     }
   } catch {
@@ -190,7 +192,9 @@ export async function listPublishedListings(
   }
 
   const bySlug = new Map<string, MarketplaceListing>();
-  for (const s of seeds) bySlug.set(s.slug, s);
+  if (!tableReady) {
+    for (const s of seeds) bySlug.set(s.slug, s);
+  }
   for (const row of dbRows) bySlug.set(row.slug, row);
 
   let out = Array.from(bySlug.values());

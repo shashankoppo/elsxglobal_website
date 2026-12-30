@@ -1,6 +1,8 @@
 export {
   createOrganization,
   inviteOrgMember,
+  claimOrgEmailInvites,
+  cancelOrgEmailInvite,
   listPendingOrgInvites,
   acceptOrgInvite,
   declineOrgInvite,

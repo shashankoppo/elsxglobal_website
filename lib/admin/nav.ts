@@ -102,7 +102,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
       { id: 'marketplace', href: '/admin/marketplace/', label: 'App Store', manages: 'Marketplace listings, review/publish, private offers' },
       { id: 'opensource', href: '/admin/opensource/', label: 'OSS integrations', manages: 'VaultVDR adapters and collaboration slots' },
       { id: 'apps', href: '/admin/apps/', label: 'Platform apps', manages: 'Enable/disable first-party modules' },
-      { id: 'sync', href: '/admin/sync/', label: 'Catalog sync', manages: 'Sync apps, plans, modules, and download packs' },
+      { id: 'sync', href: '/admin/sync/', label: 'Catalog sync', manages: 'Sync platform apps and catalog plans from the registry' },
     ],
   },
   {

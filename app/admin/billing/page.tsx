@@ -108,6 +108,8 @@ export default function AdminBillingPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>([]);
+  const [subStats, setSubStats] = useState({ totalMrrPaise: 0, activeCount: 0, pastDueCount: 0, trialingCount: 0 });
+  const [creditOutstandingPaise, setCreditOutstandingPaise] = useState(0);
   const [creditLedger, setCreditLedger] = useState<CreditLedgerItem[]>([]);
   const [balances, setBalances] = useState<CustomerCreditBalance[]>([]);
   const [resellers, setResellers] = useState<ResellerItem[]>([]);
@@ -232,6 +234,12 @@ export default function AdminBillingPage() {
           setSubscriptions(mapped);
           setSubTotalPages(Math.max(1, Number(json.pagination?.totalPages || 1)));
           setSubTotal(Number(json.pagination?.total || mapped.length));
+          setSubStats({
+            totalMrrPaise: Number(json.stats?.totalMrrPaise || 0),
+            activeCount: Number(json.stats?.activeCount || 0),
+            pastDueCount: Number(json.stats?.pastDueCount || 0),
+            trialingCount: Number(json.stats?.trialingCount || 0),
+          });
 
           const now = Date.now();
           const week = now + 7 * 24 * 60 * 60 * 1000;
@@ -285,6 +293,9 @@ export default function AdminBillingPage() {
             updatedAt: b.updated_at,
           }));
           setBalances(mappedBalances);
+        }
+        if (json.summary?.totalCreditsOutstandingPaise != null) {
+          setCreditOutstandingPaise(Number(json.summary.totalCreditsOutstandingPaise) || 0);
         }
       }
 
@@ -386,18 +397,13 @@ export default function AdminBillingPage() {
   // --- OVERVIEW AGGREGATES ---
   const overviewMetrics = useMemo(() => {
     const activeSubs = subscriptions.filter(s => s.status === 'active');
-    const totalMrrInr = activeSubs.reduce((acc, s) => {
-      return acc + s.mrrPaise / 100;
-    }, 0);
+    const totalMrrInr = (subStats.totalMrrPaise || 0) / 100;
 
     const totalArrInr = totalMrrInr * 12;
 
-    const totalCreditsOutstandingInr = balances.reduce(
-      (sum, b) => sum + Math.max(0, b.balancePaise) / 100,
-      0
-    );
+    const totalCreditsOutstandingInr = creditOutstandingPaise / 100;
 
-    const uniqueCustomers = new Set(subscriptions.map(s => s.userId).filter(Boolean)).size;
+    const uniqueCustomers = subStats.activeCount || new Set(subscriptions.map(s => s.userId).filter(Boolean)).size;
     const arpuInr = uniqueCustomers > 0 ? Math.round(totalMrrInr / uniqueCustomers) : 0;
 
     return {
@@ -405,11 +411,11 @@ export default function AdminBillingPage() {
       totalArrInr,
       totalCreditsOutstandingInr,
       arpuInr,
-      activeSubsCount: activeSubs.length,
-      pastDueCount: subscriptions.filter(s => s.status === 'past_due').length,
-      trialingCount: subscriptions.filter(s => s.status === 'trialing').length,
+      activeSubsCount: subStats.activeCount,
+      pastDueCount: subStats.pastDueCount,
+      trialingCount: subStats.trialingCount,
     };
-  }, [subscriptions, balances]);
+  }, [subscriptions, subStats, creditOutstandingPaise]);
 
   const productRevenueData = useMemo(() => {
     const byPlan = new Map<string, number>();

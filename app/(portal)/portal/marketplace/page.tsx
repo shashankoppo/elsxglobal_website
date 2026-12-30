@@ -68,7 +68,12 @@ export default function PortalMarketplacePage() {
     if (query) params.set('q', query);
     if (cat) params.set('category', cat);
     const res = await fetch(`/api/marketplace/listings?${params}`);
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setListings([]);
+      setMsg(json.error?.message || json.error || 'Marketplace listings could not be loaded');
+      return;
+    }
     setListings(json.data?.listings || []);
   }
 

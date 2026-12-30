@@ -46,7 +46,7 @@ export default function AdminAnalyticsPage() {
     if (!res.ok) setMsg(json.error?.message || json.error || 'Could not load analytics sites');
     if (!selected && rows[0]) setSelected(rows[0].id);
     setLoading(false);
-  }, [selected, hours, tick]);
+  }, [selected]);
 
   useEffect(() => {
     loadSites();
@@ -68,7 +68,7 @@ export default function AdminAnalyticsPage() {
         setMsg(json.error?.message || json.error || 'Could not load stored analytics counts');
       }
     })();
-  }, [selected]);
+  }, [selected, hours, tick]);
 
   async function createSite(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

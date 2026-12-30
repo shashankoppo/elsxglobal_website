@@ -26,6 +26,7 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState('India');
   const [company, setCompany] = useState('');
+  const [gstin, setGstin] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Password states
@@ -75,6 +76,7 @@ export default function ProfilePage() {
         setPhone(profile?.phone || meta.phone || '');
         setCountry(profile?.country || meta.country || 'India');
         setCompany(profile?.company || meta.company || '');
+        setGstin(profile?.gstin || meta.gstin || '');
 
         try {
           const keysRes = await fetch('/api/portal/api-keys');
@@ -221,7 +223,7 @@ export default function ProfilePage() {
       const res = await fetch('/api/portal/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ display_name: displayName, phone, country, company }),
+        body: JSON.stringify({ display_name: displayName, phone, country, company, gstin }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -234,6 +236,7 @@ export default function ProfilePage() {
         setPhone(saved.phone || '');
         setCountry(saved.country || '');
         setCompany(saved.company || '');
+        setGstin(saved.gstin || '');
       }
       setToast({ type: 'success', message: 'Profile updated successfully.' });
     } catch (e: any) {
@@ -422,6 +425,10 @@ export default function ProfilePage() {
               <div>
                 <label className="block text-sm font-medium text-text-secondary-v4 mb-1">Company Name</label>
                 <input type="text" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Acme Corp" className="w-full bg-ink-surface border border-hairline rounded-md px-4 py-2 text-text-primary-v4 focus:border-signal focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text-secondary-v4 mb-1">GSTIN</label>
+                <input type="text" value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} placeholder="22AAAAA0000A1Z5" maxLength={15} className="w-full bg-ink-surface border border-hairline rounded-md px-4 py-2 text-text-primary-v4 focus:border-signal focus:outline-none" />
               </div>
                 <div className="pt-4 border-t border-hairline flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mt-8">
                 <div className="text-xs text-text-muted-v4">Account ID: {user?.id?.slice(0, 12) || 'Loading...'}</div>

@@ -82,7 +82,7 @@ export const DNS_ZONE_STAFF_SELECT =
 export const DNS_RECORD_STAFF_SELECT =
   'id, zone_id, tenant_id, type, name, content, ttl, priority, created_at';
 
-export const DNS_INVENTORY_LIMIT = 200;
+export const DNS_INVENTORY_LIMIT = 500;
 export const DNS_RECORD_SCAN_LIMIT = 2000;
 
 export function isUuid(value: string): boolean {

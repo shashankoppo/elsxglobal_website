@@ -80,6 +80,12 @@ export default function AdminLoginPage() {
         return;
       }
 
+      void fetch('/api/admin/login-event/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, success: true }),
+      }).catch(() => {});
+
       window.location.href = '/admin/overview/';
       
     } catch (err) {
@@ -109,6 +115,11 @@ export default function AdminLoginPage() {
         code: totpCode.trim(),
       });
       if (verified.error) throw verified.error;
+      void fetch('/api/admin/login-event/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, success: true }),
+      }).catch(() => {});
       window.location.href = '/admin/overview/';
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authenticator code was not accepted.');

@@ -91,7 +91,7 @@ type HostingRow = ServiceRow & {
 export const HOSTING_POWER_STAFF_SELECT =
   'id, user_id, org_id, order_id, plan_id, plan_name, hostname, domain, status, setup_status, provisioning_mode, adapter, location, ip_address, ipv6_address, os_template, billing_cycle, web_console_url, access_endpoints, specs_json, external_id, node_id, ssh_port, created_at, updated_at, next_renewal_at, renewal_date, password, username, manual_setup_notes';
 
-export const HOSTING_POWER_INVENTORY_LIMIT = 200;
+export const HOSTING_POWER_INVENTORY_LIMIT = 500;
 
 export function ownerLookupId(row: { user_id?: unknown }): string {
   const userId = String(row.user_id || '').trim();

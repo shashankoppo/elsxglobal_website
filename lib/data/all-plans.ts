@@ -9,6 +9,7 @@
  * CORE_HOSTING_PLANS is re-exported from the registry (plus short-ID aliases).
  */
 import { CLOUD_PRICING, DOMAIN_PRICING } from './cloud-pricing';
+import { calculateCustomComputeMonthly } from '@/lib/billing/pricingMath';
 import {
   CORE_HOSTING_PLANS as REGISTRY_CORE_HOSTING_PLANS,
   getPlan,
@@ -60,18 +61,14 @@ export function resolvePlan(planId: string, searchParams?: { get: (name: string)
   const cleanId = (planId || '').trim().toLowerCase();
 
   // 1. Custom compute calculator
-  if (cleanId === 'custom') {
+  if (cleanId === 'custom' || cleanId === 'custom-compute') {
     const vcpu = Number(searchParams?.get('vcpu') || 4);
     const ram = Number(searchParams?.get('ram') || 8);
     const storage = Number(searchParams?.get('storage') || 100);
-    // Enterprise compute rates (transparent INR pricing)
-    const vcpuCost = vcpu * 1488;
-    const ramCost = ram * 211;
-    const storageCost = storage * 6.7;
-    const customPrice = Math.round(vcpuCost + ramCost + storageCost);
+    const customPrice = calculateCustomComputeMonthly(vcpu, ram, storage);
 
     return {
-      id: 'custom',
+      id: 'custom-compute',
       name: 'Custom Cloud Compute',
       tier: 'cloud',
       price_monthly: customPrice,

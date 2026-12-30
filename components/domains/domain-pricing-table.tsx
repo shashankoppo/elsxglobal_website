@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Download, Search } from 'lucide-react';
-import { useDomainPricing } from '@/components/domains/use-domain-pricing';
+import { useDomainPricing, useRegistrarLive } from '@/components/domains/use-domain-pricing';
 import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { domainCheckoutHref, type DomainCategory } from '@/lib/domains/catalog';
 import { ownershipCost, quoteDomain, type DomainOperationKind, type DomainRate } from '@/lib/domains/pricing';
@@ -16,6 +16,7 @@ const field = 'rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-
 
 export function DomainPricingTable({ calculator = false }: { calculator?: boolean }) {
   const book = useDomainPricing();
+  const registrar = useRegistrarLive();
   const [category, setCategory] = useState<'All' | DomainCategory>('All');
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState<SortKey>('featured');
@@ -127,7 +128,9 @@ export function DomainPricingTable({ calculator = false }: { calculator?: boolea
                 <td className="px-4 py-3 text-xs text-text-muted-v4 whitespace-nowrap">{row.minYears}–{row.maxYears} yrs</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
                   <Link href={`/vaulthost/domains/${row.slug}/`} className="text-signal hover:underline">Search</Link>
-                  <Link href={domainCheckoutHref(row.planId, undefined, row.minYears)} className="ml-4 text-text-secondary-v4 hover:text-text-primary-v4">Buy</Link>
+                  {registrar.live ? (
+                    <Link href={domainCheckoutHref(row.planId, undefined, row.minYears)} className="ml-4 text-text-secondary-v4 hover:text-text-primary-v4">Buy</Link>
+                  ) : null}
                 </td>
               </tr>
             ))}
@@ -137,6 +140,7 @@ export function DomainPricingTable({ calculator = false }: { calculator?: boolea
       </div>
       <p className="text-xs text-text-muted-v4">
         Register is the first-year price. Additional years and renewals use the renewal price. Transfer includes one year. {CATALOG_TAX_CARD_NOTE}.
+        {registrar.live ? '' : ` ${registrar.message || 'Registration is paused until the registrar connector is live.'}`}
       </p>
       {book.termTiers.length || book.volumeTiers.length ? (
         <div className="flex flex-wrap gap-2 text-xs text-text-secondary-v4">

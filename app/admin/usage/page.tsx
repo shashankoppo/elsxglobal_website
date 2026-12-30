@@ -87,7 +87,7 @@ export default function AdminUsagePage() {
   }
 
   async function invoiceUnbilled(dryRun: boolean) {
-    if (!dryRun && !window.confirm('Commit invoices for unbilled usage? This writes hosting invoices and does not charge Razorpay.')) return;
+    if (!dryRun && !window.confirm('Commit invoices for unbilled usage? This writes hosting invoices, then collection tries the wallet and a Razorpay payment link.')) return;
     setBusy(dryRun ? 'dry' : 'invoice');
     setMsg('');
     const res = await adminFetch('invoice-unbilled-usage', { dryRun, limit: 500 });
@@ -107,7 +107,7 @@ export default function AdminUsagePage() {
     setMsg(
       `${j.dryRun ? 'Dry-run' : 'Committed'}: ${j.recordsInvoiced ?? 0} rows / ${j.users ?? 0} users / ${formatPaise(
         j.totalPaise || 0
-      )} ex-tax · invoices ${j.invoiceIds?.length ?? 0}. Tax is stored on the invoice from the buyer country / tax profile. Does not charge Razorpay.`
+      )} ex-tax · invoices ${j.invoiceIds?.length ?? 0}. Tax is stored on the invoice from the buyer country / tax profile. Collection uses the wallet, then a Razorpay payment link.`
     );
     if (!dryRun) await load();
   }
@@ -123,8 +123,8 @@ export default function AdminUsagePage() {
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
           Live writers: storage and tunnel hourly collectors, plus AI tokens from successful gateway chat. Pages,
-          containers, queues, KV, and worker request volume are not metered. Invoice unbilled creates{' '}
-          <code>hosting_invoices</code> only — no auto Razorpay charge. Empty after collect means no stored ticks.
+          containers, queues, KV, and worker request volume are not metered. Invoice unbilled writes{' '}
+          <code>hosting_invoices</code>, then collection tries the wallet and a Razorpay payment link. Empty after collect means no stored ticks.
         </p>
       </div>
 

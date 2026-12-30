@@ -25,9 +25,9 @@ const FAMILIES: PricingFamily[] = [
     note: 'Databases, storage, DNS, containers, AI, and other cloud services managed from your portal.',
     categories: ['managed_db', 'containers', 'object_storage', 'edge_compute', 'pages', 'dns', 'kv_store', 'queues', 'analytics', 'tunnels', 'ai_services', 'cdn', 'waf', 'marketplace', 'privacy'],
   },
-  { id: 'reseller', label: 'Reseller', href: '/vaulthost/reseller/', note: 'Reseller hosting and white-label panels for agencies.', categories: ['reseller'] },
-  { id: 'backup', label: 'Backup', href: '/vaulthost/addons/backups/', note: 'Daily backups for your hosting services.', categories: ['backup'] },
-  { id: 'website_builder', label: 'Website builder', href: '/vaulthost/website-builder/', note: 'A managed website builder for small businesses.', categories: ['website_builder'] },
+  { id: 'reseller', label: 'Reseller', href: '/vaulthost/reseller/', note: 'Reseller hosting with a staff-issued white-label brand kit.', categories: ['reseller'] },
+  { id: 'backup', label: 'Backup', href: '/vaulthost/addons/backups/', note: 'Backup add-ons fulfilled by staff after purchase.', categories: ['backup'] },
+  { id: 'website_builder', label: 'Website builder', href: '/vaulthost/website-builder/', note: 'A managed website builder, provisioned by staff until the builder plane is live.', categories: ['website_builder'] },
   { id: 'retainer', label: 'Support plans', href: '/vaulthost/retainers/', note: 'Monthly engineering support and DevOps retainers.', categories: ['retainer'] },
 ];
 

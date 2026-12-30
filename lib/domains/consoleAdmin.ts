@@ -199,7 +199,12 @@ export async function handleDomainConsoleAdmin(action: string, payload: Record<s
       if (!rows[0]) return err('This transfer can no longer be rejected.', 409);
       const { notifyUser } = await import('@/lib/notifications/notify');
       if (rows[0].user_id) await notifyUser({ userId: String(rows[0].user_id), type: 'system', severity: 'warn', title: `Transfer of ${rows[0].domain} was rejected`, message: reason, href: '/portal/domains/?view=transfers', relatedType: 'domain' });
-      return ok({ message: rows[0].service_id ? 'Transfer rejected. Refund or cancel the linked service from the services desk.' : 'Transfer rejected.' });
+      return ok({
+        message: rows[0].service_id
+          ? 'Transfer rejected. Open the linked service on the services desk to refund or cancel it.'
+          : 'Transfer rejected.',
+        serviceId: rows[0].service_id || null,
+      });
     }
     if (op === 'bulk') {
       const bulk = str(payload.operation);

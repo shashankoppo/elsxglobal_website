@@ -11,14 +11,14 @@ export default function EmailHostingPage() {
       eyebrow="Business email"
       title="Professional email"
       highlight="on your domain"
-      description="Give your team email addresses on your own domain, with webmail, spam filtering, and help setting up email authentication."
+      description="Give your team email addresses on your own domain, with IMAP/SMTP after credential delivery, spam filtering, and help setting up email authentication."
       plans={getActivePlans('email_hosting')}
       regions={listGaDeployRegions()}
       taxNote={CATALOG_TAX_CARD_NOTE}
       quoteHref="/contact/?intent=quote&product=email"
       benefits={[
         { title: 'Your own domain', body: 'Send and receive email from addresses that match your brand.' },
-        { title: 'Access anywhere', body: 'Use webmail or connect your mail apps with IMAP and SMTP.' },
+        { title: 'Access anywhere', body: 'Mailbox credentials are delivered in the portal. Connect your mail apps with IMAP and SMTP after setup.' },
         { title: 'Spam and virus filtering', body: 'Filtering helps keep unwanted mail out of your inbox.' },
         { title: 'Authentication guidance', body: 'We help you set up DKIM, SPF, and DMARC for your domain.' },
         { title: 'INR billing', body: 'One plan price, billed monthly or annually in INR plus GST for Indian buyers.' },

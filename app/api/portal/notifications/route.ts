@@ -16,7 +16,7 @@ export async function GET() {
       .select('id, type, title, message, read, severity, href, created_at')
       .eq('user_id', data.user.id)
       .order('created_at', { ascending: false })
-      .limit(50),
+      .limit(200),
     session
       .from('notifications')
       .select('id', { count: 'exact', head: true })

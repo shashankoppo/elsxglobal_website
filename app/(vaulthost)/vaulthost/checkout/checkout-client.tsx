@@ -105,7 +105,8 @@ export function CheckoutClient() {
   const [purchasesPaused, setPurchasesPaused] = useState(false);
   const [betaAcknowledged, setBetaAcknowledged] = useState(false);
   const planIsBeta = Boolean(planId && isBetaPurchasablePlan(planId));
-  const registryPlan = planId && planId !== 'custom' ? getPlan(planId) : undefined;
+  const isCustomCompute = planId === 'custom' || planId === 'custom-compute';
+  const registryPlan = planId && !isCustomCompute ? getPlan(planId) : undefined;
   const computeCategories = new Set([
     'shared_hosting',
     'vps',
@@ -116,7 +117,7 @@ export function CheckoutClient() {
     'email_hosting',
   ]);
   const needsServerConfig =
-    planId === 'custom' || !registryPlan || computeCategories.has(registryPlan.category);
+    isCustomCompute || !registryPlan || computeCategories.has(registryPlan.category);
   const [user, setUser] = useState<any>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [paidByRazorpay, setPaidByRazorpay] = useState(false);
@@ -166,14 +167,14 @@ export function CheckoutClient() {
         const rawDomain = String(searchParams.get('domain') || '').trim();
         if (rawDomain) setDomain(rawDomain);
 
-        if (planId === 'custom') {
+        if (planId === 'custom' || planId === 'custom-compute') {
           const vcpu = Number(searchParams.get('vcpu') || 4);
           const ram = Number(searchParams.get('ram') || 8);
           const storage = Number(searchParams.get('storage') || 100);
           const customPrice = calculateCustomComputeMonthly(vcpu, ram, storage);
 
           setPlan({
-            id: 'custom',
+            id: 'custom-compute',
             name: `Custom Cloud Compute`,
             tier: 'cloud',
             price_monthly: customPrice,
@@ -261,6 +262,14 @@ export function CheckoutClient() {
 
         if (authUser) {
           try {
+            const profileRes = await fetch('/api/portal/profile', { cache: 'no-store' });
+            if (profileRes.ok) {
+              const profileJson = await profileRes.json().catch(() => ({}));
+              const savedGstin = String(profileJson?.data?.profile?.gstin || profileJson?.profile?.gstin || '').trim();
+              if (savedGstin) setBuyerGstin(savedGstin);
+            }
+          } catch {}
+          try {
             const { data: grants } = await supabase
               .from('iam_bindings')
               .select('entity_id, role, status')
@@ -303,7 +312,9 @@ export function CheckoutClient() {
   const transferId = searchParams.get('transfer');
   const renewalId = searchParams.get('renewal');
   const domainKind: DomainOperationKind = renewalId ? 'renew' : transferId ? 'transfer' : 'register';
-  const [domainPricing, setDomainPricing] = useState<{ book: DomainPriceBook; quote: DomainQuote | null; blocked: string | null; expires: string | null } | null>(null);
+  const [domainPricing, setDomainPricing] = useState<{ book: DomainPriceBook; quote: DomainQuote | null; blocked: string | null; expires: string | null; registrarLive?: boolean; registrarMessage?: string | null } | null>(null);
+  const domainRegistrarOffline = isDomainPlan && domainPricing?.registrarLive === false;
+  const domainCheckoutBlocked = isDomainPlan && domainPricing?.registrarLive !== true;
   useEffect(() => {
     if (!isDomainPlan || !planId) return;
     let alive = true;
@@ -476,6 +487,10 @@ export function CheckoutClient() {
       setError(taxPresentation.regionError);
       return null;
     }
+    if (isDomainPlan && domainPricing?.registrarLive !== true) {
+      setError(domainPricing?.registrarMessage || 'Domain registration is paused until the registrar connector is live.');
+      return null;
+    }
     const supabase = createClient();
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
@@ -513,9 +528,9 @@ export function CheckoutClient() {
           renewal_service_id: searchParams.get('renewal') || null,
           domain_transfer_id: isDomainPlan && transferId ? transferId : undefined,
           quote_id: searchParams.get('quote') || null,
-          custom_vcpu: plan.id === 'custom' ? Number(searchParams.get('vcpu') || 4) : undefined,
-          custom_ram: plan.id === 'custom' ? Number(searchParams.get('ram') || 8) : undefined,
-          custom_storage: plan.id === 'custom' ? Number(searchParams.get('storage') || 100) : undefined,
+          custom_vcpu: plan.id === 'custom' || plan.id === 'custom-compute' ? Number(searchParams.get('vcpu') || 4) : undefined,
+          custom_ram: plan.id === 'custom' || plan.id === 'custom-compute' ? Number(searchParams.get('ram') || 8) : undefined,
+          custom_storage: plan.id === 'custom' || plan.id === 'custom-compute' ? Number(searchParams.get('storage') || 100) : undefined,
           betaAcknowledged: planIsBeta ? betaAcknowledged : false,
           reseller_slug:
             searchParams.get('reseller') ||
@@ -810,6 +825,11 @@ export function CheckoutClient() {
           </p>
         )}
         <p className="text-sm text-muted-foreground">Complete your hosting order securely</p>
+        {domainRegistrarOffline ? (
+          <p role="alert" className="mt-4 text-sm text-red-500 rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2">
+            {domainPricing?.registrarMessage || 'Domain registration is paused until the registrar connector is live.'}
+          </p>
+        ) : null}
       </div>
 
       {error && (
@@ -1296,7 +1316,7 @@ export function CheckoutClient() {
               <button
                 type="button"
                 onClick={handlePaymentSubmit}
-                disabled={submitting || purchasesPaused || (planIsBeta && !betaAcknowledged) || Boolean(taxPresentation.gstinError)}
+                disabled={submitting || purchasesPaused || (planIsBeta && !betaAcknowledged) || Boolean(taxPresentation.gstinError) || domainCheckoutBlocked}
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-good text-black font-semibold disabled:opacity-50"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
@@ -1315,6 +1335,7 @@ export function CheckoutClient() {
                   (planIsBeta && !betaAcknowledged) ||
                   Boolean(taxPresentation.gstinError) ||
                   Boolean(taxPresentation.regionError) ||
+                  domainCheckoutBlocked ||
                   ((paymentMethod === 'upi_manual' || paymentMethod === 'bank_transfer') && !proofUrl)
                 }
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50"

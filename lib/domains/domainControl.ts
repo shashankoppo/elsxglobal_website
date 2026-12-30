@@ -143,13 +143,16 @@ export async function runDomainControl(input: {
   nameservers?: string[];
   actor: string;
   userId?: string | null;
+  ownerIds?: string[];
   admin?: AdminLike | null;
 }): Promise<{ ok: boolean; message: string; registrar?: Record<string, unknown> }> {
   if (!CONTROL_ACTIONS.has(input.action)) return { ok: false, message: 'Unknown domain action.' };
 
   const service = await loadService(input.serviceId, input.admin);
   if (!service || !isDomainService(service)) return { ok: false, message: 'This service is not a domain registration.' };
-  if (input.userId && text(service.user_id) !== input.userId) return { ok: false, message: 'Service not found.' };
+  const ownerId = text(service.user_id);
+  const allowedOwners = input.ownerIds?.length ? input.ownerIds : input.userId ? [input.userId] : [];
+  if (input.userId && !allowedOwners.includes(ownerId)) return { ok: false, message: 'Service not found.' };
 
   const domain = normalizeDomainName(service.domain || service.hostname);
   if (input.userId && input.action !== 'sync') {
@@ -382,8 +385,8 @@ export async function listCustomerDomainActivity(userId: string) {
       );
       return res.rows || [];
     });
-  } catch {
-    return [];
+  } catch (error) {
+    throw error instanceof Error ? error : new Error('Domain activity could not be loaded');
   }
 }
 
@@ -511,8 +514,8 @@ export async function listCustomerTransferRequests(userId: string) {
       );
       return res.rows || [];
     });
-  } catch {
-    return [];
+  } catch (error) {
+    throw error instanceof Error ? error : new Error('Transfer requests could not be loaded');
   }
 }
 

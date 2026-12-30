@@ -18,7 +18,7 @@ export default function DedicatedHostingPage() {
       quoteHref="/contact/?intent=quote&product=dedicated-metal"
       benefits={[
         { title: 'Single-tenant hardware', body: 'Your workloads run on a physical server dedicated to you.' },
-        { title: 'Remote console', body: 'IPMI/KVM console access for managing your server.' },
+        { title: 'Remote console', body: 'Staff deliver console or IPMI access details after the server is assigned. A self-serve IPMI control is not in the portal.' },
         { title: 'Custom configuration', body: 'Work with our team on RAM and storage requirements.' },
         { title: 'Hosted in India', body: 'Choose an Indian location for data sovereignty.' },
         { title: 'INR billing', body: 'Monthly or annual billing in INR plus GST for Indian buyers.' },

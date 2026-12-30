@@ -48,10 +48,16 @@ function mergeById(rows: ServiceRow[]): ServiceRow[] {
 export async function GET() {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
-  const [transfers, activity] = await Promise.all([
-    listCustomerTransferRequests(auth.userId),
-    listCustomerDomainActivity(auth.userId),
-  ]);
+  let transfers: Awaited<ReturnType<typeof listCustomerTransferRequests>> = [];
+  let activity: Awaited<ReturnType<typeof listCustomerDomainActivity>> = [];
+  try {
+    [transfers, activity] = await Promise.all([
+      listCustomerTransferRequests(auth.userId),
+      listCustomerDomainActivity(auth.userId),
+    ]);
+  } catch {
+    return NextResponse.json({ error: 'Domain activity could not be loaded. Try again shortly.' }, { status: 503 });
+  }
   const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId);
   const seatOwnerIds = ownerIds.filter((id) => id !== auth.userId);
   const { data: memberships } = await auth.supabase
@@ -95,7 +101,7 @@ export async function GET() {
         id: row.id,
         domain: row.domain || row.hostname || null,
         plan_id: row.plan_id || tldForDomain(domain)?.planId || null,
-        manageable: row.user_id === auth.userId,
+        manageable: ownerIds.includes(String(row.user_id || '')),
         plan_name: row.plan_name || null,
         status: row.status || null,
         setup_status: row.setup_status || null,
@@ -196,7 +202,7 @@ export async function GET() {
 const BULK_ACTIONS = new Set<DomainControlAction>(['sync', 'lock', 'unlock', 'privacy-on', 'privacy-off', 'nameservers']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function runAccountAction(userId: string, action: string, body: Record<string, unknown>): Promise<NextResponse | null> {
+async function runAccountAction(userId: string, action: string, body: Record<string, unknown>, ownerIds: string[] = [userId]): Promise<NextResponse | null> {
   const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
   const done = (message: string, extra: Record<string, unknown> = {}) => NextResponse.json({ ok: true, message, ...extra });
   const serviceId = String(body.serviceId || '');
@@ -280,7 +286,7 @@ async function runAccountAction(userId: string, action: string, body: Record<str
           results.push({ serviceId: id, ok, message: ok ? 'Updated.' : 'Renewal billing is not set up.' });
         } else if (BULK_ACTIONS.has(op as DomainControlAction)) {
           const nameservers = Array.isArray(body.nameservers) ? body.nameservers.map(String) : [];
-          const result = await runDomainControl({ serviceId: id, action: op as DomainControlAction, nameservers, actor: 'customer', userId });
+          const result = await runDomainControl({ serviceId: id, action: op as DomainControlAction, nameservers, actor: 'customer', userId, ownerIds });
           results.push({ serviceId: id, ok: result.ok, message: result.message });
         } else {
           return fail('Unknown bulk action.');
@@ -305,6 +311,7 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || '');
+  const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId);
 
   if (action === 'transfer-request') {
     const result = await requestDomainTransfer({
@@ -316,8 +323,58 @@ export async function POST(req: Request) {
     return NextResponse.json(result);
   }
 
+  if (action === 'retry-renewal') {
+    const serviceId = String(body.serviceId || '').trim();
+    if (!serviceId) return NextResponse.json({ error: 'serviceId is required.' }, { status: 400 });
+    const { data: service } = await auth.supabase
+      .from('hosting_services')
+      .select('id, user_id, specs_json')
+      .eq('id', serviceId)
+      .maybeSingle();
+    if (!service || !ownerIds.includes(String(service.user_id || ''))) {
+      return NextResponse.json({ error: 'Service not found.' }, { status: 404 });
+    }
+    const registrar = service.specs_json && typeof service.specs_json === 'object'
+      ? (service.specs_json as { registrar?: { status?: string } }).registrar
+      : null;
+    if (String(registrar?.status || '') !== 'renew_failed') {
+      return NextResponse.json({ error: 'Only failed renewals can be retried.' }, { status: 409 });
+    }
+    const { renewPaidDomain } = await import('@/lib/domains/registrarDesk');
+    const years = Math.min(10, Math.max(1, Math.trunc(Number(body.years)) || 1));
+    const renewed = await renewPaidDomain(auth.supabase, serviceId, years, true);
+    return renewed.ok
+      ? NextResponse.json({ ok: true, message: renewed.message })
+      : NextResponse.json({ error: renewed.message }, { status: 409 });
+  }
+
+  if (action === 'retry-register') {
+    const serviceId = String(body.serviceId || '').trim();
+    if (!serviceId) return NextResponse.json({ error: 'serviceId is required.' }, { status: 400 });
+    const { data: service } = await auth.supabase
+      .from('hosting_services')
+      .select('id, user_id, specs_json, status')
+      .eq('id', serviceId)
+      .maybeSingle();
+    if (!service || !ownerIds.includes(String(service.user_id || ''))) {
+      return NextResponse.json({ error: 'Service not found.' }, { status: 404 });
+    }
+    const registrar = service.specs_json && typeof service.specs_json === 'object'
+      ? (service.specs_json as { registrar?: { status?: string } }).registrar
+      : null;
+    const registrarStatus = String(registrar?.status || '');
+    if (!['failed', 'pending', 'staff'].includes(registrarStatus)) {
+      return NextResponse.json({ error: 'Only failed or waiting registrations can be retried.' }, { status: 409 });
+    }
+    const { registerPaidDomain } = await import('@/lib/domains/registrarDesk');
+    const registered = await registerPaidDomain(auth.supabase, serviceId);
+    return registered.ok
+      ? NextResponse.json({ ok: true, message: registered.message })
+      : NextResponse.json({ error: registered.message }, { status: 409 });
+  }
+
   try {
-    const handled = await runAccountAction(auth.userId, action, body);
+    const handled = await runAccountAction(auth.userId, action, body, ownerIds);
     if (handled) return handled;
   } catch {
     return NextResponse.json({ error: 'That change could not be saved. Try again shortly.' }, { status: 503 });
@@ -370,6 +427,7 @@ export async function POST(req: Request) {
     nameservers,
     actor: 'customer',
     userId: auth.userId,
+    ownerIds,
   });
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: 409 });
   return NextResponse.json({ ok: true, message: result.message, registrar: result.registrar || null });

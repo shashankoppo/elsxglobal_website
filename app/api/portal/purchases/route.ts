@@ -23,7 +23,7 @@ async function selectCustomerServices(
   filter: { column: 'user_id' | 'org_id'; value?: string; values?: string[] },
 ) {
   const run = (select: string) => {
-    const query = session.from('hosting_services').select(select).order('created_at', { ascending: false }).limit(50);
+    const query = session.from('hosting_services').select(select).order('created_at', { ascending: false }).limit(500);
     if (filter.values) return query.in(filter.column, filter.values);
     return query.eq(filter.column, filter.value || '');
   };
@@ -93,15 +93,15 @@ export async function GET() {
     seatSubscriptionsRes,
     orgSubscriptionsRes,
   ] = await Promise.all([
-    session.from('hosting_orders').select(CUSTOMER_ORDER_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    session.from('hosting_orders').select(CUSTOMER_ORDER_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
     email
-      ? session.from('hosting_orders').select(CUSTOMER_ORDER_SELECT).ilike('user_email', email).order('created_at', { ascending: false }).limit(50)
+      ? session.from('hosting_orders').select(CUSTOMER_ORDER_SELECT).ilike('user_email', email).order('created_at', { ascending: false }).limit(500)
       : Promise.resolve({ data: [] as Row[], error: null }),
     seatOwnerIds.length
-      ? session.from('hosting_orders').select(CUSTOMER_ORDER_SELECT).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(50)
+      ? session.from('hosting_orders').select(CUSTOMER_ORDER_SELECT).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(500)
       : Promise.resolve({ data: [] as Row[], error: null }),
     orgIds.length
-      ? session.from('hosting_orders').select(CUSTOMER_ORDER_SELECT).in('org_id', orgIds).order('created_at', { ascending: false }).limit(50)
+      ? session.from('hosting_orders').select(CUSTOMER_ORDER_SELECT).in('org_id', orgIds).order('created_at', { ascending: false }).limit(500)
       : Promise.resolve({ data: [] as Row[], error: null }),
     selectCustomerServices(session, { column: 'user_id', value: userId }),
     seatOwnerIds.length
@@ -110,19 +110,19 @@ export async function GET() {
     orgIds.length
       ? selectCustomerServices(session, { column: 'org_id', values: orgIds })
       : Promise.resolve({ data: [] as Row[], error: null }),
-    session.from('hosting_invoices').select(CUSTOMER_INVOICE_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    session.from('hosting_invoices').select(CUSTOMER_INVOICE_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
     seatOwnerIds.length
-      ? session.from('hosting_invoices').select(CUSTOMER_INVOICE_SELECT).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(50)
+      ? session.from('hosting_invoices').select(CUSTOMER_INVOICE_SELECT).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(500)
       : Promise.resolve({ data: [] as Row[], error: null }),
     orgIds.length
-      ? session.from('hosting_invoices').select(CUSTOMER_INVOICE_SELECT).order('created_at', { ascending: false }).limit(50)
+      ? session.from('hosting_invoices').select(CUSTOMER_INVOICE_SELECT).order('created_at', { ascending: false }).limit(500)
       : Promise.resolve({ data: [] as Row[], error: null }),
-    session.from('hosting_subscriptions').select(CUSTOMER_SUBSCRIPTION_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    session.from('hosting_subscriptions').select(CUSTOMER_SUBSCRIPTION_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
     seatOwnerIds.length
-      ? session.from('hosting_subscriptions').select(CUSTOMER_SUBSCRIPTION_SELECT).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(50)
+      ? session.from('hosting_subscriptions').select(CUSTOMER_SUBSCRIPTION_SELECT).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(500)
       : Promise.resolve({ data: [] as Row[], error: null }),
     orgIds.length
-      ? session.from('hosting_subscriptions').select(CUSTOMER_SUBSCRIPTION_SELECT).in('org_id', orgIds).order('created_at', { ascending: false }).limit(50)
+      ? session.from('hosting_subscriptions').select(CUSTOMER_SUBSCRIPTION_SELECT).in('org_id', orgIds).order('created_at', { ascending: false }).limit(500)
       : Promise.resolve({ data: [] as Row[], error: null }),
   ]);
 

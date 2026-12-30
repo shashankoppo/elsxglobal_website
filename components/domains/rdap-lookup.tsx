@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, Search } from 'lucide-react';
+import { useRegistrarLive } from '@/components/domains/use-domain-pricing';
 import { cleanDomainInput, daysUntil, domainCheckoutHref, tldForDomain } from '@/lib/domains/catalog';
 
 type RdapResult = {
@@ -27,6 +28,7 @@ function formatDate(value?: string | null) {
 }
 
 export function RdapLookup() {
+  const registrar = useRegistrarLive();
   const [domain, setDomain] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RdapResult | null>(null);
@@ -86,8 +88,10 @@ export function RdapLookup() {
               <p className="text-xl font-semibold text-text-primary-v4 break-all">{result.domain}</p>
               <p className="mt-1 text-sm text-text-secondary-v4">The registry has no registration record for this name.</p>
             </div>
-            {tld && result.domain ? (
+            {tld && result.domain && registrar.live ? (
               <Link href={domainCheckoutHref(tld.planId, result.domain)} className="v4-btn-primary px-5 py-2.5 text-sm text-center">Register this domain</Link>
+            ) : tld && result.domain ? (
+              <p className="text-sm text-text-secondary-v4">{registrar.message || 'Registration is paused until the registrar connector is live.'}</p>
             ) : null}
           </div>
         ) : null}

@@ -187,9 +187,26 @@ export function planToLegacyShape(p: PlanDefinition): {
   };
 }
 
-/** Look up a plan by ID. Returns undefined if not found. */
+/** Unit rates for custom-compute, in PAISE. Checkout prices from these rates. */
+export const CUSTOM_COMPUTE_RATES_PAISE = {
+  vcpu: 148_800,
+  ramGb: 21_100,
+  storageGb: 670,
+} as const;
+
+/** Floor monthly price for the custom-compute catalog row (1 vCPU, 1 GB RAM, 10 GB disk). */
+export function customComputeFloorMonthlyPaise(): number {
+  return (
+    CUSTOM_COMPUTE_RATES_PAISE.vcpu +
+    CUSTOM_COMPUTE_RATES_PAISE.ramGb +
+    10 * CUSTOM_COMPUTE_RATES_PAISE.storageGb
+  );
+}
+
+/** Look up a plan by ID. Returns undefined if not found. `custom` aliases `custom-compute`. */
 export function getPlan(id: string): PlanDefinition | undefined {
-  return PLAN_REGISTRY.find(p => p.id === id);
+  const resolved = id === 'custom' ? 'custom-compute' : id;
+  return PLAN_REGISTRY.find(p => p.id === resolved);
 }
 
 /** Get all active, purchasable plans, optionally filtered by category. */
@@ -839,7 +856,7 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'dedicated',
     price_monthly_paise: 5999000,
     price_annual_paise:  5099000,
-    features: ['Dedicated physical host', 'IPMI/KVM console', 'Custom RAM/disk', 'Uplink class confirmed at fulfillment', 'Local engineering support'],
+    features: ['Dedicated physical host', 'Console access delivered by staff', 'Custom RAM/disk', 'Uplink class confirmed at fulfillment', 'Local engineering support'],
     short_description: 'Bare-metal dedicated servers — India-first premium positioning.',
     is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
   },
@@ -854,7 +871,7 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'email_hosting',
     price_monthly_paise: 19900,
     price_annual_paise:  16900,
-    features: ['5 mailboxes', '10 GB NVMe per mailbox', 'Webmail + IMAP/SMTP', 'Spam/virus filter', 'DKIM/SPF/DMARC guidance'],
+    features: ['5 mailboxes', '10 GB NVMe per mailbox', 'IMAP/SMTP after credential delivery', 'Spam/virus filter', 'DKIM/SPF/DMARC guidance'],
     short_description: 'Premium business email for small teams — India-first support.',
     is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
   },
@@ -1148,6 +1165,26 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     ],
     short_description: 'Paid DDoS incident SKU. Not a global scrubbing network claim.',
     is_active: true, is_popular: true, sort_order: 10, maturity: 'beta',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // CUSTOM COMPUTE — catalog floor. Live checkout prices from CUSTOM_COMPUTE_RATES_PAISE.
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'custom-compute',
+    name: 'Custom Cloud Compute',
+    tier: 'custom',
+    category: 'cloud_vps',
+    price_monthly_paise: customComputeFloorMonthlyPaise(),
+    price_annual_paise: Math.round(customComputeFloorMonthlyPaise() * 0.833),
+    features: [
+      'vCPU, RAM, and NVMe sized at checkout',
+      'Priced from registry unit rates',
+      'Capacity confirmed at fulfillment',
+      'India support',
+    ],
+    short_description: 'Custom cloud instance priced from registry vCPU, RAM, and disk rates.',
+    is_active: true, sort_order: 90, maturity: 'ga',
   },
 
 ];

@@ -28,7 +28,7 @@ export default function AdminActionsAuditPage() {
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      let url = '/api/action-gateway/audit?limit=100';
+      let url = '/api/action-gateway/audit?limit=500';
       if (serviceFilter !== 'all') url += `&targetService=${serviceFilter}`;
       if (tierFilter !== 'all') url += `&riskTier=${tierFilter}`;
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import type { DeskContract, DeskRow } from '@/lib/portal/desk-contract';
 import {
   catalogProductById,
@@ -215,14 +215,13 @@ export function CatalogProductConsole({
     { label: product.resourceNoun, value: rows.length },
     { label: 'Recorded', value: recorded, tone: 'good' as const },
     { label: 'Disabled', value: disabled, tone: disabled ? ('warn' as const) : ('default' as const) },
-    { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? ('good' as const) : ('warn' as const) },
   ];
 
   return (
     <div className="space-y-4">
       <ConsolePageHeader
         title={contract.label}
-        description={`${contract.summary} ${product.honesty}`}
+        description={contract.summary}
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { href: `/portal/hub/${contract.group}`, label: contract.group },
@@ -235,21 +234,25 @@ export function CatalogProductConsole({
           </ConsoleBtn>
         }
       />
-      <ConsoleTabs
-        items={contract.leaves.map((item) => ({
-          href: item.href,
-          label: item.label,
-          active: item.id === activeLeaf,
-        }))}
-      />
-      <p className="text-xs text-text-muted-v4">
-        API {contract.api.mode}: {contract.api.list}
-        {backendNote ? ` · ${backendNote}` : ''}
-      </p>
+      {contract.existingDesk ? null : (
+        <ConsoleTabs
+          items={contract.leaves.map((item) => ({
+            href: item.href,
+            label: item.label,
+            active: item.id === activeLeaf,
+          }))}
+        />
+      )}
+      <ConsoleDisclosure title="About this desk">
+        <p className="text-xs text-text-muted-v4">{product.honesty}</p>
+        {backendNote ? <p className="text-xs text-text-muted-v4">{backendNote}</p> : null}
+        <p className="text-xs text-text-muted-v4">
+          Live sync {live ? 'connected' : 'reconnecting'} · API {contract.api.mode}: {contract.api.list}
+        </p>
+      </ConsoleDisclosure>
 
       {activeLeaf === 'overview' ? (
-        <div className="space-y-3 rounded border border-hairline p-3">
-          <p className="text-sm font-medium">{product.createTitle}</p>
+        <ConsoleDisclosure title={product.createTitle}>
           <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
             <label className="grid gap-1 text-xs text-text-muted-v4">
               Name
@@ -269,7 +272,7 @@ export function CatalogProductConsole({
           <ConsoleBtn variant="primary" onClick={() => void create()} disabled={busy || !name.trim()}>
             Create {product.resourceNoun}
           </ConsoleBtn>
-        </div>
+        </ConsoleDisclosure>
       ) : null}
 
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder={`Search ${contract.label}`}>
@@ -278,13 +281,17 @@ export function CatalogProductConsole({
           <option value="recorded">recorded</option>
           <option value="disabled">disabled</option>
         </select>
-        <input
-          value={fieldFilter}
-          onChange={(event) => setFieldFilter(event.target.value)}
-          placeholder={`Filter ${product.filterKeys.join(', ') || 'fields'}`}
-          className={inputClass}
-        />
       </ConsoleToolbar>
+      {product.filterKeys.length > 0 ? (
+        <ConsoleDisclosure title="More filters">
+          <input
+            value={fieldFilter}
+            onChange={(event) => setFieldFilter(event.target.value)}
+            placeholder={`Filter ${product.filterKeys.join(', ')}`}
+            className={inputClass}
+          />
+        </ConsoleDisclosure>
+      ) : null}
 
       {error ? <p className="text-sm text-bad">{error}</p> : null}
       {loading ? <p className="text-sm text-text-muted-v4">Loading {contract.label}…</p> : null}

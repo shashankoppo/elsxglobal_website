@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import type { DeskContract, DeskRow } from '@/lib/portal/desk-contract';
 
 type EventRow = { id?: string; action?: string; outcome?: string; detail?: string; created_at?: string };
@@ -80,7 +80,7 @@ export function DeskConsole({
     <div className="space-y-4">
       <ConsolePageHeader
         title={contract.label}
-        description={`${contract.summary} ${contract.honesty}`}
+        description={contract.summary}
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { href: `/portal/hub/${contract.group}`, label: contract.group },
@@ -89,7 +89,6 @@ export function DeskConsole({
         metrics={[
           { label: 'Records', value: rows.length },
           { label: 'Disabled', value: disabled, tone: disabled ? 'warn' : 'default' },
-          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
         ]}
         actions={
           <ConsoleBtn onClick={() => onRefresh()} disabled={loading}>
@@ -97,62 +96,70 @@ export function DeskConsole({
           </ConsoleBtn>
         }
       />
-      <ConsoleTabs
-        items={contract.leaves.map((item) => ({
-          href: item.href,
-          label: item.label,
-          active: item.id === activeLeaf,
-        }))}
-      />
-      <p className="text-xs text-text-muted-v4">
-        API {contract.api.mode}: {contract.api.list}
-        {backendNote ? ` · ${backendNote}` : ''}
-      </p>
+      {contract.existingDesk ? null : (
+        <ConsoleTabs
+          items={contract.leaves.map((item) => ({
+            href: item.href,
+            label: item.label,
+            active: item.id === activeLeaf,
+          }))}
+        />
+      )}
+      <ConsoleDisclosure title="About this desk">
+        <p className="text-xs text-text-muted-v4">{contract.honesty}</p>
+        {backendNote ? <p className="text-xs text-text-muted-v4">{backendNote}</p> : null}
+        <p className="text-xs text-text-muted-v4">
+          Live sync {live ? 'connected' : 'reconnecting'} · API {contract.api.mode}: {contract.api.list}
+        </p>
+      </ConsoleDisclosure>
       {contract.existingDesk && activeLeaf === 'overview' ? (
         <Link href={contract.href} className="console-btn" data-variant="primary">
           Open full {contract.label} console
         </Link>
       ) : null}
-      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder={`Filter ${contract.label}`}>
-        {contract.fields.map((field) =>
-          field.key === 'name' ? (
+      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder={`Filter ${contract.label}`} />
+      <ConsoleDisclosure title={`Create ${contract.label}`}>
+        <div className="flex flex-wrap gap-2">
+          {contract.fields.map((field) =>
+            field.key === 'name' ? (
+              <input
+                key={field.key}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder={field.placeholder || field.label}
+                className="h-8 rounded border border-hairline bg-background px-2 text-sm"
+              />
+            ) : field.key === 'environment' ? (
+              <input
+                key={field.key}
+                value={environment}
+                onChange={(event) => setEnvironment(event.target.value)}
+                placeholder={field.placeholder || field.label}
+                className="h-8 rounded border border-hairline bg-background px-2 text-sm"
+              />
+            ) : (
+              <input
+                key={field.key}
+                value={fields[field.key] || ''}
+                onChange={(event) => setFields((prev) => ({ ...prev, [field.key]: event.target.value }))}
+                placeholder={field.placeholder || field.label}
+                className="h-8 rounded border border-hairline bg-background px-2 text-sm"
+              />
+            )
+          )}
+          {!contract.fields.some((field) => field.key === 'name') ? (
             <input
-              key={field.key}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder={field.placeholder || field.label}
+              placeholder="resource-name"
               className="h-8 rounded border border-hairline bg-background px-2 text-sm"
             />
-          ) : field.key === 'environment' ? (
-            <input
-              key={field.key}
-              value={environment}
-              onChange={(event) => setEnvironment(event.target.value)}
-              placeholder={field.placeholder || field.label}
-              className="h-8 rounded border border-hairline bg-background px-2 text-sm"
-            />
-          ) : (
-            <input
-              key={field.key}
-              value={fields[field.key] || ''}
-              onChange={(event) => setFields((prev) => ({ ...prev, [field.key]: event.target.value }))}
-              placeholder={field.placeholder || field.label}
-              className="h-8 rounded border border-hairline bg-background px-2 text-sm"
-            />
-          )
-        )}
-        {!contract.fields.some((field) => field.key === 'name') ? (
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="resource-name"
-            className="h-8 rounded border border-hairline bg-background px-2 text-sm"
-          />
-        ) : null}
-        <ConsoleBtn variant="primary" onClick={() => void create()} disabled={busy || !name.trim()}>
-          Create
-        </ConsoleBtn>
-      </ConsoleToolbar>
+          ) : null}
+          <ConsoleBtn variant="primary" onClick={() => void create()} disabled={busy || !name.trim()}>
+            Create
+          </ConsoleBtn>
+        </div>
+      </ConsoleDisclosure>
       {error ? <p className="text-sm text-bad">{error}</p> : null}
       {loading ? <p className="text-sm text-text-muted-v4">Loading {contract.label}…</p> : null}
       {!loading && filtered.length === 0 ? (

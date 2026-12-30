@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ConsolePageHeader, type ConsoleMetric } from '@/components/console/ConsolePageHeader';
-import { ConsoleTabs } from '@/components/console/ConsoleKit';
+import { ConsoleDisclosure, ConsoleTabs } from '@/components/console/ConsoleKit';
+import { CATALOG_SERVICES } from '@/lib/portal/service-catalog';
 import { LicenseStrip, type LicenseStripModel } from '@/components/console/LicenseStrip';
 import { getProductDesk, type ProductDeskId } from '@/lib/console/product-desks';
 
@@ -24,6 +25,16 @@ export function ProductConsole({
   const pathname = usePathname() || '';
   const desk = getProductDesk(deskId);
   if (!desk) return <>{children}</>;
+  const leafNavCovers = CATALOG_SERVICES.some((service) => service.existingDesk && service.href === desk.portalHref);
+  const tabs = (
+    <ConsoleTabs
+      items={desk.tabs.map((tab) => ({
+        href: tab.href,
+        label: tab.label,
+        active: pathname === tab.href || pathname.startsWith(`${tab.href}/`),
+      }))}
+    />
+  );
 
   return (
     <div className="space-y-4">
@@ -38,13 +49,7 @@ export function ProductConsole({
         actions={actions}
         metrics={metrics}
       />
-      <ConsoleTabs
-        items={desk.tabs.map((tab) => ({
-          href: tab.href,
-          label: tab.label,
-          active: pathname === tab.href || pathname.startsWith(`${tab.href}/`),
-        }))}
-      />
+      {leafNavCovers ? <ConsoleDisclosure title="Product links">{tabs}</ConsoleDisclosure> : tabs}
       {license !== undefined ? <LicenseStrip license={license} /> : null}
       {children}
     </div>

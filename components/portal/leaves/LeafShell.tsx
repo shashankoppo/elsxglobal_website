@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleTabs } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty, ConsoleTabs } from '@/components/console/ConsoleKit';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 
 export function LeafShell({
@@ -34,17 +34,13 @@ export function LeafShell({
     <div className="space-y-4">
       <ConsolePageHeader
         title={`${contract.label} · ${leafDef?.label || leaf}`}
-        description={`${contract.summary} ${honesty}`}
+        description={contract.summary}
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
-          { href: `/portal/hub/${contract.group}`, label: contract.group },
           { href: contract.href, label: contract.label },
           { label: leafDef?.label || leaf },
         ]}
-        metrics={[
-          ...(metrics || []),
-          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
-        ]}
+        metrics={metrics}
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href={contract.href} className="console-btn">
@@ -56,17 +52,23 @@ export function LeafShell({
           </div>
         }
       />
-      <ConsoleTabs
-        items={contract.leaves.map((item) => ({
-          href: item.href,
-          label: item.label,
-          active: item.id === leaf,
-        }))}
-      />
-      <p className="text-xs text-text-muted-v4">
-        API {contract.api.mode}: {contract.api.list}
-        {honesty ? ` · ${honesty}` : ''}
-      </p>
+      {contract.existingDesk ? null : (
+        <ConsoleTabs
+          items={contract.leaves.map((item) => ({
+            href: item.href,
+            label: item.label,
+            active: item.id === leaf,
+          }))}
+        />
+      )}
+      {honesty ? (
+        <ConsoleDisclosure title="About this leaf">
+          <p className="text-xs text-text-muted-v4">{honesty}</p>
+          <p className="text-xs text-text-muted-v4">
+            Live sync {live ? 'connected' : 'reconnecting'} · API {contract.api.mode}: {contract.api.list}
+          </p>
+        </ConsoleDisclosure>
+      ) : null}
       {error ? <p className="text-sm text-bad">{error}</p> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
       {loading ? <p className="text-sm text-text-muted-v4">Loading {contract.label}…</p> : null}

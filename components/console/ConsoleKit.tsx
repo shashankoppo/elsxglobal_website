@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -120,6 +121,29 @@ export function ConsoleEmpty({
       {hint ? <p className="hint">{hint}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
+  );
+}
+
+export function ConsoleDisclosure({
+  title,
+  children,
+  defaultOpen = false,
+  className,
+}: {
+  title: string;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (defaultOpen && ref.current) ref.current.open = true;
+  }, [defaultOpen]);
+  return (
+    <details ref={ref} className={cn('rounded border border-hairline p-3', className)}>
+      <summary className="cursor-pointer text-sm font-medium text-text-primary-v4">{title}</summary>
+      <div className="mt-3 space-y-3">{children}</div>
+    </details>
   );
 }
 

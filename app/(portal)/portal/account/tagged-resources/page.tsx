@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { apiErrorMessage } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
@@ -50,7 +50,7 @@ export default function TaggedResourcesPage() {
     setLoading(false);
   }, []);
 
-  const { live } = useDeskSync({ path: '/portal/account/tagged-resources', onRemoteChange: () => void load() });
+  useDeskSync({ path: '/portal/account/tagged-resources', onRemoteChange: () => void load() });
 
   useEffect(() => {
     void load();
@@ -65,11 +65,23 @@ export default function TaggedResourcesPage() {
     );
   }, [tagged, search]);
 
+  const grouped = useMemo(() => {
+    const map = new Map<string, CatalogRow[]>();
+    for (const row of filtered) {
+      for (const tag of tagsOf(row)) {
+        const list = map.get(tag) || [];
+        list.push(row);
+        map.set(tag, list);
+      }
+    }
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [filtered]);
+
   return (
     <div className="space-y-4">
       <ConsolePageHeader
         title="Tagged resources"
-        description="Catalog records that store a tags, tag, or labels field. Empty stays empty. This list does not invent tags."
+        description={`${tagged.length} tagged record${tagged.length === 1 ? '' : 's'}`}
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { href: '/portal/profile', label: 'Account' },
@@ -77,51 +89,36 @@ export default function TaggedResourcesPage() {
         ]}
         actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>}
       />
-      <ConsoleStatStrip
-        items={[
-          { label: 'Tagged', value: tagged.length },
-          { label: 'Catalog rows', value: rows.length },
-          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
-        ]}
-      />
-      <ConsoleToolbar>
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Filter name, desk, or tag"
-          className="h-8 min-w-[16rem] flex-1 rounded border border-hairline bg-background px-2 text-sm"
-        />
-      </ConsoleToolbar>
+      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter name, desk, or tag" />
       {error ? <p className="text-sm text-red-400">{error}</p> : null}
       {loading ? <p className="text-sm text-text-muted-v4">Loading tagged records…</p> : null}
-      {!loading && filtered.length === 0 ? (
-        <ConsoleEmpty
-          title="No tagged resources"
-          hint="Add a tags field on a catalog record. Empty stays empty."
-        />
+      {!loading && grouped.length === 0 ? (
+        <ConsoleEmpty title="No tagged resources" hint="Add a tags field on a catalog record. Empty stays empty." />
       ) : null}
-      {!loading && filtered.length > 0 ? (
-        <ul className="divide-y divide-hairline rounded border border-hairline">
-          {filtered.map((row) => {
-            const service = row.kind ? catalogServiceById(row.kind) : null;
-            return (
-              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                <div>
-                  <p className="font-medium">{row.name || row.id}</p>
-                  <p className="text-[11px] text-text-muted-v4">
-                    {service?.label || row.kind || 'catalog'} · {tagsOf(row).join(', ')}
-                  </p>
-                </div>
-                {service ? (
-                  <Link href={service.href} className="text-signal underline">
-                    Open desk
-                  </Link>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      {!loading && grouped.length > 0
+        ? grouped.map(([tag, items]) => (
+            <ConsoleDisclosure key={tag} title={`${tag} · ${items.length}`} defaultOpen={grouped.length <= 4}>
+              <ul className="divide-y divide-hairline rounded border border-hairline">
+                {items.map((row) => {
+                  const service = row.kind ? catalogServiceById(row.kind) : null;
+                  return (
+                    <li key={`${tag}-${row.id}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                      <div>
+                        <p className="font-medium">{row.name || row.id}</p>
+                        <p className="text-[11px] text-text-muted-v4">{service?.label || row.kind || 'catalog'}</p>
+                      </div>
+                      {service ? (
+                        <Link href={service.href} className="text-signal underline">
+                          Open desk
+                        </Link>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </ConsoleDisclosure>
+          ))
+        : null}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { fadeUp, stagger, useScrollReveal } from '@/lib/animations';
 import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
+import { ConsoleDisclosure } from '@/components/console/ConsoleKit';
 
 function statusLabel(status: string | undefined) {
   if (!status) return 'Not started';
@@ -242,16 +243,31 @@ export default function PortalDashboardPage() {
           ['/portal/service', 'Services'],
           ['/portal/billing', 'Billing'],
           ['/portal/support', 'Support'],
-          ['/portal/domains', 'Domains'],
-          ['/portal/email', 'Email'],
-          ['/portal/organization', 'Organization'],
-          ['/portal/company', 'Company seats'],
-          ['/portal/access', 'Access'],
         ].map(([href, label]) => (
           <Link key={href} href={href} className="rounded-xl border border-hairline px-3 py-3 text-sm font-medium hover:border-signal">
             {label}
           </Link>
         ))}
+      </motion.div>
+      <motion.div variants={fadeUp}>
+        <ConsoleDisclosure title="More account pages">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            {[
+              ['/portal/domains', 'Domains'],
+              ['/portal/email', 'Email'],
+              ['/portal/organization', 'Organization'],
+              ['/portal/company', 'Company seats'],
+              ['/portal/access', 'Access'],
+              ['/portal/usage', 'Usage'],
+              ['/portal/analytics', 'Analytics'],
+              ['/portal/account/tagged-resources', 'Tagged resources'],
+            ].map(([href, label]) => (
+              <Link key={href} href={href} className="rounded-xl border border-hairline px-3 py-3 text-sm font-medium hover:border-signal">
+                {label}
+              </Link>
+            ))}
+          </div>
+        </ConsoleDisclosure>
       </motion.div>
 
       {/* Honest post-payment status — no fake deploy timer */}
@@ -287,22 +303,26 @@ export default function PortalDashboardPage() {
         <AccountSetup services={services} invoices={invoices} openTickets={openTickets} />
       </motion.div>
 
-      <motion.div variants={fadeUp} className="grid gap-3 lg:grid-cols-3">
-        <DeskBarChart
-          title="Usage quantity by day"
-          points={bucketSumsByDay(usageRows)}
-          emptyHint="Empty stays empty until a meter writer records usage."
-        />
-        <DeskBarChart
-          title="Desk events by day"
-          points={bucketCountsByDay(recentEvents, { failed: (row) => /fail|error|deny/i.test(String(row.outcome || '')) })}
-          emptyHint="Empty stays empty until a desk writes a dated event."
-        />
-        <DeskBarChart
-          title="Invoices by day"
-          points={bucketCountsByDay(invoices)}
-          emptyHint="Empty stays empty until an invoice is recorded."
-        />
+      <motion.div variants={fadeUp}>
+        <ConsoleDisclosure title="Activity charts">
+          <div className="grid gap-3 lg:grid-cols-3">
+            <DeskBarChart
+              title="Usage quantity by day"
+              points={bucketSumsByDay(usageRows)}
+              emptyHint="Empty stays empty until a meter writer records usage."
+            />
+            <DeskBarChart
+              title="Desk events by day"
+              points={bucketCountsByDay(recentEvents, { failed: (row) => /fail|error|deny/i.test(String(row.outcome || '')) })}
+              emptyHint="Empty stays empty until a desk writes a dated event."
+            />
+            <DeskBarChart
+              title="Invoices by day"
+              points={bucketCountsByDay(invoices)}
+              emptyHint="Empty stays empty until an invoice is recorded."
+            />
+          </div>
+        </ConsoleDisclosure>
       </motion.div>
 
       {/* Quick Actions */}

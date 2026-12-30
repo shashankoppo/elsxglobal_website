@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ProductConsole } from '@/components/console/ProductConsole';
-import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty } from '@/components/console/ConsoleKit';
 import { useAccountLicense } from '@/components/console/useAccountLicense';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { DeskBarChart } from '@/components/portal/DeskBarChart';
@@ -89,7 +89,7 @@ export default function PortalAnalyticsPage() {
     }
   }, [selected, hours, funnel]);
 
-  const { live } = useDeskSync({
+  useDeskSync({
     path: '/portal/analytics',
     onRemoteChange: () => {
       void load();
@@ -125,7 +125,6 @@ export default function PortalAnalyticsPage() {
   }
 
   const selectedSite = sites.find((site) => site.id === selected) || null;
-  const pathMax = Math.max(1, ...(summary?.topPaths || []).map((row) => row.count));
 
   async function patchSite(patch: Record<string, unknown>) {
     if (!selected) return;
@@ -166,19 +165,9 @@ export default function PortalAnalyticsPage() {
         { label: 'Events', value: summary ? summary.eventCount : '—' },
         { label: 'Pageviews', value: summary ? summary.pageviews : '—' },
         { label: 'Visitors', value: summary ? summary.uniqueVisitors : '—' },
-        { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
       ]}
       actions={<Link href="/portal/console" className="console-btn">Operations console</Link>}
     >
-      {entitled ? (
-        <form onSubmit={onCreate} className="flex flex-wrap gap-2">
-          <input name="name" required placeholder="Site name" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
-          <input name="domain" placeholder="domain" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
-          <ConsoleBtn type="submit" variant="primary">
-            New site
-          </ConsoleBtn>
-        </form>
-      ) : null}
       {msg ? <p className="text-sm text-bad">{msg}</p> : null}
       {listError ? <p className="text-sm text-bad">{listError}</p> : null}
       {writeKeyOnce ? (
@@ -193,116 +182,117 @@ export default function PortalAnalyticsPage() {
           title="Analytics is not entitled on this account"
           hint="This desk opens after the analytics entitlement is recorded on the account."
         />
-      ) : listError ? null : sites.length === 0 ? (
-        <ConsoleEmpty title="No analytics sites yet" hint="Create a site to mint a write key. Empty totals mean no stored events." />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,16rem)_1fr]">
-          <ul className="divide-y divide-hairline rounded border border-hairline">
-            {sites.map((site) => (
-              <li key={site.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(site.id)}
-                  className={`w-full px-3 py-2 text-left text-sm ${selected === site.id ? 'bg-muted/40' : ''}`}
-                >
-                  <p className="font-medium">{site.name}</p>
-                  <p className="font-mono text-[11px] text-text-muted-v4">
-                    {site.domain || '—'} · {site.write_key_prefix}… {site.is_active === false ? '· disabled' : ''}
-                  </p>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="space-y-3 rounded border border-hairline p-4 text-sm">
-            <div className="flex flex-wrap gap-2">
-              {PERIODS.map((period) => (
-                <button
-                  key={period.hours}
-                  type="button"
-                  onClick={() => setHours(period.hours)}
-                  className={`rounded border px-2 py-1 text-[12px] ${hours === period.hours ? 'border-signal text-signal' : 'border-hairline text-text-secondary-v4'}`}
-                >
-                  {period.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <input
-                value={funnel}
-                onChange={(e) => setFunnel(e.target.value)}
-                placeholder="Funnel steps, comma separated: /, /pricing, /checkout"
-                className="min-w-[16rem] flex-1 rounded border border-hairline bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            {queryError ? <p className="text-sm text-error">{queryError}</p> : null}
-            {summary?.funnel?.steps?.length ? (
-              <div className="space-y-1">
-                <p className="text-[10px] uppercase tracking-wider text-text-muted-v4">Funnel</p>
-                {summary.funnel.steps.map((step) => (
-                  <p key={step.step} className="flex justify-between text-[12px]"><span className="font-mono">{step.step}</span><span>{step.visitors}</span></p>
+        <>
+          <ConsoleDisclosure title="Add a site" defaultOpen={sites.length === 0}>
+            <form onSubmit={onCreate} className="flex flex-wrap gap-2">
+              <input name="name" required placeholder="Site name" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
+              <input name="domain" placeholder="domain" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
+              <ConsoleBtn type="submit" variant="primary">
+                New site
+              </ConsoleBtn>
+            </form>
+          </ConsoleDisclosure>
+
+          {listError ? null : sites.length === 0 ? (
+            <ConsoleEmpty title="No analytics sites yet" hint="Create a site to mint a write key. Empty totals mean no stored events." />
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,16rem)_1fr]">
+              <ul className="divide-y divide-hairline rounded border border-hairline">
+                {sites.map((site) => (
+                  <li key={site.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(site.id)}
+                      className={`w-full px-3 py-2 text-left text-sm ${selected === site.id ? 'bg-muted/40' : ''}`}
+                    >
+                      <p className="font-medium">{site.name}</p>
+                      <p className="text-[11px] text-text-muted-v4">
+                        {site.domain || 'No domain'} {site.is_active === false ? '· disabled' : ''}
+                      </p>
+                    </button>
+                  </li>
                 ))}
-              </div>
-            ) : null}
-            {summary ? (
-              <div className="space-y-3">
-                <p className="text-text-muted-v4">
-                  Last {summary.sinceHours}h
-                  {summary.retentionHours && summary.retentionHours < hours ? ` · license window ${summary.retentionHours}h` : ''}
-                  {' · '}
-                  {summary.eventCount} events · {summary.pageviews} pageviews · {summary.uniqueVisitors} visitors
-                </p>
-                {summary.eventCount === 0 ? (
-                  <ConsoleEmpty title="No stored events in this window" hint="Install the write-key snippet on the site. Empty counts are real zeros." />
-                ) : (
-                  <div className="space-y-2">
-                    <DeskBarChart
-                      title="Top paths"
-                      points={(summary.topPaths || []).map((row) => ({ t: row.path, value: row.count }))}
-                      emptyHint="Events arrived without a stored path."
-                    />
-                    {(summary.topPaths || []).map((row) => (
-                      <div key={row.path} className="space-y-1">
-                        <div className="flex justify-between text-[12px] gap-2">
-                          <span className="font-mono truncate">{row.path}</span>
-                          <span>{row.count}</span>
-                        </div>
-                        <div className="h-1.5 rounded bg-hairline overflow-hidden">
-                          <div className="h-full bg-signal" style={{ width: `${Math.max(8, Math.round((row.count / pathMax) * 100))}%` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-text-muted-v4">Select a site to load stored counts.</p>
-            )}
-            {selectedSite ? (
-              <div className="space-y-2">
+              </ul>
+              <div className="space-y-3 rounded border border-hairline p-4 text-sm">
                 <div className="flex flex-wrap gap-2">
-                  <input
-                    value={rename}
-                    onChange={(e) => setRename(e.target.value)}
-                    placeholder={selectedSite.name}
-                    className="rounded border border-hairline bg-background px-3 py-2 text-sm"
-                  />
-                  <ConsoleBtn type="button" onClick={() => void patchSite({ name: rename || selectedSite.name })}>
-                    Rename
-                  </ConsoleBtn>
-                  <ConsoleBtn
-                    type="button"
-                    onClick={() => void patchSite({ is_active: selectedSite.is_active === false })}
-                  >
-                    {selectedSite.is_active === false ? 'Enable' : 'Disable'}
-                  </ConsoleBtn>
-                  <ConsoleBtn type="button" onClick={() => void deleteSite()}>
-                    Delete
-                  </ConsoleBtn>
+                  {PERIODS.map((period) => (
+                    <button
+                      key={period.hours}
+                      type="button"
+                      onClick={() => setHours(period.hours)}
+                      className={`rounded border px-2 py-1 text-[12px] ${hours === period.hours ? 'border-signal text-signal' : 'border-hairline text-text-secondary-v4'}`}
+                    >
+                      {period.label}
+                    </button>
+                  ))}
                 </div>
+                {queryError ? <p className="text-sm text-error">{queryError}</p> : null}
+                {summary ? (
+                  <div className="space-y-3">
+                    <p className="text-text-muted-v4">
+                      Last {summary.sinceHours}h
+                      {summary.retentionHours && summary.retentionHours < hours ? ` · license window ${summary.retentionHours}h` : ''}
+                    </p>
+                    {summary.eventCount === 0 ? (
+                      <ConsoleEmpty title="No stored events in this window" hint="Install the write-key snippet on the site. Empty counts are real zeros." />
+                    ) : (
+                      <DeskBarChart
+                        title="Top paths"
+                        points={(summary.topPaths || []).map((row) => ({ t: row.path, value: row.count }))}
+                        emptyHint="Events arrived without a stored path."
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-text-muted-v4">Select a site to load stored counts.</p>
+                )}
+                <ConsoleDisclosure title="Funnel">
+                  <input
+                    value={funnel}
+                    onChange={(e) => setFunnel(e.target.value)}
+                    placeholder="Funnel steps, comma separated: /, /pricing, /checkout"
+                    className="w-full rounded border border-hairline bg-background px-3 py-2 text-sm"
+                  />
+                  {summary?.funnel?.steps?.length ? (
+                    <div className="space-y-1">
+                      {summary.funnel.steps.map((step) => (
+                        <p key={step.step} className="flex justify-between text-[12px]"><span className="font-mono">{step.step}</span><span>{step.visitors}</span></p>
+                      ))}
+                    </div>
+                  ) : null}
+                </ConsoleDisclosure>
+                {selectedSite ? (
+                  <ConsoleDisclosure title="Manage site">
+                    <p className="font-mono text-[11px] text-text-muted-v4">
+                      {selectedSite.domain || '—'} · {selectedSite.write_key_prefix}… {selectedSite.is_active === false ? '· disabled' : ''}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        value={rename}
+                        onChange={(e) => setRename(e.target.value)}
+                        placeholder={selectedSite.name}
+                        className="rounded border border-hairline bg-background px-3 py-2 text-sm"
+                      />
+                      <ConsoleBtn type="button" onClick={() => void patchSite({ name: rename || selectedSite.name })}>
+                        Rename
+                      </ConsoleBtn>
+                      <ConsoleBtn
+                        type="button"
+                        onClick={() => void patchSite({ is_active: selectedSite.is_active === false })}
+                      >
+                        {selectedSite.is_active === false ? 'Enable' : 'Disable'}
+                      </ConsoleBtn>
+                      <ConsoleBtn type="button" onClick={() => void deleteSite()}>
+                        Delete
+                      </ConsoleBtn>
+                    </div>
+                  </ConsoleDisclosure>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-        </div>
+            </div>
+          )}
+        </>
       )}
     </ProductConsole>
   );

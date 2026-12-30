@@ -139,11 +139,27 @@ export function fulfillmentComponent(health?: Pick<HealthSnapshot, 'database' | 
   };
 }
 
+function probeTimeout<T>(work: Promise<T>, ms = 5000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('probe timeout')), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 async function extraPublicProbes(): Promise<ProbeResult[]> {
   const probes: ProbeResult[] = [];
   try {
     const { loadRegistrarSettings, probeRegistrar, registrarReadiness } = await import('@/lib/domains/registrarDesk');
-    const settings = await loadRegistrarSettings();
+    const settings = await probeTimeout(loadRegistrarSettings());
     const ready = registrarReadiness(settings);
     if (!ready.enabled) {
       probes.push({
@@ -165,7 +181,7 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
       });
     } else {
       const started = Date.now();
-      const probed = await probeRegistrar(settings, ready.provider);
+      const probed = await probeTimeout(probeRegistrar(settings, ready.provider), 8000);
       probes.push({
         id: 'registrar',
         name: 'Domain registrar',
@@ -188,7 +204,7 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
 
   try {
     const { inspectMailTransports } = await import('@/lib/mail/transport');
-    const mail = await inspectMailTransports();
+    const mail = await probeTimeout(inspectMailTransports());
     probes.push({
       id: 'mail',
       name: 'Outbound mail',
@@ -210,7 +226,7 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
 
   try {
     const { listAvailablePaymentProviders } = await import('@/lib/payments');
-    const providers = await listAvailablePaymentProviders();
+    const providers = await probeTimeout(listAvailablePaymentProviders());
     const ready = providers.filter((row) => row.available).map((row) => row.displayName);
     probes.push({
       id: 'payments',
@@ -244,7 +260,7 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
       });
     } else {
       const started = Date.now();
-      const health = await probeComputeAgent();
+      const health = await probeTimeout(probeComputeAgent());
       probes.push({
         id: 'compute',
         name: 'Local Docker compute',
@@ -271,13 +287,13 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
 
   try {
     const { withPgClient } = await import('@/lib/db/pgFallback');
-    const counts = await withPgClient(async (client) => {
+    const counts = await probeTimeout(withPgClient(async (client) => {
       const dns = await client.query(`SELECT count(*)::int AS n FROM public.cloud_dns_zones`);
       const nodes = await client.query(
         `SELECT count(*)::int AS n FROM public.infrastructure_nodes WHERE lower(coalesce(status, '')) IN ('active', 'healthy', 'online')`,
       );
       return { dns: Number(dns.rows?.[0]?.n || 0), nodes: Number(nodes.rows?.[0]?.n || 0) };
-    });
+    }));
     probes.push({
       id: 'dns',
       name: 'DNS inventory',
@@ -317,7 +333,7 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
     const { redisPing, redisConfigured } = await import('@/lib/oss/redis');
     if (redisConfigured()) {
       const started = Date.now();
-      const ok = await redisPing();
+      const ok = await probeTimeout(redisPing());
       probes.push({
         id: 'valkey',
         name: 'Valkey / Redis',
@@ -343,7 +359,7 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
     if (minioAdapterConfigured()) {
       const { MinIOClient } = await import('@/lib/storage/minio');
       const started = Date.now();
-      const ok = await new MinIOClient().probeLive();
+      const ok = await probeTimeout(new MinIOClient().probeLive());
       probes.push({
         id: 'minio',
         name: 'MinIO object store',
@@ -415,7 +431,7 @@ export async function collectPublicStatus(opts?: { openapiOk?: boolean }) {
     fulfillment.detail = 'auto requested, no healthy infrastructure nodes';
   }
   const hasOutage = payload.components.some((c) => c.status === 'outage');
-  const optionalUnknown = ['registrar', 'mail', 'dns', 'nodes', 'payments', 'compute'];
+  const optionalUnknown = ['registrar', 'mail', 'dns', 'nodes', 'payments', 'compute', 'valkey', 'minio', 'varnish', 'nginx-cache', 'coraza', 'umami', 'uptime-kuma', 'prometheus'];
   const hasDegraded = payload.components.some((c) => c.status === 'degraded')
     || payload.components.some((c) => c.status === 'unknown' && !optionalUnknown.includes(c.id));
   payload.overall = hasOutage ? 'outage' : hasDegraded ? 'degraded' : 'operational';

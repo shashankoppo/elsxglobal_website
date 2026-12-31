@@ -10,6 +10,7 @@ import { ACCOUNT_APP_IDS } from '@/lib/portal/entitlements';
 import { EntitlementGate } from '@/components/portal/EntitlementGate';
 import { DeskLeafNav } from '@/components/portal/DeskLeafNav';
 import { PortalAssistant } from '@/components/portal/portal-assistant';
+import { EcosystemMonitorBanner } from '@/components/portal/EcosystemMonitorBanner';
 import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, Server, Globe, Receipt, Bell, Menu, X,
@@ -451,6 +452,8 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
               </button>
             </div>
           </header>
+
+          <EcosystemMonitorBanner />
 
           <main className={consoleScreen
             ? 'w-full min-w-0 min-h-[calc(100dvh-3rem)] lg:min-h-[calc(100dvh-2.5rem)]'

@@ -9,6 +9,12 @@ type OpsSnapshot = {
   cron?: Array<{ id: string; schedule: string; path: string; purpose: string }>;
   bus?: { recent?: number; lastEventAt?: string | null };
   queue?: { queued?: number; failed?: number };
+  ecosystem?: {
+    overall?: string;
+    outageCount?: number;
+    degradedCount?: number;
+    monitors?: Array<{ id: string; name: string; status: string; detail: string; latencyMs: number | null }>;
+  };
 };
 
 export default function OpsManagementPage() {
@@ -46,6 +52,23 @@ export default function OpsManagementPage() {
         <div className="rounded-lg border border-border p-4 admin-kpi"><p className="text-xs text-muted-foreground">Bus events (recent)</p><p className="text-lg font-semibold kpi-count">{snap?.bus?.recent ?? 0}</p></div>
         <div className="rounded-lg border border-border p-4 admin-kpi"><p className="text-xs text-muted-foreground">Queue queued / failed</p><p className="text-lg font-semibold kpi-count">{snap?.queue?.queued ?? 0} / {snap?.queue?.failed ?? 0}</p></div>
       </div>
+      <section className="rounded-lg border border-border p-4">
+        <h2 className="text-sm font-semibold mb-2">Ecosystem monitors</h2>
+        <p className="text-xs text-muted-foreground mb-3">
+          Live checks for desks, portal, admin, add-ons, and plan pages. Auth-gated APIs count as alive when they return 401.
+        </p>
+        <p className="text-sm mb-3">
+          Overall {snap?.ecosystem?.overall || 'unknown'} · {snap?.ecosystem?.outageCount ?? 0} outage · {snap?.ecosystem?.degradedCount ?? 0} degraded
+        </p>
+        <ul className="text-sm space-y-1 max-h-80 overflow-auto">
+          {(snap?.ecosystem?.monitors || []).map((row) => (
+            <li key={row.id} className="flex justify-between gap-3 admin-row-enter">
+              <span>{row.name}</span>
+              <span className="text-xs text-muted-foreground">{row.status} · {row.detail}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="rounded-lg border border-border p-4">
         <h2 className="text-sm font-semibold mb-2">Scheduled tasks</h2>
         <ul className="text-sm space-y-2">

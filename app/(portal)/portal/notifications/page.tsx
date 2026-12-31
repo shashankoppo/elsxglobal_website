@@ -6,6 +6,7 @@ import { PanelCard } from '@/components/ui/panel-card';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+import { EcosystemMonitorBanner } from '@/components/portal/EcosystemMonitorBanner';
 
 const DESK_WORKFLOW_ID = 'alerts';
 
@@ -342,6 +343,8 @@ export default function NotificationsPage() {
           <Check className="h-3.5 w-3.5" /> Mark all as read
         </button>
       </div>
+
+      <EcosystemMonitorBanner />
 
       <ProviderStatusBanner
         connected={!loadError}

@@ -58,6 +58,9 @@ CRON_CONTENT="# ================================================================
 # Health check + auto-heal every 5 minutes (restarts crashed containers, logs issues)
 */5 * * * * $SCRIPT_DIR/health-monitor.sh --auto-heal --quiet >> $LOG_DIR/health.log 2>&1
 
+# Ecosystem desk/service monitors every 5 minutes
+*/5 * * * * ECOSYSTEM_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/ecosystem-collect.mjs >> $LOG_DIR/ecosystem-collect.log 2>&1
+
 # A-03: hourly storage/tunnel meter collectors (secret from env or /opt/elsxglobal/.cron-env)
 0 * * * * METER_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/meter-collect.mjs >> $LOG_DIR/meter-collect.log 2>&1
 
@@ -66,6 +69,9 @@ CRON_CONTENT="# ================================================================
 
 # Daily renewal / offer notification collector at 06:15 UTC
 15 6 * * * NOTIFICATION_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/notification-collect.mjs >> $LOG_DIR/notification-collect.log 2>&1
+
+# Portal alert rules every 15 minutes
+*/15 * * * * ALERT_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/alert-collect.mjs >> $LOG_DIR/alert-collect.log 2>&1
 
 # Mail outbox drain every 5 minutes (retries failed transactional mail)
 */5 * * * * MAIL_DRAIN_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/mail-drain.mjs >> $LOG_DIR/mail-drain.log 2>&1
@@ -91,9 +97,11 @@ echo ""
 info "Installed cron jobs:"
 info "  • Nightly DB backup at 2:00 AM UTC → $BACKUP_DIR/"
 info "  • Health monitor + auto-heal every 5 minutes → $LOG_DIR/health.log"
+info "  • Ecosystem monitors every 5 minutes → $LOG_DIR/ecosystem-collect.log"
 info "  • Hourly meter collectors (storage/tunnel) → $LOG_DIR/meter-collect.log"
 info "  • Domain registrar sync every 2 hours → $LOG_DIR/domain-sync.log"
 info "  • Daily renewal notification collector (06:15 UTC) → $LOG_DIR/notification-collect.log"
+info "  • Portal alert evaluation every 15 minutes → $LOG_DIR/alert-collect.log"
 info "  • Mail outbox drain every 5 minutes → $LOG_DIR/mail-drain.log"
 info "  • Orchestration drain every 5 minutes → $LOG_DIR/orchestration-drain.log"
 info "  • Daily usage invoice job (06:45 UTC) → $LOG_DIR/usage-invoice.log"

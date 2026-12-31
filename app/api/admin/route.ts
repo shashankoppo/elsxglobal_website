@@ -228,9 +228,11 @@ const planSchema = z.object({
 
 const addonSchema = z.object({
   id: z.string().min(1).optional(),
+  slug: z.string().min(1).optional(),
   name: z.string().min(1),
   category: z.string().optional().default('general'),
-  price_monthly: z.number().min(0),
+  price_monthly: z.coerce.number().min(0),
+  price_annual: z.coerce.number().min(0).optional(),
   description: z.string().optional().nullable(),
   is_active: z.boolean().optional(),
 }).passthrough();
@@ -4310,11 +4312,11 @@ export async function POST(request: Request) {
 
     if (action === 'save-addon') {
       const addonData = addonSchema.parse(payload);
-      const { id, ...rest } = addonData;
+      const { id, slug: requestedSlug, ...rest } = addonData;
       const slug =
         id ||
-        rest.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-      const record = { id: slug, ...rest };
+        (requestedSlug || rest.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      const record = { id: slug, slug, ...rest };
       const { error } = await supabaseAdmin
         .from('hosting_addons')
         .upsert(record, { onConflict: 'id' });
@@ -8858,6 +8860,8 @@ export async function POST(request: Request) {
       const { activateDueAllocations } = await import('@/lib/allocations/service');
       await activateDueAllocations(supabaseAdmin);
       const snap = await collectHealthSnapshot({ heal: false });
+      const { collectEcosystemMonitors, summarizeEcosystem } = await import('@/lib/health/ecosystem');
+      const ecosystem = summarizeEcosystem(await collectEcosystemMonitors());
       const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
       const busEvents = await listBusEventsSince(supabaseAdmin, since, 100);
       const { data: jobs } = await supabaseAdmin.from('orchestration_jobs').select('id, state').limit(300);
@@ -8866,6 +8870,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         health: snap.body,
+        ecosystem,
         bus: { recent: busEvents.length, lastEventAt: busEvents.length ? busEvents[busEvents.length - 1].created_at : null },
         queue: { queued, failed },
         cron: [
@@ -8876,6 +8881,8 @@ export async function POST(request: Request) {
           { id: 'mail', schedule: '*/5 * * * *', path: 'scripts/mail-drain.mjs', purpose: 'Retry failed transactional mail' },
           { id: 'orchestration', schedule: '*/5 * * * *', path: 'scripts/orchestration-drain.mjs', purpose: 'Reclaim stuck jobs and process the outbox' },
           { id: 'usage-invoice', schedule: '45 6 * * *', path: 'scripts/usage-invoice.mjs', purpose: 'Unbilled usage invoices' },
+          { id: 'alerts', schedule: '*/15 * * * *', path: 'scripts/alert-collect.mjs', purpose: 'Portal alert rule evaluation' },
+          { id: 'ecosystem', schedule: '*/5 * * * *', path: 'scripts/ecosystem-collect.mjs', purpose: 'Desk, portal, admin, and add-on monitors' },
         ],
       });
     }

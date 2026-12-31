@@ -557,6 +557,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     const res = await adminFetch('save-addon', {
       ...(addon || { id: addonId, name: addonId, category: 'general', price_monthly: 0 }),
       id: addonId,
+      slug: addon?.slug || addonId,
+      price_monthly: Number(addon?.price_monthly) || 0,
+      price_annual: Number(addon?.price_annual) || 0,
       is_active: !current,
     });
     if (!res.ok) showToast('error', 'Failed'); else { showToast('success', `Add-on ${!current ? 'activated' : 'deactivated'}`); fetchAddons(); fetchStats(); }

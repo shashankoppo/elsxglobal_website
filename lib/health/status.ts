@@ -423,7 +423,9 @@ export async function collectPublicStatus(opts?: { openapiOk?: boolean }) {
   const health = await collectHealthSnapshot();
   const payload = buildStatusPayload(health.body, health.httpStatus, opts?.openapiOk ?? false);
   const extras = await extraPublicProbes();
-  payload.components.push(fulfillmentComponent(health.body), ...extras);
+  const { collectEcosystemMonitors } = await import('@/lib/health/ecosystem');
+  const ecosystem = await collectEcosystemMonitors();
+  payload.components.push(fulfillmentComponent(health.body), ...extras, ...ecosystem);
   const fulfillment = payload.components.find((c) => c.id === 'fulfillment');
   const nodes = payload.components.find((c) => c.id === 'nodes');
   if (fulfillment && nodes?.status === 'degraded' && (process.env.FULFILLMENT_MODE || '').toLowerCase() === 'auto') {

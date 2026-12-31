@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import { ProvisioningTracker } from '@/components/portal/provisioning-tracker';
-import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
 import { DeskBarChart } from '@/components/portal/DeskBarChart';
 import { SkeletonCard } from '@/components/ui/skeleton-loaders';
 import { useDeskSync } from '@/hooks/use-desk-sync';
@@ -170,10 +169,6 @@ export default function PortalDashboardPage() {
   useEffect(() => {
     void loadAccount();
   }, [loadAccount]);
-
-  if (tab !== 'overview') {
-    return <UniqueDeskLeaf deskId="overview" leaf={tab} />;
-  }
 
   if (loading) {
     return (

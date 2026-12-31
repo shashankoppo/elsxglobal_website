@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
-import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   Server, Loader2, Power, Terminal, Globe, RefreshCw, Plus,
@@ -234,10 +233,6 @@ export default function ServicesManagementPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  if (tab !== 'overview') {
-    return <UniqueDeskLeaf deskId="services" leaf={tab} />;
-  }
 
   const dispatchPowerOrSnapshot = async (svc: ServiceItem, verb: 'start' | 'stop' | 'reboot' | 'snapshot') => {
     setPendingActionInstance({ svc, verb });

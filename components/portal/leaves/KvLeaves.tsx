@@ -62,6 +62,7 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
     else {
       setNsName('');
       setDescription('');
+      state.setNotice('Namespace created.');
     }
     await state.load();
   }
@@ -78,6 +79,7 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
     });
     state.setBusy(false);
     if (!result.ok) state.setError(result.error);
+    else state.setNotice(`Saved ${keyName.trim()}.`);
     await loadKeys(text(active.id));
     await state.load();
   }
@@ -89,6 +91,7 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
       'DELETE',
     );
     if (!result.ok) state.setError(result.error);
+    else state.setNotice(`Deleted ${key}.`);
     await loadKeys(text(active.id));
   }
 

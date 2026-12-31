@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ConsoleBtn, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, inputClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
@@ -10,14 +10,6 @@ import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderS
 import { adapterConnected, asRecord, gatewayPending, meterValue } from '@/lib/portal/desks/compute-http';
 
 const HONESTY = 'Namespace inventory is stored here. Replica, CPU, and log meters appear only when the API returns them.';
-
-const LEAVES = [
-  { id: 'overview', href: '/portal/cloud/containers', label: 'Overview' },
-  { id: 'workloads', href: '/portal/cloud/containers/workloads', label: 'Workloads' },
-  { id: 'metrics', href: '/portal/cloud/containers/metrics', label: 'Metrics' },
-  { id: 'logs', href: '/portal/cloud/containers/logs', label: 'Logs' },
-  { id: 'settings', href: '/portal/cloud/containers/settings', label: 'Settings' },
-];
 
 export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/containers', '/api/cloud/containers');
@@ -127,7 +119,6 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
       metrics={[{ label: 'Namespaces', value: namespaces.length }]}
       onRefresh={() => void state.load()}
     >
-      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === leaf }))} />
       <ProviderStatusBanner
         connected={adapterConnected(probe)}
         provider="Container orchestrator"

@@ -8,7 +8,7 @@ import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
 import { invoiceRupees, isUnpaidStatus, rowStatus } from '@/lib/billing/customerLedger';
 
-const DESK_WORKFLOW_ID = 'usage';
+const DESK_WORKFLOW_ID = 'billing';
 
 type InvoiceRow = Record<string, unknown>;
 
@@ -51,6 +51,11 @@ export default function BillingPage() {
 
   return (
     <div className="space-y-4">
+      <div>
+        <p className="text-xs uppercase tracking-[0.18em] text-signal">Account billing</p>
+        <h1 className="text-2xl font-semibold">Billing</h1>
+        <p className="mt-1 text-sm text-text-secondary-v4">Invoices, unpaid balances, and stored orders for this account.</p>
+      </div>
       <ProviderStatusBanner
         connected={razorpayReady}
         provider="Razorpay"

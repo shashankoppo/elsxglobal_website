@@ -78,9 +78,7 @@ function LoginContent() {
       setError('');
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'The email code could not be sent. Set SMTP_HOST in Coolify and redeploy the auth service.'
+        'The email code could not be sent. Try password sign-in, or contact support if this continues.'
       );
     } finally {
       setLoading(false);

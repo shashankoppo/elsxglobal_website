@@ -1,8 +1,7 @@
 /**
- * Portal sidebar catalog — Cloudflare-style account information architecture.
- * Catalog desks stay visible. Paid product desks still honor app entitlements
- * when an appId is set; catalog hubs and new desks have no appId so the full
- * service map remains on the portal.
+ * Portal sidebar catalog — a short, non-duplicated menu.
+ * Dedicated desks stay in the sidebar. Inventory-only catalog desks stay
+ * reachable from group hubs and search, not as a second copy of every link.
  */
 
 import { CATALOG_GROUPS, CATALOG_SERVICES, type CatalogGroupId } from '@/lib/portal/service-catalog';
@@ -86,6 +85,8 @@ const EXTRA_NAV: PortalNavItem[] = [
   { href: '/portal/notifications', label: 'Notifications', group: 'account' },
 ];
 
+const HUB_SKIP = new Set<CatalogGroupId>(['overview', 'recent', 'billing', 'account', 'work']);
+
 function uniqueNav(items: PortalNavItem[]): PortalNavItem[] {
   const seen = new Set<string>();
   const out: PortalNavItem[] = [];
@@ -98,21 +99,50 @@ function uniqueNav(items: PortalNavItem[]): PortalNavItem[] {
   return out;
 }
 
-export const PORTAL_NAV: readonly PortalNavItem[] = uniqueNav([
-  ...CATALOG_SERVICES.map((service) => ({
+function dedicatedNav(): PortalNavItem[] {
+  return CATALOG_SERVICES.filter((service) => service.existingDesk).map((service) => ({
     href: service.href,
     label: service.label,
     group: service.group,
     appId: EXISTING_APP_IDS[service.href],
     enterpriseOnly: Boolean(service.enterpriseOnly),
-  })),
-  ...EXTRA_NAV,
-  ...CATALOG_GROUPS.filter((group) => group.id !== 'overview').map((group) => ({
+  }));
+}
+
+function hubNav(): PortalNavItem[] {
+  return CATALOG_GROUPS.filter((group) => {
+    if (HUB_SKIP.has(group.id)) return false;
+    return CATALOG_SERVICES.some((service) => service.group === group.id && service.inventoryKind);
+  }).map((group) => ({
     href: group.href,
-    label: `${group.label} overview`,
+    label: `${group.label} catalog`,
     group: group.id,
     enterpriseOnly: group.id === 'enterprise',
-  })),
+  }));
+}
+
+function catalogSearchNav(): PortalNavItem[] {
+  return CATALOG_SERVICES.map((service) => ({
+    href: service.href,
+    label: service.label,
+    group: service.group,
+    appId: EXISTING_APP_IDS[service.href],
+    enterpriseOnly: Boolean(service.enterpriseOnly),
+  }));
+}
+
+export const PORTAL_NAV: readonly PortalNavItem[] = uniqueNav([
+  ...dedicatedNav(),
+  ...EXTRA_NAV,
+  ...hubNav(),
+  { href: '/portal/billing', label: 'Billing', group: 'billing', appId: 'commerce' },
+]);
+
+const PORTAL_SEARCH_NAV: readonly PortalNavItem[] = uniqueNav([
+  ...catalogSearchNav(),
+  ...EXTRA_NAV,
+  ...hubNav(),
+  { href: '/portal/billing', label: 'Billing', group: 'billing', appId: 'commerce' },
 ]);
 
 export function portalNavExpandedByDefault(groupId: PortalNavGroup, activeGroup: PortalNavGroup): boolean {
@@ -126,14 +156,15 @@ export type PortalNavFilterOptions = {
   enterprise?: boolean;
 };
 
-export function filterPortalNav(
+function filterNav(
+  items: readonly PortalNavItem[],
   enabledIds: Set<string> | null,
   group?: PortalNavItem['group'],
-  options?: PortalNavFilterOptions
+  options?: PortalNavFilterOptions,
 ): PortalNavItem[] {
   const showFullCatalog = options?.showFullCatalog !== false;
   const enterprise = options?.enterprise === true;
-  return PORTAL_NAV.filter((item) => {
+  return items.filter((item) => {
     if (group && item.group !== group) return false;
     if (item.enterpriseOnly && !enterprise) return false;
     if (showFullCatalog) return true;
@@ -143,6 +174,14 @@ export function filterPortalNav(
   });
 }
 
+export function filterPortalNav(
+  enabledIds: Set<string> | null,
+  group?: PortalNavItem['group'],
+  options?: PortalNavFilterOptions
+): PortalNavItem[] {
+  return filterNav(PORTAL_NAV, enabledIds, group, options);
+}
+
 export function searchPortalNav(
   query: string,
   enabledIds: Set<string> | null,
@@ -150,14 +189,14 @@ export function searchPortalNav(
 ): PortalNavItem[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  return filterPortalNav(enabledIds, undefined, options)
+  return filterNav(PORTAL_SEARCH_NAV, enabledIds, undefined, options)
     .filter((item) => `${item.label} ${item.href}`.toLowerCase().includes(q))
     .slice(0, 8);
 }
 
 export function portalNavGroupForPath(pathname: string): PortalNavGroup {
   const path = pathname.replace(/\/+$/, '') || '/portal';
-  const match = [...PORTAL_NAV]
+  const match = [...PORTAL_SEARCH_NAV]
     .sort((a, b) => b.href.length - a.href.length)
     .find((item) => item.href !== '/portal' && (path === item.href || path.startsWith(`${item.href}/`)));
   if (match) return match.group;

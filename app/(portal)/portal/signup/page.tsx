@@ -142,7 +142,7 @@ function SignupContent() {
       if (data.user) {
         if (mailConfigured === false) {
           setError(
-            'This account needs email confirmation, but SMTP_HOST is not set on the server. No code can be delivered. Set SMTP in Coolify, redeploy auth, then use Resend on this screen.'
+            'This account needs email confirmation, but the confirmation email could not be sent. Contact support if this continues.'
           );
           setAwaitingCode(true);
           setSuccess('Waiting for mail delivery to be configured.');

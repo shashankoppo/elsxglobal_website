@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ConsoleBtn, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, Unsupported, inputClass, areaClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
@@ -10,15 +10,6 @@ import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderS
 import { adapterConnected, asRecord, gatewayPending } from '@/lib/portal/desks/compute-http';
 
 const HONESTY = 'Publish, consume, ack, and purge run on this deployment message store.';
-
-const LEAVES = [
-  { id: 'overview', href: '/portal/cloud/queues', label: 'Overview' },
-  { id: 'messages', href: '/portal/cloud/queues/messages', label: 'Messages' },
-  { id: 'consumers', href: '/portal/cloud/queues/consumers', label: 'Consumers' },
-  { id: 'dead-letter', href: '/portal/cloud/queues/dead-letter', label: 'Dead letter' },
-  { id: 'metrics', href: '/portal/cloud/queues/metrics', label: 'Metrics' },
-  { id: 'settings', href: '/portal/cloud/queues/settings', label: 'Settings' },
-];
 
 export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/queues', '/api/cloud/queues');
@@ -108,7 +99,6 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
       metrics={[{ label: 'Queues', value: queues.length }]}
       onRefresh={() => void state.load()}
     >
-      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === leaf }))} />
       <ProviderStatusBanner
         connected={adapterConnected(broker)}
         provider="Queue broker"

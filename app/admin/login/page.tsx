@@ -151,10 +151,10 @@ export default function AdminLoginPage() {
         <div className="relative rounded-xl p-5 sm:p-7 bg-[#0d1422] border border-white/10">
           {mfa ? (
             <form onSubmit={handleMfa} className="space-y-4">
-              <label className="text-sm font-medium text-foreground/70 block">Authenticator code</label>
-              <input value={totpCode} onChange={(e) => setTotpCode(e.target.value)} required minLength={6} inputMode="numeric" autoComplete="one-time-code" className="w-full px-4 py-2.5 rounded-xl bg-background border border-border tracking-widest" />
+              <label className="text-sm font-medium text-slate-300 block">Authenticator code</label>
+              <input value={totpCode} onChange={(e) => setTotpCode(e.target.value)} required minLength={6} inputMode="numeric" autoComplete="one-time-code" className="w-full px-4 py-2.5 rounded-lg bg-[#070b12] border border-white/10 text-sm text-white tracking-widest focus:outline-none focus:ring-1 focus:ring-sky-400/50" />
               {error && <div className="text-sm text-red-400">{error}</div>}
-              <button type="submit" disabled={loading} className="w-full px-4 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">Verify</button>
+              <button type="submit" disabled={loading} className="w-full px-4 py-3 rounded-lg bg-sky-400 text-slate-950 text-sm font-semibold disabled:opacity-50">Verify</button>
             </form>
           ) : (
           <form onSubmit={handleLogin} className="space-y-4">

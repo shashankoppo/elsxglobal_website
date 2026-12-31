@@ -52,15 +52,13 @@ export function LeafShell({
           </div>
         }
       />
-      {contract.existingDesk ? null : (
-        <ConsoleTabs
-          items={contract.leaves.map((item) => ({
-            href: item.href,
-            label: item.label,
-            active: item.id === leaf,
-          }))}
-        />
-      )}
+      <ConsoleTabs
+        items={contract.leaves.map((item) => ({
+          href: item.href,
+          label: item.label,
+          active: item.id === leaf,
+        }))}
+      />
       {honesty ? (
         <ConsoleDisclosure title="About this leaf">
           <p className="text-xs text-text-muted-v4">{honesty}</p>

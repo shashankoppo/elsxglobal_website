@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ConsoleBtn, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, inputClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
@@ -11,13 +11,6 @@ import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderS
 import { adapterConnected, asRecord, gatewayPending } from '@/lib/portal/desks/compute-http';
 
 const HONESTY = 'Projects store a git remote. Deployment state answers at /p/<name>/ on this deployment.';
-
-const LEAVES = [
-  { id: 'overview', href: '/portal/cloud/pages', label: 'Overview' },
-  { id: 'deployments', href: '/portal/cloud/pages/deployments', label: 'Deployments' },
-  { id: 'domains', href: '/portal/cloud/pages/domains', label: 'Custom domains' },
-  { id: 'settings', href: '/portal/cloud/pages/settings', label: 'Settings' },
-];
 
 export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/pages', '/api/cloud/pages');
@@ -162,7 +155,6 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
       metrics={[{ label: 'Projects', value: projects.length }]}
       onRefresh={() => void state.load()}
     >
-      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === leaf }))} />
       <ProviderStatusBanner
         connected={adapterConnected(backend)}
         provider="Pages builder"

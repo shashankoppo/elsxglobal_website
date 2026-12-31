@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ConsoleBtn, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { LeafShell, LeafTable, Field, Unsupported, inputClass, areaClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
@@ -13,16 +13,6 @@ import { adapterConnected, asRecord, gatewayPending } from '@/lib/portal/desks/c
 
 const HONESTY =
   'Scripts invoke at /w/<name>/ on this deployment. Bindings and triggers are stored on the worker record. Isolate fleets are not attached.';
-
-const LEAVES = [
-  { id: 'overview', href: '/portal/cloud/workers', label: 'Overview' },
-  { id: 'deployments', href: '/portal/cloud/workers/deployments', label: 'Deployments' },
-  { id: 'metrics', href: '/portal/cloud/workers/metrics', label: 'Metrics' },
-  { id: 'logs', href: '/portal/cloud/workers/logs', label: 'Logs' },
-  { id: 'bindings', href: '/portal/cloud/workers/bindings', label: 'Bindings' },
-  { id: 'triggers', href: '/portal/cloud/workers/triggers', label: 'Triggers' },
-  { id: 'settings', href: '/portal/cloud/workers/settings', label: 'Settings' },
-];
 
 export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/workers', '/api/cloud/workers');
@@ -271,7 +261,6 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
       ]}
       onRefresh={() => void state.load()}
     >
-      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === leaf }))} />
       <ProviderStatusBanner
         connected={adapterConnected(backend)}
         provider="Workerd adapter"

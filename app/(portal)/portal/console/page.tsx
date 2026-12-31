@@ -14,7 +14,6 @@ import {
   type OpsResource,
 } from '@/lib/portal/opsConsole';
 import { Loader2, RefreshCw } from 'lucide-react';
-import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
@@ -88,10 +87,6 @@ export default function OperationsConsolePage() {
   }, [resources, group, query]);
   const selected = visible.find((row) => row.id === selectedId) || visible[0] || null;
   const related = relatedOpsResources(resources, selected);
-
-  if (tabParam !== 'overview' && tabParam !== 'inventory' && tabParam !== 'access' && tabParam !== 'activity' && tabParam !== 'desks') {
-    return <UniqueDeskLeaf deskId="console" leaf={tabParam} />;
-  }
 
   if (loading) {
     return (

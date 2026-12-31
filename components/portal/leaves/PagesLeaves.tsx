@@ -8,7 +8,8 @@ import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/compone
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
-import { adapterConnected, asRecord, gatewayPending } from '@/lib/portal/desks/compute-http';
+import { adapterConnected, asRecord } from '@/lib/portal/desks/compute-http';
+import { useLeafGatewayConfirm, withGatewayOptions } from '@/components/portal/leaves/LeafGatewayConfirm';
 
 const HONESTY = 'Projects store a git remote. Deployment state answers at /p/<name>/ on this deployment.';
 
@@ -29,6 +30,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
   const [domain, setDomain] = useState('');
   const [deployments, setDeployments] = useState<Record<string, unknown>[]>([]);
   const [logs, setLogs] = useState<string[]>([]);
+  const gateway = useLeafGatewayConfirm();
 
   const filtered = useMemo(
     () => projects.filter((row) => matchesQuery(`${text(row.name)} ${text(row.gitRepo)} ${text(row.domain)}`, search)),
@@ -62,54 +64,75 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     }
   }
 
-  async function createProject() {
+  async function createProject(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/pages', 'POST', {
-      action: 'create',
-      name: name.trim(),
-      gitRepo: gitRepo.trim(),
-      branch: branch.trim(),
-      buildCommand: buildCommand.trim(),
-      outputDir: outputDir.trim(),
-      domain: domain.trim() || undefined,
-    });
+    const result = await sendJson(
+      '/api/cloud/pages',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'create',
+          name: name.trim(),
+          gitRepo: gitRepo.trim(),
+          branch: branch.trim(),
+          buildCommand: buildCommand.trim(),
+          outputDir: outputDir.trim(),
+          domain: domain.trim() || undefined,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (gatewayPending(result.json)) state.setError('This change needs confirmation. Open the Pages overview to approve it.');
-    else if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => createProject(next))) return;
+    if (!result.ok) state.setError(result.error);
     else state.setNotice(text(dataOf(result.json).message, 'Project recorded.'));
     await state.load();
   }
 
-  async function updateProject() {
+  async function updateProject(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!selected) return;
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/pages', 'POST', {
-      action: 'update',
-      id: text(selected.id),
-      projectId: text(selected.id),
-      branch: branch.trim(),
-      buildCommand: buildCommand.trim(),
-      outputDir: outputDir.trim(),
-      domain: domain.trim() || null,
-    });
+    const result = await sendJson(
+      '/api/cloud/pages',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'update',
+          id: text(selected.id),
+          projectId: text(selected.id),
+          branch: branch.trim(),
+          buildCommand: buildCommand.trim(),
+          outputDir: outputDir.trim(),
+          domain: domain.trim() || null,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (gatewayPending(result.json)) state.setError('This change needs confirmation. Open the Pages overview to approve it.');
-    else if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => updateProject(next))) return;
+    if (!result.ok) state.setError(result.error);
     else state.setNotice(text(dataOf(result.json).message, 'Project settings saved.'));
     await state.load();
   }
 
-  async function deploy() {
+  async function deploy(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!selected) return;
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/pages', 'PUT', {
-      action: 'deploy',
-      id: text(selected.id),
-      projectId: text(selected.id),
-    });
+    const result = await sendJson(
+      '/api/cloud/pages',
+      'PUT',
+      withGatewayOptions(
+        {
+          action: 'deploy',
+          id: text(selected.id),
+          projectId: text(selected.id),
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (gatewayPending(result.json)) state.setError('This deploy needs confirmation. Open the Pages overview to approve it.');
-    else if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => deploy(next))) return;
+    if (!result.ok) state.setError(result.error);
     else state.setNotice(text(dataOf(result.json).message, 'Deployment request recorded.'));
     await loadProject(text(selected.id));
     await state.load();
@@ -133,17 +156,22 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     await state.load();
   }
 
-  async function remove() {
+  async function remove(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!selected) return;
     state.setBusy(true);
-    const result = await sendJson(`/api/cloud/pages?id=${encodeURIComponent(text(selected.id))}`, 'DELETE');
+    const result = await sendJson(
+      `/api/cloud/pages?id=${encodeURIComponent(text(selected.id))}`,
+      'DELETE',
+      withGatewayOptions({}, tokens),
+    );
     state.setBusy(false);
-    if (gatewayPending(result.json)) state.setError('This delete needs confirmation. Open the Pages overview to approve it.');
-    else if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => remove(next))) return;
+    if (!result.ok) state.setError(result.error);
     await state.load();
   }
 
   return (
+    <>
     <LeafShell
       contract={contract}
       leaf={leaf}
@@ -310,5 +338,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
         </div>
       ) : null}
     </LeafShell>
+    {gateway.modal}
+    </>
   );
 }

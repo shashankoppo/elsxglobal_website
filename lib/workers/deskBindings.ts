@@ -355,7 +355,7 @@ export async function handleWorkersBindingsPost(req: NextRequest) {
         status: 'executed',
         trigger: mapTriggerRow(data),
         triggersRuntime: triggerScheduleCopy(),
-        notice: `Trigger ${name} stored, not scheduled.`,
+        notice: type === 'cron' ? `Cron trigger ${name} scheduled on this deployment.` : `Queue trigger ${name} stored, not consumed.`,
       });
     }
 

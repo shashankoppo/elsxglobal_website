@@ -2,6 +2,8 @@ import { consumeRateLimitAsync, clientIpFromHeaders } from '@/lib/http/rateLimit
 import { sanitizePolicyName } from '@/lib/cdn/inventory';
 import { proxyCdnOrigin } from '@/lib/cdn/originProxy';
 import { inspectAccountRequest } from '@/lib/waf/enforce';
+import { inspectGatewayRequest } from '@/lib/gateway/enforce';
+import { applySpeedToResponse, resolveCacheRule } from '@/lib/catalog/deliveryRuntime';
 import { sql } from '@/lib/zerotrust/db';
 
 export const runtime = 'nodejs';
@@ -50,13 +52,35 @@ async function handle(request: Request, rawName: string, pathParts: string[] | u
     if (decision.action === 'block') {
       return Response.json({ error: 'This request was blocked by the account WAF policy.', rule: decision.rule }, { status: 403 });
     }
+    const gateway = await inspectGatewayRequest({
+      userId: String(policy.user_id),
+      url: request.url,
+      host: request.headers.get('host') || '',
+    });
+    if (gateway.action === 'block') {
+      return Response.json({ error: 'This request was blocked by the account Gateway policy.', rule: gateway.rule }, { status: 403 });
+    }
     const path = `/${(pathParts || []).join('/')}`;
-    return proxyCdnOrigin({
+    const resolvedPath = path === '/' ? '/' : path;
+    const cacheRule = await resolveCacheRule({
+      userId: String(policy.user_id),
+      url: request.url,
+      path: resolvedPath,
+      fallbackTtl: Number(policy.cache_ttl_seconds) || 3600,
+    });
+    const proxied = await proxyCdnOrigin({
       policyId: policy.id,
       originUrl: policy.origin_url,
-      ttlSeconds: Number(policy.cache_ttl_seconds) || 3600,
+      ttlSeconds: cacheRule.ttlSeconds,
+      skipCache: cacheRule.skipCache,
       request,
-      path: path === '/' ? '/' : path,
+      path: resolvedPath,
+    });
+    return applySpeedToResponse({
+      userId: String(policy.user_id),
+      url: request.url,
+      request,
+      response: proxied,
     });
   } catch {
     return Response.json({ error: 'The CDN policy could not be reached.' }, { status: 503 });

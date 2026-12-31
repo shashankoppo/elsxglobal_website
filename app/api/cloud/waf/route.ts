@@ -244,7 +244,7 @@ async function deskPost(req: NextRequest) {
         return ok({
           status: 'executed',
           policy: mapPolicy(policy as Record<string, unknown>),
-          message: 'The WAF policy was stored. No live WAF adapter is attached.',
+          message: 'The WAF policy was stored as active. /c/ and /w/ inspect it on this deployment. This is not a managed WAF fleet.',
           gateway: gateway.result,
           adapter: { ...ADAPTER_ABSENT, ...adapterProbe(), fleet: false },
         });
@@ -283,7 +283,7 @@ async function deskPost(req: NextRequest) {
         return ok({
           status: 'executed',
           policy: mapPolicy(policy as Record<string, unknown>),
-          message: 'The WAF policy was updated. No live WAF adapter is attached.',
+          message: 'The WAF policy was updated. Active policies inspect /c/ and /w/ on this deployment.',
           gateway: gateway.result,
         });
       } catch (error) {

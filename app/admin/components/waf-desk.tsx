@@ -265,7 +265,7 @@ export function WafDesk({ showToast }: { showToast: (t: 'success' | 'error', m: 
                   Rule hits, blocked-attack counts, and live enforcement are not published.
                 </p>
                 <p className="text-[12px] text-text-muted-v4 border-t border-hairline pt-2">
-                  Policy create, update, and delete stay on the customer desk and Action Gateway. This desk does not enforce rules or attach a WAF fleet.
+                  Policy create, update, and delete stay on the customer desk and Action Gateway. Active customer policies inspect /c/ and /w/ on this deployment. This staff desk does not attach a WAF fleet.
                 </p>
               </div>
             )}

@@ -594,7 +594,7 @@ function capabilitiesFor(kind: string) {
     return {
       dnsHttpProbe: true,
       deskInspect: true,
-      liveEdgeEnforce: false,
+      liveEdgeEnforce: true,
       networkFirewall: false,
       isolateFleet: false,
     };
@@ -744,7 +744,7 @@ async function deskPost(req: NextRequest) {
         lastInspectMatched: matched ? 'true' : 'false',
         lastInspectDecision: decision,
         lastInspectDetail: matched
-          ? `Matched ${match} on ${target}. Decision ${decision}. Live /w and /c enforcement is not attached from this record.`
+          ? `Matched ${match} on ${target}. Decision ${decision}. Matching block policies reject /c/ and /w/ on this deployment.`
           : `No match for ${match} on ${target}.`,
         lastProbeAt: probe.probedAt || nowIso(),
         lastProbeStatus: healthLabel(probe) || 'unhealthy',
@@ -756,7 +756,7 @@ async function deskPost(req: NextRequest) {
       if (adapter === 'in-process') writeMemoryEvent(auth.userId, 'inspect', String(patch.lastInspectDetail));
       return ok({
         resource: 'resource' in saved ? saved.resource : current,
-        inspect: { matched, decision, hits, target, liveEdgeEnforce: false },
+        inspect: { matched, decision, hits, target, liveEdgeEnforce: true },
         probe,
         adapter,
       });

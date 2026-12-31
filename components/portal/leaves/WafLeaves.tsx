@@ -43,7 +43,7 @@ export function WafLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
     });
     state.setBusy(false);
     if (!result.ok) state.setError(result.error);
-    else state.setNotice(`Policy stored. Active policies inspect /c/ and /w/ on this deployment.`);
+    else state.setNotice(`Policy stored as active. /c/ and /w/ inspect it on this deployment.`);
     await state.load();
   }
 

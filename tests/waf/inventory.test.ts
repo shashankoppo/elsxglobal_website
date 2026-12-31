@@ -32,13 +32,16 @@ describe('waf policy inventory', () => {
     expect(sanitizeRuleset('owasp_core')).toBe('owasp_core');
     expect(sanitizeRuleset('custom')).toBeNull();
     expect(sanitizeInventoryStatus('disabled')).toBe('disabled');
-    expect(sanitizeInventoryStatus('active')).toBeNull();
+    expect(sanitizeInventoryStatus('active')).toBe('active');
+    expect(sanitizeInventoryStatus('draft')).toBe('draft');
   });
 
   it('does not treat stored policies as a live WAF fleet or published analytics', () => {
     expect(inventoryStatus('draft')).toBe('draft');
-    expect(inventoryStatusLabel('draft')).toBe('Policy stored');
+    expect(inventoryStatusLabel('draft')).toBe('Stored, not inspecting');
+    expect(inventoryStatusLabel('active')).toBe('Active — inspects /c/ and /w/');
     expect(runtimeStatusLabel()).toBe('Adapter not attached');
+    expect(runtimeStatusLabel('active')).toBe('In-process inspect on this deployment');
     expect(ADAPTER_ABSENT.fleet).toBe(false);
     expect(ADAPTER_ABSENT.status).toBe('later');
     expect(ADAPTER_ABSENT.detail).toMatch(/blocked attacks/i);
@@ -56,7 +59,7 @@ describe('waf policy inventory', () => {
     });
     expect(view.hits).toBeNull();
     expect(view.blocked).toBeNull();
-    expect(view.runtimeStatusLabel).toBe('Adapter not attached');
+    expect(view.runtimeStatusLabel).toBe('In-process inspect on this deployment');
     expect(view.rules).toHaveLength(1);
     expect(view.rules[0]?.hits).toBeNull();
     expect(view.rules[0]?.blocked).toBeNull();

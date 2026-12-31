@@ -162,7 +162,7 @@ describe('admin waf inventory auth', () => {
     expect(empty.status).toBe(200);
     const emptyBody = await empty.json();
     expect(emptyBody.data.policies).toEqual([]);
-    expect(emptyBody.data.adapterDetail).toMatch(/does not enforce rules/);
+    expect(emptyBody.data.adapterDetail).toMatch(/inspect public \/c\/ and \/w\/ requests/);
 
     policyListResult = { data: null, error: { message: 'relation does not exist', code: '42P01' } };
     const failed = await POST(

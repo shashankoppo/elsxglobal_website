@@ -7,6 +7,7 @@ import {
 } from '@/lib/pages/assets';
 import { sanitizeProjectName } from '@/lib/pages/inventory';
 import { sql } from '@/lib/zerotrust/db';
+import { applySpeedToResponse } from '@/lib/catalog/deliveryRuntime';
 
 type ProjectRow = {
   id: string;
@@ -207,7 +208,12 @@ export async function servePagesRequest(
       if (request.method === 'HEAD') {
         return new Response(null, { status: 200, headers });
       }
-      return new Response(new Uint8Array(file.body), { status: 200, headers });
+      return applySpeedToResponse({
+        userId: tenantId,
+        url: request.url,
+        request,
+        response: new Response(new Uint8Array(file.body), { status: 200, headers }),
+      });
     }
 
     if (jsonOnly) return jsonError(404, 'Asset not found.');

@@ -96,6 +96,7 @@ const nextConfig = {
     ];
   },
   experimental: {
+    instrumentationHook: true,
     // Windows EAGAIN workaround — only applied on Windows hosts
     ...(process.platform === 'win32'
       ? { workerThreads: false, cpus: 4 }

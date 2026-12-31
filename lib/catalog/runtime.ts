@@ -137,15 +137,49 @@ export async function executeCatalogAction(
     );
     metadata[key] = value;
   } else if (action === 'health_check') {
-    return {
-      error: 'Health check is unavailable on this catalog record. Probe a saved origin on the networking desk when that runtime is attached.',
-      status: 400 as const,
-    };
+    if (String(current.kind) === 'ssl' || input.kind === 'ssl') {
+      const host = sanitizeHostname(metadata.hostname || payload.hostname);
+      if (!host) return { error: 'Attach a hostname before probing the certificate.', status: 400 as const };
+      const { lookupHostnameDns } = await import('@/lib/hostnames/dns');
+      const { handshakeHostname } = await import('@/lib/hostnames/tls');
+      const lookup = await lookupHostnameDns(host).catch(() => ({ cnames: [] as string[], a: [] as string[], aaaa: [] as string[] }));
+      const address = lookup.a[0] || lookup.aaaa[0] || '';
+      if (!address) {
+        metadata.certStatus = 'failed';
+        metadata.certDetail = 'Hostname did not resolve, so the TLS handshake was not attempted.';
+        metadata.handshakeOk = 'false';
+        metadata.lastCheckedAt = new Date().toISOString();
+        detail = `${host}: ${metadata.certDetail}`;
+      } else {
+        const tls = await handshakeHostname(host, address);
+        metadata.certStatus = tls.certStatus;
+        metadata.certDetail = tls.certDetail;
+        metadata.certIssuer = tls.issuer || metadata.issuer || '';
+        metadata.certNotAfter = tls.notAfter;
+        metadata.handshakeOk = tls.ok ? 'true' : 'false';
+        metadata.lastCheckedAt = new Date().toISOString();
+        if (tls.issuer) metadata.issuer = tls.issuer;
+        if (tls.notAfter) metadata.expiry = tls.notAfter;
+        detail = `${host}: ${tls.certDetail}`;
+      }
+    } else {
+      return {
+        error: 'Health check is unavailable on this catalog record. Probe a saved origin on the networking desk when that runtime is attached.',
+        status: 400 as const,
+      };
+    }
   } else if (action === 'purge') {
-    return {
-      error: 'Purge is unavailable on this catalog desk. CDN origin cache purge lives on the CDN product API, not on catalog cache-rule records.',
-      status: 400 as const,
-    };
+    if (String(current.kind) !== 'cache-rules' && input.kind !== 'cache-rules') {
+      return {
+        error: 'Purge is unavailable on this catalog desk. CDN origin cache purge lives on the CDN product API, not on catalog cache-rule records.',
+        status: 400 as const,
+      };
+    }
+    const { purgeCacheRulesForUser } = await import('@/lib/catalog/deliveryRuntime');
+    const purged = await purgeCacheRulesForUser(userId);
+    metadata.lastPurgeAt = new Date().toISOString();
+    metadata.lastPurgePolicies = String(purged);
+    detail = `Purged in-process origin cache for ${purged} CDN ${purged === 1 ? 'policy' : 'policies'}.`;
   } else if (action === 'deploy' || action === 'run' || action === 'trigger') {
     return {
       error: 'This product action is unavailable. No deploy, run, or trigger runtime is attached to this catalog record.',

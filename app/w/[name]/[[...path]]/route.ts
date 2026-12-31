@@ -2,6 +2,7 @@ import { consumeRateLimit, clientIpFromHeaders } from '@/lib/http/rateLimit';
 import { sanitizeWorkerName } from '@/lib/workers/inventory';
 import { invokeWorkerRequest, readInvokeBody } from '@/lib/workers/invoke';
 import { inspectAccountRequest } from '@/lib/waf/enforce';
+import { inspectGatewayRequest } from '@/lib/gateway/enforce';
 import { sql } from '@/lib/zerotrust/db';
 
 export const runtime = 'nodejs';
@@ -36,6 +37,14 @@ async function handle(request: Request, rawName: string) {
     });
     if (decision.action === 'block') {
       return Response.json({ error: 'This request was blocked by the account WAF policy.', rule: decision.rule }, { status: 403 });
+    }
+    const gateway = await inspectGatewayRequest({
+      userId: String(row.tenant_id),
+      url: request.url,
+      host: request.headers.get('host') || '',
+    });
+    if (gateway.action === 'block') {
+      return Response.json({ error: 'This request was blocked by the account Gateway policy.', rule: gateway.rule }, { status: 403 });
     }
     const bindingRows = await sql<{ binding_type: string; binding_name: string; target_resource: string }>(
       `SELECT binding_type, binding_name, target_resource FROM public.cloud_worker_bindings WHERE worker_id = $1`,

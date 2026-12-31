@@ -141,6 +141,30 @@ registerIntentHandler('compute', 'suspend', (i) => powerViaEngine(i, 'suspend'))
 registerIntentHandler('compute', 'terminate', (i) => powerViaEngine(i, 'terminate'));
 registerIntentHandler('compute', 'snapshot', (i) => powerViaEngine(i, 'snapshot'));
 
+/** HTTP desk routes persist after Action Gateway approval. */
+async function routePersists(intent: ActionIntent) {
+  return {
+    success: true,
+    action: `${intent.targetService}.${intent.actionVerb}`,
+    resourceUri: intent.resourceUri,
+    executeInRoute: true,
+    note: 'Desk route persists the mutation after gateway approval',
+  };
+}
+registerIntentHandler('network', 'create', routePersists);
+registerIntentHandler('network', 'update', routePersists);
+registerIntentHandler('network', 'delete', routePersists);
+registerIntentHandler('compute', 'create', routePersists);
+registerIntentHandler('compute', 'update', routePersists);
+registerIntentHandler('compute', 'deploy', routePersists);
+registerIntentHandler('compute', 'delete', routePersists);
+registerIntentHandler('compute', 'create_worker', routePersists);
+registerIntentHandler('compute', 'update_worker', routePersists);
+registerIntentHandler('compute', 'deploy_worker', routePersists);
+registerIntentHandler('compute', 'suspend_worker', routePersists);
+registerIntentHandler('compute', 'resume_worker', routePersists);
+registerIntentHandler('compute', 'delete_worker', routePersists);
+
 /** AI gateway chat — AG audits; LiteLLM runs in /api/cloud/ai-gateway after executed. */
 async function aiGatewayPassthrough(intent: ActionIntent) {
   return {

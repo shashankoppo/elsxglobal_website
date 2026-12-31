@@ -190,6 +190,13 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
     setNotice(`${message} Catalog still has no ACME adapter. Save issuer notes after you confirm the panel result.`);
   }
 
+  async function probeCert() {
+    if (!selected) return;
+    if (await post({ id: selected.id, action: 'health_check', payload: { hostname: hostname || meta(selected, 'hostname') } })) {
+      setNotice('TLS handshake recorded on this certificate.');
+    }
+  }
+
   async function toggle() {
     if (!selected) return;
     const action = selected.status === 'disabled' ? 'enable' : 'disable';
@@ -214,7 +221,7 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
     <div className="space-y-4">
       <ConsolePageHeader
         title="SSL/TLS"
-        description="Certificate notes for hostnames on this account. Catalog has no ACME or CA adapter. A matching hosting panel can request a certificate through the existing server action."
+        description="Certificate records for hostnames on this account. Probe reads the live TLS handshake. Catalog has no ACME or CA adapter."
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { href: '/portal/hub/security', label: 'security' },
@@ -229,13 +236,23 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
       <ProviderStatusBanner
         connected={false}
         provider="tls-issuer"
-        detail="No ACME or CA adapter is attached to this catalog desk. Certificate issue and deploy from this catalog are not available. Panel issuance is offered only when a hosting service domain matches the hostname. TLS handshake probing is not attached."
+        detail="Probe runs a TLS handshake against the attached hostname and records issuer, expiry, and cert status. Enable and disable stay on this desk. No ACME or CA adapter issues certificates from catalog."
       />
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <HonestMeter label="Certificates" value={loading ? null : rows.length} />
-        <HonestMeter label="Live issuer" value={null} />
-        <HonestMeter label="Days to expiry" value={null} />
-        <HonestMeter label="Handshake success" value={null} />
+        <HonestMeter label="Live issuer" value={selected && meta(selected, 'certIssuer') ? 1 : null} />
+        <HonestMeter
+          label="Days to expiry"
+          value={
+            selected && meta(selected, 'certNotAfter')
+              ? Math.round((Date.parse(meta(selected, 'certNotAfter')) - Date.now()) / 86400000)
+              : null
+          }
+        />
+        <HonestMeter
+          label="Handshake success"
+          value={selected && meta(selected, 'handshakeOk') ? (meta(selected, 'handshakeOk') === 'true' ? 1 : 0) : null}
+        />
       </div>
       <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
       <p className="text-xs text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'} · GET /api/portal/catalog?kind=ssl</p>
@@ -324,6 +341,9 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
                   <div className="flex flex-wrap gap-2">
                     <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveFields()}>
                       Save certificate
+                    </ConsoleBtn>
+                    <ConsoleBtn disabled={busy} onClick={() => void probeCert()}>
+                      Probe certificate
                     </ConsoleBtn>
                     {activeLeaf === 'hosts' || activeLeaf === 'overview' ? (
                       <ConsoleBtn disabled={busy} onClick={() => void attachHost()}>

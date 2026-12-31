@@ -44,8 +44,8 @@ describe('admin waf desk', () => {
     expect(policy.targetDomain).toBe('app.example.com');
     expect(policy.modeLabel).toBe('Block intent');
     expect(policy.rulesetLabel).toBe('OWASP Core ruleset metadata');
-    expect(policy.inventoryStatusLabel).toBe('Policy stored');
-    expect(policy.adapterStatusLabel).toBe('Adapter not attached');
+    expect(policy.inventoryStatusLabel).toBe('Stored, not inspecting');
+    expect(policy.adapterStatusLabel).toBe('In-process inspect on this deployment');
     expect(policy.hits).toBeNull();
     expect(policy.blocked).toBeNull();
     expect(policy.rules[0]?.hits).toBeNull();
@@ -113,7 +113,8 @@ describe('admin waf desk', () => {
     expect(copy.fleet).toBe(false);
     expect(copy.hits).toBe(false);
     expect(copy.blocked).toBe(false);
-    expect(copy.detail).toMatch(/does not enforce rules, publish rule hits, or report blocked attacks/);
+    expect(copy.detail).toMatch(/inspect public \/c\/ and \/w\/ requests/);
+    expect(copy.detail).toMatch(/not a managed WAF fleet/);
     expect(copy.meters.hits).toBeNull();
     expect(copy.meters.blocked).toBeNull();
     expect(copy.honesty).toMatch(/does not provide Cloudflare or AWS WAF parity/);

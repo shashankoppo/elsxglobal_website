@@ -64,6 +64,9 @@ CRON_CONTENT="# ================================================================
 # A-03: hourly storage/tunnel meter collectors (secret from env or /opt/elsxglobal/.cron-env)
 0 * * * * METER_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/meter-collect.mjs >> $LOG_DIR/meter-collect.log 2>&1
 
+# Worker cron triggers every minute on this control plane
+* * * * * WORKER_CRON_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/worker-cron-collect.mjs >> $LOG_DIR/worker-cron-collect.log 2>&1
+
 # Domain registrar sync every 2 hours
 30 */2 * * * DOMAIN_SYNC_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/domain-sync.mjs >> $LOG_DIR/domain-sync.log 2>&1
 

@@ -11,6 +11,7 @@ import {
   listCloudDeskOwnerIds,
   resolveCloudCreateOwnerId,
 } from '@/lib/portal/cloudDeskAccess';
+import { loadWorkerMeters } from '@/lib/workers/meters';
 import {
   MAX_LOG_LINES,
   backendCopy,
@@ -49,9 +50,9 @@ export interface Worker {
   cpuLimitMs: number;
   createdAt: string;
   updatedAt: string;
-  requests24h: null;
-  latencyMs: null;
-  errorRate: null;
+  requests24h: number | null;
+  latencyMs: number | null;
+  errorRate: number | null;
 }
 
 type WorkerRow = {
@@ -217,11 +218,12 @@ export async function GET(req: NextRequest) {
         workerIds = (data || []).map((row) => row.id);
       }
       const logs = await ownedLogs(supabase, workerIds);
+      const meters = await loadWorkerMeters(supabase, workerIds);
       return ok({
         logs,
         logsMeta: logsCopy(logs.length > 0),
         backend,
-        meters: meterCopy(),
+        meters: meterCopy(meters.totals),
       });
     }
 
@@ -230,12 +232,15 @@ export async function GET(req: NextRequest) {
       if (error) return err('PERSIST_FAILED', 'The worker could not be read.', { status: 503 });
       if (!data) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
       const logs = await ownedLogs(supabase, [data.id]);
+      const meters = await loadWorkerMeters(supabase, [data.id]);
+      const worker = mapWorker(data, probe, true);
+      const meter = meters.byId.get(data.id);
       return ok({
-        worker: mapWorker(data, probe, true),
+        worker: meter ? { ...worker, ...meter } : worker,
         logs,
         logsMeta: logsCopy(logs.length > 0),
         backend,
-        meters: meterCopy(),
+        meters: meterCopy(meters.totals),
       });
     }
 
@@ -246,7 +251,15 @@ export async function GET(req: NextRequest) {
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Workers could not be loaded.', { status: 503 });
 
-    const workers = ((data || []) as WorkerRow[]).map((row) => mapWorker(row, probe, false));
+    const mapped = ((data || []) as WorkerRow[]).map((row) => mapWorker(row, probe, false));
+    const meters = await loadWorkerMeters(
+      supabase,
+      mapped.map((row) => row.id),
+    );
+    const workers = mapped.map((row) => {
+      const meter = meters.byId.get(row.id);
+      return meter ? { ...row, ...meter } : row;
+    });
     return ok({
       workers,
       stats: {
@@ -255,7 +268,7 @@ export async function GET(req: NextRequest) {
         suspended: workers.filter((row) => row.inventoryStatus === 'suspended').length,
       },
       backend,
-      meters: meterCopy(),
+      meters: meterCopy(meters.totals),
       user: { id: user.id, email: user.email },
     });
   } catch {

@@ -28,7 +28,7 @@ export async function inspectAccountRequest(input: {
 }): Promise<WafDecision> {
   const rows = await sql<PolicyRow>(
     `SELECT mode, target_domain FROM public.edge_waf_policies
-     WHERE user_id::text = $1 AND status = 'active'`,
+     WHERE user_id::text = $1 AND COALESCE(status, 'draft') NOT IN ('disabled', 'failed')`,
     [input.userId],
   );
   const host = hostOf(input.url);

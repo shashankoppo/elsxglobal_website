@@ -9,7 +9,8 @@ import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import { DEFAULT_WORKER_SCRIPT } from '@/lib/workers/inventory';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
-import { adapterConnected, asRecord, gatewayPending } from '@/lib/portal/desks/compute-http';
+import { adapterConnected, asRecord } from '@/lib/portal/desks/compute-http';
+import { useLeafGatewayConfirm, withGatewayOptions } from '@/components/portal/leaves/LeafGatewayConfirm';
 
 const HONESTY =
   'Scripts invoke at /w/<name>/ on this deployment. Bindings and triggers are stored on the worker record. Isolate fleets are not attached.';
@@ -39,6 +40,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
   const [triggerName, setTriggerName] = useState('');
   const [cronExpr, setCronExpr] = useState('0 * * * *');
   const [triggerQueue, setTriggerQueue] = useState('');
+  const gateway = useLeafGatewayConfirm();
 
   const filtered = useMemo(
     () => workers.filter((row) => matchesQuery(`${text(row.name)} ${text(row.route)} ${text(row.inventoryStatusLabel)}`, search)),
@@ -112,19 +114,26 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     if (firstQueue && !triggerQueue) setTriggerQueue(text(firstQueue.id) || text(firstQueue.name));
   }
 
-  async function saveWorker(action: 'create_worker' | 'update_worker' | 'deploy_worker') {
+  async function saveWorker(
+    action: 'create_worker' | 'update_worker' | 'deploy_worker',
+    tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string },
+  ) {
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/workers', 'POST', {
-      action,
-      name: name.trim(),
-      route: route.trim() || undefined,
-      script,
-    });
+    const result = await sendJson(
+      '/api/cloud/workers',
+      'POST',
+      withGatewayOptions(
+        {
+          action,
+          name: name.trim(),
+          route: route.trim() || undefined,
+          script,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (gatewayPending(result.json)) {
-      state.setError('This change needs confirmation. Open the Workers overview to approve it.');
-      return;
-    }
+    if (gateway.capture(result.json, (next) => saveWorker(action, next))) return;
     if (!result.ok) {
       state.setError(result.error);
       return;
@@ -185,7 +194,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
       state.setError(result.error);
       return;
     }
-    state.setNotice(text(dataOf(result.json).notice, 'Trigger stored, not scheduled.'));
+    state.setNotice(text(dataOf(result.json).notice, triggerType === 'cron' ? 'Cron trigger scheduled on this deployment.' : 'Queue trigger stored, not consumed.'));
     setTriggerName('');
     await loadBindingsAndTriggers(text(selected.id));
   }
@@ -206,29 +215,38 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     await loadBindingsAndTriggers(text(selected.id));
   }
 
-  async function setStatus(id: string, resume: boolean) {
+  async function setStatus(
+    id: string,
+    resume: boolean,
+    tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string },
+  ) {
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/workers', 'POST', {
-      action: resume ? 'resume_worker' : 'suspend_worker',
-      id,
-    });
+    const result = await sendJson(
+      '/api/cloud/workers',
+      'POST',
+      withGatewayOptions(
+        {
+          action: resume ? 'resume_worker' : 'suspend_worker',
+          id,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (gatewayPending(result.json)) {
-      state.setError('This change needs confirmation. Open the Workers overview to approve it.');
-      return;
-    }
+    if (gateway.capture(result.json, (next) => setStatus(id, resume, next))) return;
     if (!result.ok) state.setError(result.error);
     await state.load();
   }
 
-  async function remove(id: string) {
+  async function remove(id: string, tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     state.setBusy(true);
-    const result = await sendJson(`/api/cloud/workers?id=${encodeURIComponent(id)}`, 'DELETE');
+    const result = await sendJson(
+      `/api/cloud/workers?id=${encodeURIComponent(id)}`,
+      'DELETE',
+      withGatewayOptions({}, tokens),
+    );
     state.setBusy(false);
-    if (gatewayPending(result.json)) {
-      state.setError('This delete needs confirmation. Open the Workers overview to approve it.');
-      return;
-    }
+    if (gateway.capture(result.json, (next) => remove(id, next))) return;
     if (!result.ok) state.setError(result.error);
     await state.load();
   }
@@ -247,6 +265,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
   }
 
   return (
+    <>
     <LeafShell
       contract={contract}
       leaf={leaf}
@@ -276,7 +295,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
           </div>
           <Unsupported
             title="Request meters are not published"
-            hint="The workers API stores inventory. requests24h, latency, and error rate stay unpublished until a runtime meter writes them."
+            hint="Requests 24h counts stored /w/ invocation logs on this control plane. Empty stays empty."
           />
         </div>
       ) : null}
@@ -382,7 +401,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
         <div className="space-y-3">
           <p className="text-sm text-text-secondary-v4">
             {triggersDetail ||
-              'Each worker answers at /w/<name>/ on this deployment. Cron and queue trigger records are stored, not scheduled.'}
+              'Each worker answers at /w/<name>/ on this deployment. Cron triggers fire on this control plane. Queue consumers stay later.'}
           </p>
           {!selected ? (
             <Unsupported title="No worker for triggers" hint="Create a worker, then store a cron or queue trigger record." />
@@ -602,6 +621,8 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
         </div>
       ) : null}
     </LeafShell>
+    {gateway.modal}
+    </>
   );
 }
 

@@ -180,12 +180,22 @@ export function invokeHonestyCopy(runtime: 'workerd-adapter' | 'in-process-vm', 
   return 'This /w request ran in-process on this deployment. workerd did not run.';
 }
 
-export function meterCopy() {
+export function meterCopy(input?: {
+  requests24h?: number | null;
+  latencyMs?: number | null;
+  errorRate?: number | null;
+}) {
+  const requests24h = input?.requests24h ?? null;
+  const latencyMs = input?.latencyMs ?? null;
+  const errorRate = input?.errorRate ?? null;
   return {
-    requests24h: null as number | null,
-    latencyMs: null as number | null,
-    errorRate: null as number | null,
-    detail: 'Request volume, latency, and error rate are not collected on this control plane. A deploy or inventory write is not a request meter.',
+    requests24h,
+    latencyMs,
+    errorRate,
+    detail:
+      requests24h == null
+        ? 'Request volume, latency, and error rate are not collected on this control plane. A deploy or inventory write is not a request meter.'
+        : 'Counts come from stored /w/ invocation logs on this control plane. They are not a worldwide isolate meter.',
   };
 }
 

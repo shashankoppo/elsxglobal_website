@@ -1,6 +1,6 @@
 /**
  * WAF control plane — policy metadata inventory.
- * Push to a live WAF adapter happens only when connector status=real; until then status stays draft.
+ * New policies are stored active so /c/ and /w/ inspect them. The edge-waf connector is not a managed fleet.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -41,8 +41,8 @@ function missingColumn(code?: string) {
 function honestyMeta(providerLive: boolean, targetDomain: string | null) {
   return {
     honesty: providerLive
-      ? 'Queued for WAF adapter. Connector status is not live enforcement proof.'
-      : 'Policy stored. nginx rate-limit is not a managed WAF until edge-waf connector is real.',
+      ? 'Queued for WAF adapter. Connector status is not a managed fleet. Active policies inspect /c/ and /w/ on this deployment.'
+      : 'Active policies inspect public /c/ and /w/ requests on this deployment. This is not a managed WAF fleet.',
     target_domain: targetDomain,
   };
 }
@@ -154,7 +154,7 @@ export async function createWafPolicy(client: SupabaseClient, input: WafPolicyIn
     name,
     mode,
     ruleset,
-    status: providerLive ? 'provisioning' : 'draft',
+    status: 'active',
     provider: providerLive ? 'edge-waf' : 'manual',
     metadata: honestyMeta(providerLive, targetDomain ?? null),
   };
@@ -263,7 +263,7 @@ export async function updateWafPolicy(
   }
   if (patch.status !== undefined) {
     const status = sanitizeInventoryStatus(patch.status);
-    if (!status) throw new WafPolicyError('BAD_REQUEST', 'Status can be draft or disabled on this desk.');
+    if (!status) throw new WafPolicyError('BAD_REQUEST', 'Status can be active, draft, or disabled on this desk.');
     next.status = status;
     nextStatus = status;
   }

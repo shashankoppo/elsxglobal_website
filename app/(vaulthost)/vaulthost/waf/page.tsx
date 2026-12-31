@@ -81,7 +81,7 @@ const SHIPPED_PATHS = [
   {
     title: 'Stored fields, not live signatures',
     detail:
-      'Customers can store detect or block intent and owasp_core metadata. Inventory status on the desk is draft or disabled after an edit. Runtime status stays Adapter not attached. A stored ruleset label is not a live OWASP engine and not a counted signature pack.',
+      'Customers can store detect or block intent and owasp_core metadata. New policies are stored active and inspect public /c/ and /w/ requests on this deployment. The edge-waf adapter is still later. Rule hits and blocked-attack counts stay unpublished. This is not a managed WAF fleet.',
   },
   {
     title: 'Security-rules mirror is inventory',
@@ -124,7 +124,7 @@ const FAQS = [
   },
   {
     question: 'Which policy fields can I store?',
-    answer: `A policy stores a name of ${MIN_POLICY_NAME} to ${MAX_POLICY_NAME} characters, detect or block mode, owasp_core ruleset metadata, and an optional hostname such as app.example.com. An edit can set inventory status to draft or disabled. Names are unique on the signed-in account.`,
+    answer: `A policy stores a name of ${MIN_POLICY_NAME} to ${MAX_POLICY_NAME} characters, detect or block mode, owasp_core ruleset metadata, and an optional hostname such as app.example.com. Create stores the policy as active. An edit can set inventory status to active, draft, or disabled. Names are unique on the signed-in account.`,
   },
   {
     question: 'Is OWASP Core a live ruleset on this product?',

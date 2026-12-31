@@ -11,7 +11,7 @@ export function GatewayConsole({ leaf = 'overview' }: { leaf?: string }) {
         title: 'Gateway',
         href: '/portal/desk/gateway',
         honesty:
-          'DNS and HTTP policies are stored on this account. Inspect runs a real DNS, HTTP, or TCP probe of the target and records a hit only on a match. Live /w and /c blocking is not attached from these records. Network firewall appliances are not attached. This desk does not operate Tor.',
+          'DNS and HTTP policies are stored on this account. Inspect runs a real DNS, HTTP, or TCP probe of the target and records a hit only on a match. Matching block policies reject public /c/ and /w/ requests on this deployment. Network firewall appliances are not attached. This desk does not operate Tor.',
         provider: 'Gateway policy store',
         createLabel: 'Save gateway policy',
         emptyTitle: 'No gateway policies',
@@ -36,7 +36,7 @@ export function GatewayConsole({ leaf = 'overview' }: { leaf?: string }) {
         inspect: true,
         inspectLabel: 'Inspect target',
         unavailable: [
-          'Live /w and /c enforcement is not attached from gateway catalog records.',
+          'Matching block policies reject /c/ and /w/ on this deployment. This is not a network firewall appliance.',
           'Network firewall appliance inspection is unavailable. Network mode can TCP-probe a saved host:port only.',
         ],
       }}

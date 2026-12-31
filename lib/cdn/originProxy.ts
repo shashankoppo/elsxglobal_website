@@ -33,6 +33,7 @@ export async function proxyCdnOrigin(input: {
   ttlSeconds: number;
   request: Request;
   path: string;
+  skipCache?: boolean;
 }): Promise<Response> {
   const origin = originAllowed(input.originUrl);
   if (!origin) {
@@ -55,7 +56,7 @@ export async function proxyCdnOrigin(input: {
       headers: { ...Object.fromEntries(headers), 'X-Vault-Cache': ossHit.headers.get('x-vault-cache') || 'OSS' },
     });
   }
-  const hit = cache.get(cacheKey);
+  const hit = input.skipCache ? undefined : cache.get(cacheKey);
   if (hit && hit.expires > Date.now() && input.request.method === 'GET') {
     return new Response(new Uint8Array(hit.body), {
       status: hit.status,
@@ -75,9 +76,9 @@ export async function proxyCdnOrigin(input: {
       headers.push([key, value]);
     }
   });
-  if (input.request.method === 'GET' && upstream.ok) {
+  if (!input.skipCache && input.request.method === 'GET' && upstream.ok && input.ttlSeconds > 0) {
     cache.set(cacheKey, {
-      expires: Date.now() + Math.max(60, input.ttlSeconds) * 1000,
+      expires: Date.now() + Math.max(1, input.ttlSeconds) * 1000,
       status: upstream.status,
       headers,
       body,

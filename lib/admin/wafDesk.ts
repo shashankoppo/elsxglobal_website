@@ -96,7 +96,7 @@ export function ownerLookupId(row: { user_id?: unknown; org_id?: unknown }): str
 }
 
 export function adapterStatusLabel(): string {
-  return runtimeStatusLabel();
+  return runtimeStatusLabel('active');
 }
 
 export function staffWafBackendCopy() {
@@ -109,7 +109,7 @@ export function staffWafBackendCopy() {
     blocked: false as const,
     title: 'WAF adapter is not attached',
     detail:
-      'Staff inventory lists stored customer policies across accounts. Detect or block mode and ruleset metadata are inventory fields. The edge-waf connector is still later, so this desk does not enforce rules, publish rule hits, or report blocked attacks.',
+      'Staff inventory lists stored customer policies across accounts. Active policies inspect public /c/ and /w/ requests on this deployment. The edge-waf connector is still later, so this is not a managed WAF fleet. Rule hits and blocked attacks stay unpublished.',
     honesty: honestyCopy(),
     meters: meterCopy(),
   };
@@ -144,8 +144,8 @@ export function mapAdminWafPolicy(row: PolicyRow, ownerEmail: string): AdminWafP
     targetDomain: targetDomainFromRow({ target_domain: row.target_domain }),
     status,
     inventoryStatusLabel: inventoryStatusLabel(status),
-    runtimeStatusLabel: runtimeStatusLabel(),
-    adapterStatusLabel: adapterStatusLabel(),
+    runtimeStatusLabel: runtimeStatusLabel(status),
+    adapterStatusLabel: runtimeStatusLabel(status),
     provider: String(row.provider || 'manual'),
     externalId: row.external_id ? String(row.external_id) : null,
     orgId: row.org_id ? String(row.org_id) : null,

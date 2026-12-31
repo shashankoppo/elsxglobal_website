@@ -1,4 +1,4 @@
-/** Stored worker cron/queue triggers. This deployment does not fire them. */
+/** Stored worker cron/queue triggers. Cron fires on this control plane; queue consumers stay later. */
 
 import { isBindingUuid } from '@/lib/workers/bindings';
 
@@ -14,18 +14,18 @@ export type StoredWorkerTrigger = {
   type: DeskTriggerType;
   name: string;
   scheduleOrResource: string;
-  status: 'stored_not_scheduled';
+  status: 'stored_not_scheduled' | 'cron_scheduled';
   statusLabel: string;
   createdAt: string;
 };
 
 export function triggerScheduleCopy() {
   return {
-    scheduled: false,
-    runner: false,
-    status: 'stored_not_scheduled' as const,
+    scheduled: true,
+    runner: true,
+    status: 'cron_scheduled' as const,
     detail:
-      'Cron and queue trigger records are stored. This deployment has no worker cron runner or queue consumer, so triggers are stored, not scheduled.',
+      'Cron triggers fire /w/<name>/ on this control plane when the expression matches. Queue consumers are still later. This is not a global isolate fleet.',
   };
 }
 
@@ -73,8 +73,8 @@ export function mapTriggerRow(row: {
     type,
     name: String(row.trigger_name || ''),
     scheduleOrResource: String(row.schedule_or_resource || ''),
-    status: 'stored_not_scheduled',
-    statusLabel: 'Stored, not scheduled',
+    status: type === 'cron' ? 'cron_scheduled' : 'stored_not_scheduled',
+    statusLabel: type === 'cron' ? 'Cron scheduled on this deployment' : 'Queue stored, not consumed',
     createdAt: String(row.created_at || ''),
   };
 }

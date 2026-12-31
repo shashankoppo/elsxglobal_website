@@ -114,7 +114,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
     const ok = await post({ name: safeName, metadata: { hostname: host || '', match, ttl } });
     if (!ok) return;
     setName('');
-    setNotice('Cache rule stored. Match and TTL are inventory fields. In-process cache purge lives on /portal/cloud/cdn.');
+    setNotice('Cache rule stored. Matching /c/ paths use this TTL on this deployment.');
   }
 
   async function saveFields() {
@@ -129,7 +129,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
   async function purge() {
     if (!selected) return;
     if (await post({ id: selected.id, action: 'purge' })) {
-      setNotice('Purge timestamp recorded on this cache rule. In-process origin cache purge stays on the CDN desk.');
+      setNotice('In-process origin cache purged for CDN policies on this account.');
     }
   }
 
@@ -157,7 +157,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
     <div className="space-y-4">
       <ConsolePageHeader
         title="Cache rules"
-        description="Per-path cache rule records. TTL is a stored field on this account."
+        description="Per-path cache rules apply TTL on /c/ origin responses on this deployment."
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { href: '/portal/hub/delivery', label: 'delivery' },
@@ -172,7 +172,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
       <ProviderStatusBanner
         connected={false}
         provider="edge-cdn"
-        detail="The edge-cdn adapter is STATUS later. Path rules are stored here. Origin cache answers at /c/<policy>/ on this deployment."
+        detail="Matching path rules set TTL on /c/<policy>/ origin cache on this deployment. A global PoP fleet is not attached."
       />
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <HonestMeter label="Rules" value={loading ? null : rows.length} />

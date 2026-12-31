@@ -24,7 +24,7 @@ export const ADAPTER_ABSENT = {
   status: 'later' as const,
   title: 'WAF adapter is not attached',
   detail:
-    'Policy names, detect or block mode, and ruleset metadata are stored for this signed-in account. The edge-waf connector is still later, so this desk does not enforce rules, count hits, or report blocked attacks.',
+    'Policy names, detect or block mode, and ruleset metadata are stored for this signed-in account. Active policies inspect public /c/ and /w/ requests on this deployment. The edge-waf connector is still later, so this is not a managed WAF fleet. Rule hits and blocked attacks stay unpublished.',
 } as const;
 
 export type WafCatalogPlan = {
@@ -112,10 +112,10 @@ export function sanitizeRuleset(raw: unknown): WafRuleset | null | undefined {
   return null;
 }
 
-export function sanitizeInventoryStatus(raw: unknown): 'draft' | 'disabled' | null | undefined {
+export function sanitizeInventoryStatus(raw: unknown): 'active' | 'draft' | 'disabled' | null | undefined {
   if (raw === undefined || raw === null || raw === '') return undefined;
   const value = String(raw).trim().toLowerCase();
-  if (value === 'draft' || value === 'disabled') return value;
+  if (value === 'active' || value === 'draft' || value === 'disabled') return value;
   return null;
 }
 
@@ -128,14 +128,16 @@ export function inventoryStatus(raw: unknown): WafInventoryStatus {
 }
 
 export function inventoryStatusLabel(status: WafInventoryStatus): string {
-  if (status === 'disabled') return 'Disabled in inventory';
+  if (status === 'disabled') return 'Disabled';
   if (status === 'failed') return 'Recorded as failed';
   if (status === 'provisioning') return 'Queued for adapter';
-  if (status === 'active') return 'Inventory marked active';
-  return 'Policy stored';
+  if (status === 'active') return 'Active — inspects /c/ and /w/';
+  return 'Stored, not inspecting';
 }
 
-export function runtimeStatusLabel(): string {
+export function runtimeStatusLabel(status?: WafInventoryStatus): string {
+  if (status === 'disabled' || status === 'failed') return 'Not inspecting';
+  if (status === 'active' || status === 'draft') return 'In-process inspect on this deployment';
   return 'Adapter not attached';
 }
 
@@ -194,7 +196,7 @@ export function meterCopy() {
 }
 
 export function honestyCopy() {
-  return 'This desk is account policy inventory. It does not provide Cloudflare or AWS WAF parity, live rule hits, blocked-attack counts, or a managed WAF fleet.';
+  return 'Active policies inspect public /c/ and /w/ requests on this deployment. This desk does not provide Cloudflare or AWS WAF parity, live rule hits, blocked-attack counts, or a managed WAF fleet.';
 }
 
 function asRecord(raw: unknown): Record<string, unknown> {
@@ -256,7 +258,7 @@ export function mapPolicy(row: {
     targetDomain: targetDomainFromRow(row),
     inventoryStatus: status,
     inventoryStatusLabel: inventoryStatusLabel(status),
-    runtimeStatusLabel: runtimeStatusLabel(),
+    runtimeStatusLabel: runtimeStatusLabel(status),
     provider: String(row.provider || 'manual'),
     createdAt: String(row.created_at || ''),
     updatedAt: String(row.updated_at || ''),

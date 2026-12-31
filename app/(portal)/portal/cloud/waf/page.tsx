@@ -124,7 +124,7 @@ export default function PortalWafPage() {
   const [formMode, setFormMode] = useState('detect');
   const [formRuleset, setFormRuleset] = useState('owasp_core');
   const [inspectUrl, setInspectUrl] = useState('');
-  const [formStatus, setFormStatus] = useState('draft');
+  const [formStatus, setFormStatus] = useState('active');
   const [formError, setFormError] = useState('');
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
@@ -391,8 +391,8 @@ export default function PortalWafPage() {
       setFormError('Ruleset must be OWASP Core stored metadata.');
       return null;
     }
-    if (requireStatus && formStatus !== 'draft' && formStatus !== 'disabled') {
-      setFormError('Status can be draft or disabled on this desk.');
+    if (requireStatus && formStatus !== 'active' && formStatus !== 'draft' && formStatus !== 'disabled') {
+      setFormError('Status can be active, draft, or disabled on this desk.');
       return null;
     }
     return {
@@ -409,7 +409,7 @@ export default function PortalWafPage() {
     setFormDomain('');
     setFormMode('detect');
     setFormRuleset('owasp_core');
-    setFormStatus('draft');
+    setFormStatus('active');
     setFormError('');
     setShowCreate(true);
   };
@@ -420,7 +420,7 @@ export default function PortalWafPage() {
     setFormDomain(selected.targetDomain || '');
     setFormMode(selected.mode === 'block' ? 'block' : 'detect');
     setFormRuleset(selected.ruleset || 'owasp_core');
-    setFormStatus(selected.inventoryStatus === 'disabled' ? 'disabled' : 'draft');
+    setFormStatus(selected.inventoryStatus === 'disabled' ? 'disabled' : 'active');
     setFormError('');
     setShowEdit(true);
   };
@@ -614,7 +614,7 @@ export default function PortalWafPage() {
                       mode: 'detect',
                       ruleset: selected.ruleset,
                       targetDomain: selected.targetDomain || '',
-                      status: selected.inventoryStatus === 'disabled' ? 'disabled' : 'draft',
+                      status: selected.inventoryStatus === 'disabled' ? 'disabled' : 'active',
                     })
                   }
                 >
@@ -629,7 +629,7 @@ export default function PortalWafPage() {
                       mode: 'block',
                       ruleset: selected.ruleset,
                       targetDomain: selected.targetDomain || '',
-                      status: selected.inventoryStatus === 'disabled' ? 'disabled' : 'draft',
+                      status: selected.inventoryStatus === 'disabled' ? 'disabled' : 'active',
                     })
                   }
                 >
@@ -731,6 +731,7 @@ export default function PortalWafPage() {
                   onChange={(event) => setFormStatus(event.target.value)}
                   className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
                 >
+                  <option value="active">Active</option>
                   <option value="draft">Draft</option>
                   <option value="disabled">Disabled</option>
                 </select>

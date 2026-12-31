@@ -114,7 +114,7 @@ export function SpeedConsole({ leaf }: { leaf?: string } = {}) {
     const ok = await post({ name: safeName, metadata: { hostname: host || '', minify, compression } });
     if (!ok) return;
     setName('');
-    setNotice('Speed flags stored. Live minify and optimizer runs are not attached.');
+    setNotice('Speed flags stored. Minify and gzip apply to /c/ and /p/ responses on this deployment.');
   }
 
   async function saveFields() {
@@ -123,7 +123,7 @@ export function SpeedConsole({ leaf }: { leaf?: string } = {}) {
       const ok = await post({ id: selected.id, action: 'settings', payload: { key, value } });
       if (!ok) return;
     }
-    setNotice('Speed flags saved. These notes do not minify traffic.');
+    setNotice('Speed flags saved. Matching hostnames minify /c/ and /p/ responses on this deployment.');
   }
 
   async function toggle() {
@@ -150,7 +150,7 @@ export function SpeedConsole({ leaf }: { leaf?: string } = {}) {
     <div className="space-y-4">
       <ConsolePageHeader
         title="Speed"
-        description="Optimization flags recorded for a hostname. Minify, compression, and optimizer runs are stored notes. Live optimization is not available."
+        description="Minify and gzip flags for a hostname. Matching /c/ and /p/ responses are transformed on this deployment."
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { href: '/portal/hub/delivery', label: 'delivery' },
@@ -165,7 +165,7 @@ export function SpeedConsole({ leaf }: { leaf?: string } = {}) {
       <ProviderStatusBanner
         connected={false}
         provider="edge-cdn"
-        detail="No minify runtime is attached. Optimizer run buttons are not available. Cache answers at /c/<policy>/ on the CDN desk remain a separate origin cache."
+        detail="Minify and gzip run in-process on /c/ and /p/ for matching hostnames. This is not a global optimizer fleet."
       />
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <HonestMeter label="Settings" value={loading ? null : rows.length} />

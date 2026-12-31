@@ -663,6 +663,7 @@ export async function fulfillOrder(
           product_kind: purchasedDesk.kind,
           registry_plan_id: String(config.registry_plan_id || order.plan_id || ''),
           ...(config.one_click_app ? { one_click_app: String(config.one_click_app) } : {}),
+          ...(Array.isArray(config.addons) ? { addons: config.addons.map((id: unknown) => String(id)) } : {}),
         },
         ssh_port: purchasedDesk.usesServerConsole ? 22 : null,
         control_panel_url: null,

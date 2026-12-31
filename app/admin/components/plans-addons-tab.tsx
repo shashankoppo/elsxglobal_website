@@ -187,7 +187,13 @@ export function AddonsTab({ addons, actionLoading, toggleAddonActive, deleteAddo
   const saveAddon = async () => {
     if (!editing) return;
     setSaving(true);
-    const res = await adminFetch('save-addon', { ...editing });
+    const res = await adminFetch('save-addon', {
+      ...editing,
+      id: editing.id || editing.slug,
+      slug: editing.slug || editing.id,
+      price_monthly: Number(editing.price_monthly) || 0,
+      price_annual: Number(editing.price_annual) || 0,
+    });
     if (res.ok) { showToast('success', 'Add-on saved'); setEditing(null); onRefresh(); }
     else { const err = await res.json().catch(() => ({})); showToast('error', err.error || 'Save failed'); }
     setSaving(false);

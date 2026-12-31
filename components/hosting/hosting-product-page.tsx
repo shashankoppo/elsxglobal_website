@@ -6,6 +6,7 @@ import { VhButton, VhCta, VhFaq, VhFeature, VhHeading, VhHero, VhSection, VhStep
 import { CONTACT } from '@/lib/contact';
 import { formatPaise } from '@/lib/i18n/format';
 import { planFeatureLabels, planSummary } from '@/lib/platform/plan-copy';
+import { PLAN_SPEC_ROWS, planSpecValue } from '@/lib/platform/plan-compare';
 import type { PlanDefinition } from '@/lib/platform/plan-registry';
 
 type Item = { title: string; body: string };
@@ -76,14 +77,7 @@ const PRODUCT: Record<string, { path: string; icon: LucideIcon; uses: Item[] }> 
   },
 };
 
-const SPEC_ROWS: Array<{ label: string; pattern: RegExp }> = [
-  { label: 'CPU', pattern: /vCPU/i },
-  { label: 'Memory', pattern: /RAM$/i },
-  { label: 'Storage', pattern: /(NVMe|SSD)/i },
-  { label: 'Bandwidth', pattern: /bandwidth/i },
-  { label: 'Websites', pattern: /website/i },
-  { label: 'Mailboxes', pattern: /^\d+ mailboxes/i },
-];
+const SPEC_ROWS = PLAN_SPEC_ROWS;
 
 function benefitIcon(title: string, fallback: LucideIcon): LucideIcon {
   const t = title.toLowerCase();
@@ -177,7 +171,7 @@ export function HostingProductPage(props: HostingProductPageProps) {
                 {cards.map((card) => (
                   <tr key={card.id}>
                     <td className="px-5 py-4 font-semibold text-text-primary-v4">{card.name}</td>
-                    {specs.map((row) => <td key={row.label} className="px-5 py-4 text-text-secondary-v4">{card.features.find((feature) => row.pattern.test(feature)) ?? '—'}</td>)}
+                    {specs.map((row) => <td key={row.label} className="px-5 py-4 text-text-secondary-v4">{planSpecValue(card.features, row.pattern) ?? '—'}</td>)}
                     <td className="px-5 py-4 font-semibold tabular-nums text-text-primary-v4">{formatPaise(card.monthlyPaise)}</td>
                     <td className="px-5 py-4 text-right"><Link href={`/vaulthost/checkout/?plan=${card.id}&billing=monthly`} className="font-semibold text-signal">Order</Link></td>
                   </tr>

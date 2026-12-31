@@ -17,6 +17,9 @@ const FAMILIES: Array<{ category: PlanCategory; label: string; href: string }> =
   { category: 'wordpress', label: 'WordPress', href: '/vaulthost/wordpress/' },
   { category: 'dedicated', label: 'Dedicated', href: '/vaulthost/dedicated/' },
   { category: 'email_hosting', label: 'Email', href: '/vaulthost/email/' },
+  { category: 'reseller', label: 'Reseller', href: '/vaulthost/reseller/' },
+  { category: 'website_builder', label: 'Website builder', href: '/vaulthost/website-builder/' },
+  { category: 'backup', label: 'Backup', href: '/vaulthost/backup/' },
 ];
 
 const CLOUD: Array<{ category: PlanCategory; label: string; href: string }> = [

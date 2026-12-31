@@ -312,7 +312,7 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     price_monthly_paise: 39900,
     price_annual_paise:  31900,
     features: [
-      'Website catalog label',
+      'Website hosting',
       '100 GB SSD catalog label',
       'Bandwidth catalog label',
       'Certificate requested after hostname',
@@ -492,7 +492,7 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     price_annual_paise:  339900,
     features: ['More licensed buckets', 'Portal upload and download', 'Adapter status on the desk', 'Priority support', 'Metered storage'],
     short_description: 'Licensed VaultStorage with a higher bucket seat cap.',
-    is_active: true, is_popular: true, sort_order: 32, maturity: 'ga',
+    is_active: true, is_popular: false, sort_order: 32, maturity: 'ga',
   },
   {
     id: 'storage-license-business',
@@ -664,7 +664,7 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     price_annual_paise:  637400,
     features: ['More licensed keys', 'Streaming completions when runtime answers', 'White-label option', 'Metered tokens', 'Priority support'],
     short_description: 'Licensed VaultAI with streaming when the proxy is live.',
-    is_active: true, is_popular: true, sort_order: 22, maturity: 'beta',
+    is_active: true, is_popular: false, sort_order: 22, maturity: 'beta',
   },
   {
     id: 'ai-license-business',
@@ -939,7 +939,7 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     price_annual_paise:  849900,
     features: ['Reseller office license', '250 customer seats', 'Custom domain white-label', 'Webhooks + modules', '10 API keys'],
     short_description: 'Licensed reseller panel — pro seats, custom domain, webhooks, and module entitlements.',
-    is_active: true, is_popular: true, sort_order: 30, maturity: 'ga',
+    is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
   },
   {
     id: 'reseller-panel-license-business',

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Check, Star } from 'lucide-react';
 import { paiseToRupees } from '@/lib/platform/plan-registry';
+import { PLAN_SPEC_ROWS, isAddonFeature, planSpecValue } from '@/lib/platform/plan-compare';
 
 export type ComparePlanRow = {
   id: string;
@@ -17,17 +18,7 @@ export type ComparePlanRow = {
   is_popular: boolean;
 };
 
-const SPEC_ROWS: Array<{ label: string; pattern: RegExp }> = [
-  { label: 'CPU', pattern: /vCPU/i },
-  { label: 'Memory', pattern: /RAM$/i },
-  { label: 'Storage', pattern: /(NVMe|SSD)/i },
-  { label: 'Bandwidth', pattern: /bandwidth/i },
-  { label: 'Websites', pattern: /website/i },
-  { label: 'Mailboxes', pattern: /^\d+ mailboxes/i },
-];
-
-const UNIVERSAL = new Set(['Manage from the customer portal', 'Local engineering support']);
-const isAddon = (feature: string) => /add-on|available separately/i.test(feature);
+const SPEC_ROWS = PLAN_SPEC_ROWS;
 
 export default function CompareClient({ plans }: { plans: ComparePlanRow[] }) {
   const families = useMemo(() => Array.from(new Set(plans.map((plan) => plan.family))), [plans]);
@@ -36,7 +27,7 @@ export default function CompareClient({ plans }: { plans: ComparePlanRow[] }) {
   const visible = plans.filter((plan) => plan.family === family);
   const specRows = SPEC_ROWS.filter((row) => visible.some((plan) => plan.features.some((feature) => row.pattern.test(feature))));
   const extras = Array.from(new Set(visible.flatMap((plan) => plan.features))).filter(
-    (feature) => !SPEC_ROWS.some((row) => row.pattern.test(feature)) && !UNIVERSAL.has(feature),
+    (feature) => !SPEC_ROWS.some((row) => row.pattern.test(feature)),
   );
 
   return (
@@ -97,7 +88,7 @@ export default function CompareClient({ plans }: { plans: ComparePlanRow[] }) {
                 <tr key={row.label} className="border-b border-hairline/50">
                   <td className="sticky left-0 z-10 bg-ink p-4 font-medium text-text-primary-v4">{row.label}</td>
                   {visible.map((plan) => (
-                    <td key={plan.id} className="p-4 text-center text-text-secondary-v4">{plan.features.find((feature) => row.pattern.test(feature)) ?? '—'}</td>
+                    <td key={plan.id} className="p-4 text-center text-text-secondary-v4">{planSpecValue(plan.features, row.pattern) ?? '—'}</td>
                   ))}
                 </tr>
               ))}
@@ -106,16 +97,8 @@ export default function CompareClient({ plans }: { plans: ComparePlanRow[] }) {
                   <td className="sticky left-0 z-10 bg-ink p-4 text-text-secondary-v4">{feature}</td>
                   {visible.map((plan) => (
                     <td key={plan.id} className="p-4 text-center text-text-muted-v4">
-                      {isAddon(feature) ? 'Add-on' : plan.features.includes(feature) ? <Check className="mx-auto h-4 w-4 text-signal" aria-label="Included" /> : '—'}
+                      {!plan.features.includes(feature) ? '—' : isAddonFeature(feature) ? 'Add-on' : <Check className="mx-auto h-4 w-4 text-signal" aria-label="Included" />}
                     </td>
-                  ))}
-                </tr>
-              ))}
-              {Array.from(UNIVERSAL).map((feature) => (
-                <tr key={feature} className="border-b border-hairline/30">
-                  <td className="sticky left-0 z-10 bg-ink p-4 text-text-secondary-v4">{feature}</td>
-                  {visible.map((plan) => (
-                    <td key={plan.id} className="p-4 text-center"><Check className="mx-auto h-4 w-4 text-signal" aria-label="Included" /></td>
                   ))}
                 </tr>
               ))}

@@ -251,18 +251,24 @@ export async function POST(req: Request) {
     // Load active add-ons (with PG fallback)
     let dbAddons: any[] | null = null;
     try {
-      const { data: addonsRes, error: addonsErr } = await supabaseDb.from('hosting_addons').select('*');
+      const { data: addonsRes, error: addonsErr } = await supabaseDb.from('hosting_addons').select('*').eq('is_active', true);
       if (!addonsErr && addonsRes) dbAddons = addonsRes;
     } catch {}
     if (!dbAddons) {
-      dbAddons = await pgListTable('hosting_addons', 'sort_order', true).catch(() => []);
+      dbAddons = (await pgListTable('hosting_addons', 'sort_order', true).catch(() => [])).filter(
+        (row: { is_active?: boolean }) => row.is_active !== false,
+      );
     }
     const addonMap = new Map(
       (dbAddons || []).map((a: any) => [
-        a.id,
+        String(a.id),
         Number(a.price_monthly ?? a.price ?? 0),
       ])
     );
+    const unknownAddon = (addons || []).find((id: string) => !addonMap.has(String(id)));
+    if (unknownAddon) {
+      return NextResponse.json({ error: 'One or more selected add-ons are not available.' }, { status: 400 });
+    }
 
     // Resolve authoritative plan base price
     let baseMonthly = 0;
@@ -717,6 +723,28 @@ export async function POST(req: Request) {
         { error: 'Unable to create order. Please try again or contact support.' },
         { status: 400 }
       );
+    }
+
+    if (data.id && Array.isArray(addons) && addons.length) {
+      const addonRows = addons
+        .map((addonId: string) => {
+          const row = (dbAddons || []).find((item: { id?: string }) => String(item.id) === String(addonId));
+          if (!row) return null;
+          return {
+            order_id: data.id,
+            addon_id: String(addonId),
+            addon_name: String(row.name || addonId),
+            price: Number(row.price_monthly ?? row.price ?? 0),
+            billing_cycle: String(normalizedCycle || billingCycle || 'monthly'),
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => Boolean(row));
+      if (addonRows.length) {
+        const { error: addonInsertError } = await supabaseDb.from('hosting_order_addons').insert(addonRows);
+        if (addonInsertError) {
+          console.warn('[checkout/create] hosting_order_addons insert warn', addonInsertError.message);
+        }
+      }
     }
 
     // Coupon uses + wallet credits are committed inside fulfillOrder AFTER atomic claim

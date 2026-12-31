@@ -25,7 +25,8 @@ import {
 import { checkDomainHealth } from '@/lib/domains/health';
 import { applyTemplate } from '@/lib/domains/publicApi';
 import { CUSTOMER_SERVICE_LIST_SELECT, CUSTOMER_SERVICE_LIST_SELECT_FALLBACK } from '@/lib/portal/customerServiceSelect';
-import { isDomainService, registrarSummary } from '@/lib/domains/registrarDesk';
+import { isDomainService, loadRegistrarSettings, registrarReadiness, registrarSummary } from '@/lib/domains/registrarDesk';
+import { registrarCapabilities } from '@/lib/domains/registrarCapabilities';
 import { domainLifecycle, domainLifecycleLabel } from '@/lib/domains/lifecycle';
 import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
 import { withDeskEvents } from '@/lib/bus/wrapDesk';
@@ -180,6 +181,8 @@ async function deskGet() {
     preferences,
   );
 
+  const settings = await loadRegistrarSettings();
+  const ready = registrarReadiness(settings);
   return NextResponse.json({
     transfers,
     services: enriched,
@@ -187,6 +190,14 @@ async function deskGet() {
     portfolio,
     preferences,
     watchlist,
+    registrar: {
+      provider: ready.provider,
+      connected: ready.live,
+      configured: ready.configured,
+      sandbox: ready.sandbox,
+      message: ready.message,
+      capabilities: registrarCapabilities(ready.provider),
+    },
     account: {
       ...ctx.book.account,
       transferOutBlocked: Boolean(ctx.account?.transferOutBlocked),

@@ -1,7 +1,5 @@
-import { redirect } from 'next/navigation';
-import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
+import { DomainLeavesDesk } from '../domain-leaves';
 
 export default function DomainLeafPage({ params }: { params: { leaf: string } }) {
-  if (params.leaf === 'zone') redirect('/portal/domains');
-  return <UniqueDeskLeaf deskId="domain-list" leaf={params.leaf} />;
+  return <DomainLeavesDesk leaf={params.leaf} />;
 }

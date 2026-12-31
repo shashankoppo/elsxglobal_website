@@ -6,6 +6,7 @@ import { withDeskEvents } from '@/lib/bus/wrapDesk';
 import { resolveMailTransportReady } from '@/lib/mail';
 import {
   createAlertRule,
+  deleteAlertRule,
   evaluateAlertRulesForUser,
   listAlertRules,
   parseAlertRuleInput,
@@ -112,7 +113,40 @@ async function deskPatch(request: Request) {
   return ok({ rule: updated.rule });
 }
 
-const handlers = withDeskEvents('desk.alerts', { GET: deskGet, POST: deskPost, PATCH: deskPatch });
+async function deskDelete(request: Request) {
+  const session = createUserScopedClient();
+  const { data, error } = await session.auth.getUser();
+  if (error || !data.user) {
+    return err('UNAUTHORIZED', 'Sign in required', { status: 401 });
+  }
+
+  const url = new URL(request.url);
+  let id = url.searchParams.get('id') || '';
+  if (!id) {
+    try {
+      const body = (await request.json()) as Record<string, unknown>;
+      id = typeof body.id === 'string' ? body.id.trim() : '';
+    } catch {
+      id = '';
+    }
+  }
+  if (!id) return err('BAD_REQUEST', 'id is required', { status: 400 });
+
+  const removed = await deleteAlertRule(session, data.user.id, id);
+  if (!removed.deleted) {
+    const status = removed.error === 'Alert rule was not found' ? 404 : 500;
+    return err('ALERTS', removed.error || 'Alert rule could not be deleted', { status });
+  }
+  return ok({ deleted: true, id });
+}
+
+const handlers = withDeskEvents('desk.alerts', {
+  GET: deskGet,
+  POST: deskPost,
+  PATCH: deskPatch,
+  DELETE: deskDelete,
+});
 export const GET = handlers.GET;
 export const POST = handlers.POST;
 export const PATCH = handlers.PATCH;
+export const DELETE = handlers.DELETE;

@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
-import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import type { DeskContract, DeskRow } from '@/lib/portal/desk-contract';
 import { workflowForDesk } from '@/lib/portal/desks/hyperscaler-workflows';
 import {
@@ -123,6 +123,7 @@ export function CatalogProductConsole({
   const product = catalogProductById(contract.id);
   const workflow = workflowForDesk(contract.id);
   const activeLeaf = leaf || 'overview';
+  const knownLeaf = contract.leaves.some((item) => item.id === activeLeaf) || activeLeaf === 'overview';
   const leafDef = contract.leaves.find((item) => item.id === activeLeaf) || contract.leaves[0];
   const editor = leafEditorFor(contract.id, activeLeaf);
   const [search, setSearch] = useState('');
@@ -275,8 +276,15 @@ export function CatalogProductConsole({
           }))}
         />
       )}
+      {!knownLeaf ? (
+        <ConsoleEmpty
+          title="Unknown leaf"
+          hint="That sub-page is not on this desk. Use the tabs to open a listed leaf."
+        />
+      ) : null}
+      {knownLeaf ? (
+      <>
       <ProviderStatusBanner connected={false} provider={contract.label} detail={workflow.adapter} />
-      <DeskWorkflow deskId={contract.id} leaf={activeLeaf} />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <HonestMeter label={product.resourceNoun} value={loading ? null : rows.length} />
         <HonestMeter label="Recorded" value={loading ? null : recorded} />
@@ -337,11 +345,12 @@ export function CatalogProductConsole({
         </ConsoleDisclosure>
       ) : null}
 
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading {contract.label}…</p> : null}
-      {!loading && filtered.length === 0 ? <ConsoleEmpty title={`No ${contract.label} records`} hint={product.emptyHint} /> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => onRefresh()} /> : null}
+      {loading && rows.length === 0 ? <LeafLoadingPanel label={contract.label} /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing {contract.label}…</p> : null}
+      {!loading && filtered.length === 0 && !error ? <ConsoleEmpty title={`No ${contract.label} records`} hint={product.emptyHint} /> : null}
 
-      {!loading && filtered.length > 0 ? (
+      {filtered.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,22rem)]">
           <div className="overflow-x-auto rounded border border-hairline">
             <p className="border-b border-hairline px-2 py-1 text-xs text-text-muted-v4">List</p>
@@ -551,6 +560,8 @@ export function CatalogProductConsole({
           ))
         )}
       </div>
+      </>
+      ) : null}
     </div>
   );
 }

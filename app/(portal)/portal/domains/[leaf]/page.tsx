@@ -1,5 +1,7 @@
-import PortalDomainsPage from '../page';
+'use client';
 
-export default function DomainLeafPage() {
-  return <PortalDomainsPage />;
+import { DomainLeavesDesk } from '../domain-leaves';
+
+export default function DomainLeafPage({ params }: { params: { leaf: string } }) {
+  return <DomainLeavesDesk leaf={params.leaf} />;
 }

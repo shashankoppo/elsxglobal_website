@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Copy, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
@@ -70,14 +70,6 @@ type PendingMutation =
       intentId: string;
     }
   | { action: 'delete_workload'; workloadId: string; intentId: string };
-
-const LEAVES = [
-  { id: 'overview', href: '/portal/cloud/containers', label: 'Overview' },
-  { id: 'workloads', href: '/portal/cloud/containers/workloads', label: 'Workloads' },
-  { id: 'metrics', href: '/portal/cloud/containers/metrics', label: 'Metrics' },
-  { id: 'logs', href: '/portal/cloud/containers/logs', label: 'Logs' },
-  { id: 'settings', href: '/portal/cloud/containers/settings', label: 'Settings' },
-];
 
 function formatInr(paise: number) {
   const rupees = Math.trunc(paise / 100);
@@ -419,8 +411,6 @@ export default function ContainersManagementPage() {
           </>
         }
       />
-
-      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === 'overview' }))} />
 
       <ProviderStatusBanner
         connected={connected}

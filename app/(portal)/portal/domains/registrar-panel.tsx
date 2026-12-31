@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CONTACT } from '@/lib/contact';
 import type { RegistrarCapabilities } from '@/lib/domains/registrarCapabilities';
+import { capabilityOf, parseNameserverInput } from '@/lib/domains/lifecycleDesk';
 
 type DnsRow = { id: string; type: string; host: string; value: string; ttl: number; distance: number };
 
@@ -10,7 +11,7 @@ const INPUT = 'w-full rounded-btn bg-ink border border-hairline px-3 py-2 text-s
 const DNS_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'SRV', 'CAA'];
 
 function cap(capabilities: RegistrarCapabilities | null, action: keyof RegistrarCapabilities) {
-  return capabilities?.[action] || { supported: false, reason: 'Registrar capabilities are not loaded yet.' };
+  return capabilityOf(capabilities, action);
 }
 
 export function DomainRegistrarPanel({
@@ -23,6 +24,7 @@ export function DomainRegistrarPanel({
   connected,
   capabilities,
   privacySupported,
+  dnsOnly = false,
   onDone,
 }: {
   serviceId: string;
@@ -34,6 +36,7 @@ export function DomainRegistrarPanel({
   connected: boolean;
   capabilities: RegistrarCapabilities | null;
   privacySupported: boolean;
+  dnsOnly?: boolean;
   onDone: () => void;
 }) {
   const [ns, setNs] = useState(nameservers.join(', '));
@@ -43,6 +46,9 @@ export function DomainRegistrarPanel({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [draft, setDraft] = useState({ type: 'A', host: '@', value: '', ttl: 300, distance: 10 });
   const [editing, setEditing] = useState<string | null>(null);
+  const [dnsLoading, setDnsLoading] = useState(false);
+  const [nsError, setNsError] = useState('');
+  const [confirmUnlock, setConfirmUnlock] = useState(false);
 
   const lockCap = cap(capabilities, 'lock');
   const privacyCap = cap(capabilities, 'privacy');
@@ -69,12 +75,15 @@ export function DomainRegistrarPanel({
       return;
     }
     setDnsError('');
+    setDnsLoading(true);
     try {
       const body = await post('dns-list');
       setRecords(Array.isArray(body.records) ? body.records : []);
     } catch (err) {
       setRecords(null);
       setDnsError(err instanceof Error ? err.message : 'DNS records could not be loaded.');
+    } finally {
+      setDnsLoading(false);
     }
   }, [connected, dnsCap.supported, post, registered]);
 
@@ -112,65 +121,91 @@ export function DomainRegistrarPanel({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={Boolean(busy) || !connected || !syncCap.supported} onClick={() => void run('sync')} className="v4-btn-secondary px-3 py-2 text-sm disabled:opacity-40">
-          Sync registrar
-        </button>
-        <button
-          type="button"
-          disabled={Boolean(busy) || mutationsOff || !lockCap.supported}
-          title={lockCap.supported ? undefined : lockCap.reason}
-          onClick={() => void run(locked ? 'unlock' : 'lock')}
-          className="v4-btn-secondary px-3 py-2 text-sm disabled:opacity-40"
-        >
-          {locked ? 'Unlock' : 'Lock'}
-        </button>
-        <button
-          type="button"
-          disabled={Boolean(busy) || mutationsOff || !privacyCap.supported || (!privacySupported && !privacy)}
-          title={!privacyCap.supported ? privacyCap.reason : !privacySupported ? 'WHOIS privacy is not offered for this extension.' : undefined}
-          onClick={() => void run(privacy ? 'privacy-off' : 'privacy-on')}
-          className="v4-btn-secondary px-3 py-2 text-sm disabled:opacity-40"
-        >
-          {privacy ? 'Privacy off' : 'Privacy on'}
-        </button>
-        <button
-          type="button"
-          disabled={Boolean(busy) || mutationsOff || !codeCap.supported}
-          title={codeCap.supported ? undefined : codeCap.reason}
-          onClick={() => void run('email-auth-code')}
-          className="v4-btn-primary px-3 py-2 text-sm disabled:opacity-40"
-        >
-          {codeCap.reason.includes('shown once') ? 'Get transfer code' : 'Email transfer code'}
-        </button>
-      </div>
-      <ul className="space-y-1 text-xs text-text-muted-v4">
-        {!lockCap.supported ? <li>Lock: {lockCap.reason}</li> : null}
-        {!privacyCap.supported ? <li>Privacy: {privacyCap.reason}</li> : null}
-        {!codeCap.supported ? <li>Transfer code: {codeCap.reason}</li> : <li>{codeCap.reason}</li>}
-      </ul>
+      {dnsOnly ? null : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={Boolean(busy) || !connected || !syncCap.supported} onClick={() => void run('sync')} className="v4-btn-secondary px-3 py-2 text-sm disabled:opacity-40">
+              {busy === 'sync' ? 'Syncing' : 'Sync registrar'}
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(busy) || mutationsOff || !lockCap.supported}
+              title={lockCap.supported ? undefined : lockCap.reason}
+              onClick={() => (locked ? setConfirmUnlock(true) : void run('lock'))}
+              className="v4-btn-secondary px-3 py-2 text-sm disabled:opacity-40"
+            >
+              {locked ? 'Unlock' : 'Lock'}
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(busy) || mutationsOff || !privacyCap.supported || (!privacySupported && !privacy)}
+              title={!privacyCap.supported ? privacyCap.reason : !privacySupported ? 'WHOIS privacy is not offered for this extension.' : undefined}
+              onClick={() => void run(privacy ? 'privacy-off' : 'privacy-on')}
+              className="v4-btn-secondary px-3 py-2 text-sm disabled:opacity-40"
+            >
+              {privacy ? 'Privacy off' : 'Privacy on'}
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(busy) || mutationsOff || !codeCap.supported || (Boolean(locked) && codeCap.reason.includes('NameSilo'))}
+              title={!codeCap.supported ? codeCap.reason : locked && codeCap.reason.includes('NameSilo') ? 'Unlock the domain before NameSilo emails the transfer code.' : undefined}
+              onClick={() => void run('email-auth-code')}
+              className="v4-btn-primary px-3 py-2 text-sm disabled:opacity-40"
+            >
+              {codeCap.reason.includes('shown once') ? 'Get transfer code' : 'Email transfer code'}
+            </button>
+          </div>
+          {confirmUnlock ? (
+            <div className="rounded-xl border border-signal/40 bg-signal/5 p-3 space-y-2">
+              <p className="text-sm">Unlock {domain || 'this domain'}? Transfers away become possible until you lock it again.</p>
+              <div className="flex gap-2">
+                <button type="button" disabled={Boolean(busy)} onClick={() => { setConfirmUnlock(false); void run('unlock'); }} className="v4-btn-primary px-3 py-2 text-sm">Confirm unlock</button>
+                <button type="button" onClick={() => setConfirmUnlock(false)} className="v4-btn-secondary px-3 py-2 text-sm">Cancel</button>
+              </div>
+            </div>
+          ) : null}
+          <ul className="space-y-1 text-xs text-text-muted-v4">
+            {!lockCap.supported ? <li>Lock: {lockCap.reason}</li> : null}
+            {!privacyCap.supported ? <li>Privacy: {privacyCap.reason}</li> : null}
+            {!codeCap.supported ? <li>Transfer code: {codeCap.reason}</li> : <li>{codeCap.reason}</li>}
+          </ul>
 
-      <form
-        className="space-y-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run('nameservers', { nameservers: ns.split(/[\s,]+/).filter(Boolean) });
-        }}
-      >
-        <label className="block text-sm">
-          Nameservers
-          <input className={`${INPUT} mt-1`} value={ns} onChange={(e) => setNs(e.target.value)} placeholder="ns1.example.net, ns2.example.net" />
-        </label>
-        <button type="submit" disabled={Boolean(busy) || mutationsOff || !nsCap.supported} title={nsCap.supported ? undefined : nsCap.reason} className="v4-btn-primary px-4 py-2 text-sm disabled:opacity-40">
-          Save nameservers
-        </button>
-        {!nsCap.supported ? <p className="text-xs text-text-muted-v4">{nsCap.reason}</p> : null}
-      </form>
+          <form
+            className="space-y-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const parsed = parseNameserverInput(ns);
+              if (!parsed.ok) {
+                setNsError(parsed.message);
+                return;
+              }
+              setNsError('');
+              void run('nameservers', { nameservers: parsed.hosts });
+            }}
+          >
+            <label className="block text-sm">
+              Nameservers
+              <input className={`${INPUT} mt-1`} value={ns} onChange={(e) => setNs(e.target.value)} placeholder="ns1.example.net, ns2.example.net" />
+            </label>
+            {nsError ? <p className="text-xs text-red-500">{nsError}</p> : null}
+            <button type="submit" disabled={Boolean(busy) || mutationsOff || !nsCap.supported} title={nsCap.supported ? undefined : nsCap.reason} className="v4-btn-primary px-4 py-2 text-sm disabled:opacity-40">
+              {busy === 'nameservers' ? 'Saving' : 'Save nameservers'}
+            </button>
+            {!nsCap.supported ? <p className="text-xs text-text-muted-v4">{nsCap.reason}</p> : null}
+          </form>
+        </>
+      )}
 
       <div className="space-y-3">
         <h3 className="text-sm font-semibold">Registrar DNS records</h3>
         {!dnsCap.supported ? <p className="text-sm text-text-secondary-v4">{dnsCap.reason}</p> : null}
-        {dnsError ? <p className="text-sm text-red-500">{dnsError}</p> : null}
+        {dnsError ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline p-3 text-sm text-red-500">
+            {dnsError}
+            <button type="button" onClick={() => void loadDns()} className="text-signal">Retry</button>
+          </div>
+        ) : null}
+        {dnsCap.supported && dnsLoading ? <p className="text-sm text-text-muted-v4">Loading registrar DNS records…</p> : null}
         {dnsCap.supported && records ? (
           <>
             <form
@@ -215,7 +250,7 @@ export function DomainRegistrarPanel({
                       </td>
                     </tr>
                   ))}
-                  {records.length === 0 ? <tr><td colSpan={5} className="px-3 py-6 text-center text-text-muted-v4">No registrar DNS records loaded.</td></tr> : null}
+                  {records.length === 0 ? <tr><td colSpan={5} className="px-3 py-6 text-center text-text-muted-v4">No registrar DNS records on this domain.</td></tr> : null}
                 </tbody>
               </table>
             </div>

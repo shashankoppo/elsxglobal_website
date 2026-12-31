@@ -115,7 +115,7 @@ describe('admin cdn desk', () => {
     expect(copy.detail).toMatch(/does not push to a live CDN, publish cache hit rates, or draw a PoP map/);
     expect(copy.meters.cacheHitRate).toBeNull();
     expect(copy.meters.pops).toBeNull();
-    expect(copy.honesty).toMatch(/does not provide Cloudflare or CloudFront parity/);
+    expect(copy.honesty).toMatch(/A live global CDN, cache hit rates, and a PoP map are not published/);
   });
 
   it('keeps the staff desk session-gated and inventory-only', () => {

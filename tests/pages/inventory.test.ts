@@ -65,7 +65,7 @@ describe('pages desk inventory', () => {
 
     const loopback = backendCopy({ configured: true, reachable: true, loopback: true });
     expect(loopback.fleet).toBe(false);
-    expect(loopback.detail).toMatch(/not a Cloudflare Pages fleet/);
+    expect(loopback.detail).toMatch(/not a hosted Pages fleet/);
     expect(runtimeStatusLabel({ configured: false, reachable: false, loopback: false }, 'idle')).toBe(
       'Builder unavailable',
     );

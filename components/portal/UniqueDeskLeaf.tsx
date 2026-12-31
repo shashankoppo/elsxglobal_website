@@ -28,7 +28,7 @@ export function UniqueDeskLeaf({ deskId, leaf }: { deskId: string; leaf: string 
   const contract = service ? deskContract(service) : null;
   const plan = service ? deskComms(service) : null;
   if (!service || !contract || !plan) {
-    return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
+    return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal. Use the sidebar or search to open a listed desk." />;
   }
   if (plan.mode === 'catalog' || service.inventoryKind) {
     return <CatalogDeskHost id={service.id} leaf={leaf} />;

@@ -1,20 +1,53 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import Link from 'next/link';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty, ConsoleTabs } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty } from '@/components/console/ConsoleKit';
 import type { DeskContract } from '@/lib/portal/desk-contract';
+
+export function LeafLoadingPanel({ label, hint }: { label: string; hint?: string }) {
+  return (
+    <div className="space-y-3 rounded border border-hairline p-4" role="status" aria-live="polite">
+      <p className="text-sm font-medium text-text-primary-v4">Loading {label}</p>
+      <p className="text-xs text-text-muted-v4">
+        {hint || 'Desk tabs and this page stay available. Records appear here after the list request finishes.'}
+      </p>
+      <div className="space-y-2" aria-hidden>
+        <div className="h-8 rounded bg-muted/50" />
+        <div className="h-8 rounded bg-muted/40" />
+        <div className="h-8 rounded bg-muted/30" />
+      </div>
+    </div>
+  );
+}
+
+export function LeafErrorPanel({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="space-y-2 rounded border border-bad/40 bg-bad/5 p-4" role="alert">
+      <p className="text-sm font-medium text-bad">{message}</p>
+      <p className="text-xs text-text-muted-v4">The desk stayed on this leaf. Retry the list request or switch tabs.</p>
+      <ConsoleBtn onClick={onRetry}>Retry</ConsoleBtn>
+    </div>
+  );
+}
 
 export function LeafShell({
   contract,
   leaf,
   live,
   loading,
+  refreshing = false,
   error,
   notice,
   honesty,
   metrics,
+  hasData,
   onRefresh,
   children,
 }: {
@@ -22,14 +55,20 @@ export function LeafShell({
   leaf: string;
   live: boolean;
   loading: boolean;
+  refreshing?: boolean;
   error: string | null;
   notice?: string | null;
   honesty: string;
   metrics?: Array<{ label: string; value: string | number; tone?: 'default' | 'good' | 'warn' | 'bad' | 'signal' }>;
+  hasData?: boolean;
   onRefresh: () => void;
   children: ReactNode;
 }) {
   const leafDef = contract.leaves.find((item) => item.id === leaf);
+  const knownLeaf = Boolean(leafDef) || leaf === 'overview';
+  const initialLoading = loading && hasData !== true;
+  const showChildren = knownLeaf && !initialLoading && !(error && hasData === false);
+
   return (
     <div className="space-y-4">
       <ConsolePageHeader
@@ -42,22 +81,10 @@ export function LeafShell({
         ]}
         metrics={metrics}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Link href={contract.href} className="console-btn">
-              Open {contract.label} overview
-            </Link>
-            <ConsoleBtn onClick={onRefresh} disabled={loading}>
-              Refresh
-            </ConsoleBtn>
-          </div>
+          <ConsoleBtn onClick={onRefresh} disabled={loading || refreshing}>
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </ConsoleBtn>
         }
-      />
-      <ConsoleTabs
-        items={contract.leaves.map((item) => ({
-          href: item.href,
-          label: item.label,
-          active: item.id === leaf,
-        }))}
       />
       {honesty ? (
         <ConsoleDisclosure title="About this leaf">
@@ -67,10 +94,21 @@ export function LeafShell({
           </p>
         </ConsoleDisclosure>
       ) : null}
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={onRefresh} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading {contract.label}…</p> : null}
-      {!loading ? children : null}
+      {refreshing && !initialLoading ? (
+        <p className="text-xs text-text-muted-v4" role="status">
+          Refreshing {contract.label}…
+        </p>
+      ) : null}
+      {!knownLeaf ? (
+        <ConsoleEmpty
+          title="Unknown leaf"
+          hint={`That sub-page is not on ${contract.label}. Use the desk tabs to open a listed leaf.`}
+        />
+      ) : null}
+      {knownLeaf && initialLoading ? <LeafLoadingPanel label={`${contract.label} · ${leafDef?.label || leaf}`} /> : null}
+      {showChildren ? children : null}
     </div>
   );
 }
@@ -80,14 +118,16 @@ export function LeafTable({
   rows,
   emptyTitle,
   emptyHint,
+  emptyAction,
 }: {
   columns: string[];
   rows: Array<{ id: string; cells: ReactNode[] }>;
   emptyTitle: string;
   emptyHint: string;
+  emptyAction?: ReactNode;
 }) {
   if (rows.length === 0) {
-    return <ConsoleEmpty title={emptyTitle} hint={emptyHint} />;
+    return <ConsoleEmpty title={emptyTitle} hint={emptyHint} action={emptyAction} />;
   }
   return (
     <div className="overflow-x-auto rounded border border-hairline">

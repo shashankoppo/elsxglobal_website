@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Copy, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
@@ -47,15 +47,6 @@ type QueueMessage = {
 type PendingMutation =
   | { action: 'create_queue'; name: string; durable: boolean; maxLength?: number; dlxName?: string; intentId: string }
   | { action: 'delete_queue'; id: string; intentId: string };
-
-const LEAVES = [
-  { id: 'overview', href: '/portal/cloud/queues', label: 'Overview' },
-  { id: 'messages', href: '/portal/cloud/queues/messages', label: 'Messages' },
-  { id: 'consumers', href: '/portal/cloud/queues/consumers', label: 'Consumers' },
-  { id: 'dead-letter', href: '/portal/cloud/queues/dead-letter', label: 'Dead letter' },
-  { id: 'metrics', href: '/portal/cloud/queues/metrics', label: 'Metrics' },
-  { id: 'settings', href: '/portal/cloud/queues/settings', label: 'Settings' },
-];
 
 function formatInr(paise: number) {
   const rupees = Math.trunc(paise / 100);
@@ -329,8 +320,6 @@ export default function QueuesManagementPage() {
           </>
         }
       />
-
-      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === 'overview' }))} />
 
       <ProviderStatusBanner
         connected={connected}

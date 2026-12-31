@@ -1,7 +1,6 @@
 /**
- * Industry console journeys mapped onto ELSxGlobal desks.
- * Labels follow AWS / GCP / Alibaba step order. Runtime stays on this deployment.
- * This file does not claim those providers' fleets.
+ * Desk journeys mapped onto ELSxGlobal pages.
+ * Runtime stays on this deployment.
  */
 
 export type WorkflowStepId =
@@ -45,7 +44,7 @@ export const WORKFLOW_STEPS: WorkflowStep[] = [
 const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   compute: {
     category: 'compute',
-    sources: ['AWS Lambda / ECS', 'Google Cloud Run / Cloud Functions', 'Alibaba Function Compute'],
+    sources: [],
     sourceJourney: [
       'Create the function or service with a name and runtime',
       'Configure code, bindings, triggers, and scaling',
@@ -69,7 +68,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   ai: {
     category: 'ai',
-    sources: ['Amazon Bedrock playground', 'Vertex AI / Gemini Studio', 'Alibaba Model Studio'],
+    sources: [],
     sourceJourney: [
       'Select or create a model, index, or agent',
       'Configure keys, tools, and retrieval',
@@ -93,7 +92,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   storage: {
     category: 'storage',
-    sources: ['Amazon S3', 'Google Cloud Storage', 'Alibaba OSS'],
+    sources: [],
     sourceJourney: [
       'Create a bucket or namespace',
       'Configure access, versioning, and lifecycle',
@@ -113,11 +112,11 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
       'Review events',
       'Delete',
     ],
-    adapter: 'This deployment store. No S3-compatible marketing.',
+    adapter: 'This deployment store.',
   },
   database: {
     category: 'database',
-    sources: ['Amazon RDS', 'Google Cloud SQL', 'Alibaba ApsaraDB RDS'],
+    sources: [],
     sourceJourney: [
       'Create an instance with engine and credentials',
       'Configure network and users',
@@ -141,7 +140,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   networking: {
     category: 'networking',
-    sources: ['AWS ELB / PrivateLink', 'Google Cloud Load Balancing', 'Alibaba SLB'],
+    sources: [],
     sourceJourney: [
       'Create a load balancer, listener, or route',
       'Register targets or origins',
@@ -165,7 +164,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   security: {
     category: 'security',
-    sources: ['AWS WAF', 'Google Cloud Armor', 'Alibaba Cloud WAF'],
+    sources: [],
     sourceJourney: [
       'Create a protection policy or web ACL',
       'Add rules and default action',
@@ -189,7 +188,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   delivery: {
     category: 'delivery',
-    sources: ['Amazon CloudFront', 'Google Cloud CDN', 'Alibaba Cloud CDN'],
+    sources: [],
     sourceJourney: [
       'Create a distribution or CDN domain',
       'Set origin and cache behavior',
@@ -213,7 +212,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   zeroTrust: {
     category: 'zeroTrust',
-    sources: ['AWS Verified Access', 'Google Identity-Aware Proxy', 'Alibaba IDaaS'],
+    sources: [],
     sourceJourney: [
       'Create an access instance or enable IAP',
       'Add the application endpoint',
@@ -237,7 +236,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   domains: {
     category: 'domains',
-    sources: ['Amazon Route 53', 'Google Cloud DNS / Cloud Domains', 'Alibaba Cloud DNS'],
+    sources: [],
     sourceJourney: [
       'Register or add the domain',
       'Create the hosted zone and copy nameservers',
@@ -261,7 +260,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   email: {
     category: 'email',
-    sources: ['Amazon SES', 'Google Workspace Gmail routing', 'Alibaba DirectMail'],
+    sources: [],
     sourceJourney: [
       'Create and verify a sending identity',
       'Publish DNS authentication records',
@@ -285,7 +284,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   observability: {
     category: 'observability',
-    sources: ['Amazon CloudWatch', 'Google Cloud Logging / Monitoring', 'Alibaba SLS / CloudMonitor'],
+    sources: [],
     sourceJourney: [
       'Open the log group or dashboard',
       'Write or ingest events',
@@ -309,7 +308,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   billing: {
     category: 'billing',
-    sources: ['AWS Billing and Cost Management', 'Google Cloud Billing', 'Alibaba User Center billing'],
+    sources: [],
     sourceJourney: [
       'Open bills and invoices',
       'Review usage by service',
@@ -333,7 +332,7 @@ const CATEGORY: Record<string, Omit<DeskWorkflowMap, 'deskId'>> = {
   },
   account: {
     category: 'account',
-    sources: ['AWS account settings', 'Google Cloud IAM', 'Alibaba RAM'],
+    sources: [],
     sourceJourney: [
       'Open the account home',
       'Create users, keys, or preferences',

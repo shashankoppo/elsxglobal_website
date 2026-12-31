@@ -5,9 +5,10 @@ import { ok, err } from '@/lib/core/api-response';
 export const dynamic = 'force-dynamic';
 
 /**
- * Thin cloud billing read API for SDK parity.
+ * Cloud billing read API.
+ * Default shape stays invoices for SDK parity.
+ * snapshot=true returns the customer billing desk rows.
  * Live rows only — empty arrays when the account has no invoices/usage.
- * W1.3: user-scoped client (RLS); admins still only see own rows unless elevated via RLS policies.
  */
 export async function GET(req: NextRequest) {
   const session = createUserScopedClient();
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const wantPlan = url.searchParams.get('plan') === 'true';
   const wantUsage = url.searchParams.get('usage') === 'true';
+  const wantSnapshot = url.searchParams.get('snapshot') === 'true';
 
   if (wantPlan) {
     const { data: plans } = await session
@@ -25,6 +27,16 @@ export async function GET(req: NextRequest) {
       .eq('is_active', true)
       .limit(50);
     return ok({ plan: plans?.[0] || null, catalog: plans || [] });
+  }
+
+  if (wantSnapshot) {
+    try {
+      const { loadCustomerBillingSnapshot } = await import('@/lib/billing/customerBillingSnapshot');
+      const snapshot = await loadCustomerBillingSnapshot(session, auth.user.id, auth.user.email);
+      return ok(snapshot);
+    } catch {
+      return err('BILLING_SNAPSHOT_FAILED', 'Billing records could not be loaded', { status: 503 });
+    }
   }
 
   const { listBillingOwnerIds } = await import('@/lib/portal/serviceAccess');

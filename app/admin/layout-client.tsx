@@ -676,7 +676,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                 <div className="h-5 w-5 rounded border border-signal/40 bg-signal/15 flex items-center justify-center">
                   <ShieldCheck className="h-3 w-3 text-signal" />
                 </div>
-                <span className="flex flex-col leading-tight">
+                <span className="admin-brand-text flex flex-col leading-tight">
                   <span className="font-semibold text-[13px] tracking-tight text-text-primary-v4">ELSxGlobal</span>
                   <span className="text-[10px] uppercase tracking-[0.14em] text-text-muted-v4">Management console</span>
                 </span>
@@ -692,6 +692,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
               onNavigate={resetDeskFilters}
               admin={admin}
               onSignOut={handleSignOut}
+              onOpenPalette={() => setPaletteOpen(true)}
             />
           </aside>
 

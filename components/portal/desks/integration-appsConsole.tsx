@@ -141,7 +141,9 @@ export function IntegrationAppsConsole({ leaf }: { leaf?: string }) {
         ]}
         actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>}
       />
-      <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
+      {service?.existingDesk ? null : (
+        <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
+      )}
       <ProviderStatusBanner
         connected={connected}
         provider="Marketplace"

@@ -7,7 +7,8 @@ import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/compone
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
-import { adapterConnected, asRecord, gatewayPending } from '@/lib/portal/desks/compute-http';
+import { adapterConnected, asRecord } from '@/lib/portal/desks/compute-http';
+import { useLeafGatewayConfirm, withGatewayOptions } from '@/components/portal/leaves/LeafGatewayConfirm';
 
 const HONESTY = 'Publish, consume, ack, and purge run on this deployment message store.';
 
@@ -24,6 +25,7 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState<Record<string, unknown>[]>([]);
   const [consumed, setConsumed] = useState<Record<string, unknown> | null>(null);
+  const gateway = useLeafGatewayConfirm();
 
   const filtered = useMemo(
     () => queues.filter((row) => matchesQuery(`${text(row.name)} ${text(row.deadLetterQueue)}`, search)),
@@ -47,18 +49,40 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
     setMessages(asList(dataOf(result.json).messages));
   }
 
-  async function createQueue() {
+  async function createQueue(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/queues', 'POST', {
-      action: 'create_queue',
-      name: name.trim(),
-      deadLetterQueue: dlx.trim() || undefined,
-      maxLength: maxLength.trim() ? Number(maxLength) : undefined,
-    });
+    const result = await sendJson(
+      '/api/cloud/queues',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'create_queue',
+          name: name.trim(),
+          deadLetterQueue: dlx.trim() || undefined,
+          maxLength: maxLength.trim() ? Number(maxLength) : undefined,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (gatewayPending(result.json)) state.setError('This create needs confirmation. Open the Queues overview to approve it.');
-    else if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => createQueue(next))) return;
+    if (!result.ok) state.setError(result.error);
     else state.setNotice(`Queue ${name.trim()} recorded.`);
+    await state.load();
+  }
+
+  async function deleteQueue(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      `/api/cloud/queues?id=${encodeURIComponent(text(selected.id))}`,
+      'DELETE',
+      withGatewayOptions({}, tokens),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => deleteQueue(next))) return;
+    if (!result.ok) state.setError(result.error);
+    else state.setNotice('Queue record deleted.');
     await state.load();
   }
 
@@ -88,11 +112,14 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
   }
 
   return (
+    <>
     <LeafShell
       contract={contract}
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty={HONESTY}
@@ -248,14 +275,7 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
                 <ConsoleBtn
                   variant="danger"
                   disabled={state.busy}
-                  onClick={() =>
-                    void sendJson(`/api/cloud/queues?id=${encodeURIComponent(text(selected.id))}`, 'DELETE').then((result) => {
-                      if (gatewayPending(result.json)) state.setError('This delete needs confirmation. Open the Queues overview to approve it.');
-                      else if (!result.ok) state.setError(result.error);
-                      else state.setNotice('Queue record deleted.');
-                      void state.load();
-                    })
-                  }
+                  onClick={() => void deleteQueue()}
                 >
                   Delete selected
                 </ConsoleBtn>
@@ -265,5 +285,7 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
         </div>
       ) : null}
     </LeafShell>
+    {gateway.modal}
+    </>
   );
 }

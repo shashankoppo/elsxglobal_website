@@ -46,6 +46,12 @@ export async function createCatalogResource(
     metadata.siteKey = `vh_${randomBytes(8).toString('hex')}`;
     metadata.secretHash = createHash('sha256').update(randomBytes(16)).digest('hex');
   }
+  if (input.kind === 'ssl') {
+    const { prepareSslCreateMetadata } = await import('@/lib/catalog/sslProbe');
+    const prepared = prepareSslCreateMetadata(metadata);
+    for (const key of Object.keys(metadata)) delete metadata[key];
+    Object.assign(metadata, prepared);
+  }
   const { data, error } = await supabase
     .from('cloud_catalog_resources')
     .insert({
@@ -123,45 +129,47 @@ export async function executeCatalogAction(
   else if (action === 'disable' || action === 'pause') status = 'disabled';
   else if (action === 'put_state' || action === 'bind' || action === 'settings' || action === 'rule') {
     const key = asText(payload.key || payload.stateKey || 'default', 80) || 'default';
-    const value = asText(payload.value || payload.stateValue || JSON.stringify(payload), 4000);
+    const hasExplicitValue =
+      Object.prototype.hasOwnProperty.call(payload, 'value') || Object.prototype.hasOwnProperty.call(payload, 'stateValue');
+    const value = asText(hasExplicitValue ? (payload.value ?? payload.stateValue) : JSON.stringify(payload), 4000);
+    const sslRecord = String(current.kind) === 'ssl' || input.kind === 'ssl';
+    if (sslRecord && action === 'settings') {
+      if (['issuer', 'expiry', 'certIssuer', 'certNotAfter', 'certSubject', 'certFingerprint', 'certStatus', 'handshakeOk'].includes(key)) {
+        return { error: 'Issuer and expiry are recorded from a TLS handshake, not from settings.', status: 400 as const };
+      }
+      if (key === 'hostname') {
+        const host = sanitizeHostname(value);
+        if (!host) return { error: 'A valid hostname is required.', status: 400 as const };
+        const { pendingSslPatch } = await import('@/lib/catalog/sslProbe');
+        const note = asText(metadata.note, 240);
+        Object.assign(metadata, pendingSslPatch(host));
+        if (note) metadata.note = note;
+      } else if (key === 'note') {
+        metadata.note = value.slice(0, 240);
+      } else {
+        return { error: 'SSL settings accept a hostname or a note. Probe the certificate to record issuer and expiry.', status: 400 as const };
+      }
+    }
     await supabase.from('cloud_catalog_state').upsert(
       {
         user_id: userId,
         resource_id: current.id,
         state_key: key,
-        state_value: value,
+        state_value: sslRecord && action === 'settings' && key === 'hostname' ? String(metadata.hostname || value) : sslRecord && action === 'settings' && key === 'note' ? String(metadata.note || '') : value,
         revision: nextRevision(Number(current.revision) || 1),
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'resource_id,state_key' }
     );
-    metadata[key] = value;
+    if (!(sslRecord && action === 'settings')) metadata[key] = value;
   } else if (action === 'health_check') {
     if (String(current.kind) === 'ssl' || input.kind === 'ssl') {
-      const host = sanitizeHostname(metadata.hostname || payload.hostname);
+      const host = sanitizeHostname(metadata.hostname);
       if (!host) return { error: 'Attach a hostname before probing the certificate.', status: 400 as const };
-      const { lookupHostnameDns } = await import('@/lib/hostnames/dns');
-      const { handshakeHostname } = await import('@/lib/hostnames/tls');
-      const lookup = await lookupHostnameDns(host).catch(() => ({ cnames: [] as string[], a: [] as string[], aaaa: [] as string[] }));
-      const address = lookup.a[0] || lookup.aaaa[0] || '';
-      if (!address) {
-        metadata.certStatus = 'failed';
-        metadata.certDetail = 'Hostname did not resolve, so the TLS handshake was not attempted.';
-        metadata.handshakeOk = 'false';
-        metadata.lastCheckedAt = new Date().toISOString();
-        detail = `${host}: ${metadata.certDetail}`;
-      } else {
-        const tls = await handshakeHostname(host, address);
-        metadata.certStatus = tls.certStatus;
-        metadata.certDetail = tls.certDetail;
-        metadata.certIssuer = tls.issuer || metadata.issuer || '';
-        metadata.certNotAfter = tls.notAfter;
-        metadata.handshakeOk = tls.ok ? 'true' : 'false';
-        metadata.lastCheckedAt = new Date().toISOString();
-        if (tls.issuer) metadata.issuer = tls.issuer;
-        if (tls.notAfter) metadata.expiry = tls.notAfter;
-        detail = `${host}: ${tls.certDetail}`;
-      }
+      const { applySslProbe, probeSslHostname } = await import('@/lib/catalog/sslProbe');
+      const probe = await probeSslHostname(host);
+      applySslProbe(metadata, probe);
+      detail = `${host}: ${probe.certDetail}`;
     } else {
       return {
         error: 'Health check is unavailable on this catalog record. Probe a saved origin on the networking desk when that runtime is attached.',
@@ -191,7 +199,14 @@ export async function executeCatalogAction(
   } else if (action === 'attach_hostname') {
     const host = sanitizeHostname(payload.hostname);
     if (!host) return { error: 'A valid hostname is required.', status: 400 as const };
-    metadata.hostname = host;
+    if (String(current.kind) === 'ssl' || input.kind === 'ssl') {
+      const { pendingSslPatch } = await import('@/lib/catalog/sslProbe');
+      const note = asText(metadata.note, 240);
+      Object.assign(metadata, pendingSslPatch(host));
+      if (note) metadata.note = note;
+    } else {
+      metadata.hostname = host;
+    }
   } else if (action === 'test_webhook') {
     if (String(current.kind) !== 'webhooks' && input.kind !== 'webhooks') {
       return { error: 'Webhook tests are only available on the webhooks desk.', status: 400 as const };

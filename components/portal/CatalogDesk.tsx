@@ -75,14 +75,17 @@ export function CatalogDesk({ id, leaf }: { id: string; leaf?: string }) {
   const load = useCallback(async () => {
     if (!contract || !plan) return;
     setLoading(true);
-    const res = await fetch(plan.api.list, { cache: 'no-store' });
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'This desk could not be loaded.'));
-      setRows([]);
-    } else {
-      setError(null);
-      setRows(extractDeskRows(json));
+    try {
+      const res = await fetch(plan.api.list, { cache: 'no-store' });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(apiErrorMessage(json, 'This desk could not be loaded. Retry on this leaf.'));
+      } else {
+        setError(null);
+        setRows(extractDeskRows(json));
+      }
+    } catch {
+      setError('This desk could not be loaded. Check the connection and retry.');
     }
     setLoading(false);
   }, [contract, plan]);
@@ -114,9 +117,6 @@ export function CatalogDesk({ id, leaf }: { id: string; leaf?: string }) {
     return <ConsoleEmpty title="Unknown catalog product" hint="That catalog desk has no product console on this portal." />;
   }
 
-  if (leaf && !contract.leaves.some((item) => item.id === leaf)) {
-    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
-  }
 
   async function create(input: { name: string; environment: string; metadata: Record<string, string> }) {
     if (!contract?.inventoryKind || !plan) return;

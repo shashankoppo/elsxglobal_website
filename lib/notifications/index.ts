@@ -7,6 +7,7 @@ export { runRenewalReminderCollector } from '@/lib/notifications/renewalReminder
 export { publishPlatformOffer } from '@/lib/notifications/offers'
 export {
   webPushConfigured,
+  smsConfigured,
   getVapidPublicKey,
   sendWebPushToUser,
   sendSmsIfConfigured,

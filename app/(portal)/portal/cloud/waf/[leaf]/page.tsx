@@ -1,5 +1,5 @@
-import { DedicatedDeskLeaf } from '@/components/portal/DedicatedDeskLeaf';
+import { WafDeskLeaf } from '@/components/portal/leaves/WafDeskLeaf';
 
 export default function WafLeafPage({ params }: { params: { leaf: string } }) {
-  return <DedicatedDeskLeaf deskId="waf" leaf={params.leaf} />;
+  return <WafDeskLeaf leaf={params.leaf} />;
 }

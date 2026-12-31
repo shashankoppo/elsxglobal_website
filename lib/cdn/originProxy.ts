@@ -41,26 +41,41 @@ export async function proxyCdnOrigin(input: {
   }
   const target = new URL(input.path.replace(/^\//, ''), origin.toString().endsWith('/') ? origin : `${origin.toString()}/`);
   const cacheKey = `${input.policyId}:${input.request.method}:${target.toString()}`;
-  const { fetchThroughVarnish } = await import('@/lib/cdn/varnish');
-  const ossHit = await fetchThroughVarnish({ origin, path: input.path, request: input.request });
-  if (ossHit) {
-    const body = Buffer.from(await ossHit.arrayBuffer());
-    const headers: Array<[string, string]> = [];
-    ossHit.headers.forEach((value, key) => {
-      if (!['connection', 'transfer-encoding', 'content-encoding', 'content-length'].includes(key.toLowerCase())) {
-        headers.push([key, value]);
-      }
-    });
-    return new Response(new Uint8Array(body), {
-      status: ossHit.status,
-      headers: { ...Object.fromEntries(headers), 'X-Vault-Cache': ossHit.headers.get('x-vault-cache') || 'OSS' },
-    });
+  const cacheStatus = (status: 'HIT' | 'MISS' | 'SKIP' | 'OSS') => {
+    if (status === 'SKIP' || input.skipCache) {
+      return { 'X-Vault-Cache': 'SKIP', 'Cache-Control': 'no-store', 'X-Vault-Cache-TTL': '0' };
+    }
+    return {
+      'X-Vault-Cache': status,
+      'Cache-Control': `public, max-age=${Math.max(0, Math.floor(input.ttlSeconds) || 0)}`,
+      'X-Vault-Cache-TTL': String(Math.max(0, Math.floor(input.ttlSeconds) || 0)),
+    };
+  };
+  if (!input.skipCache) {
+    const { fetchThroughVarnish } = await import('@/lib/cdn/varnish');
+    const ossHit = await fetchThroughVarnish({ origin, path: input.path, request: input.request });
+    if (ossHit) {
+      const body = Buffer.from(await ossHit.arrayBuffer());
+      const headers: Array<[string, string]> = [];
+      ossHit.headers.forEach((value, key) => {
+        if (!['connection', 'transfer-encoding', 'content-encoding', 'content-length'].includes(key.toLowerCase())) {
+          headers.push([key, value]);
+        }
+      });
+      return new Response(new Uint8Array(body), {
+        status: ossHit.status,
+        headers: {
+          ...Object.fromEntries(headers),
+          ...cacheStatus((ossHit.headers.get('x-vault-cache') as 'OSS') || 'OSS'),
+        },
+      });
+    }
   }
   const hit = input.skipCache ? undefined : cache.get(cacheKey);
   if (hit && hit.expires > Date.now() && input.request.method === 'GET') {
     return new Response(new Uint8Array(hit.body), {
       status: hit.status,
-      headers: { ...Object.fromEntries(hit.headers), 'X-Vault-Cache': 'HIT' },
+      headers: { ...Object.fromEntries(hit.headers), ...cacheStatus('HIT') },
     });
   }
   const upstream = await fetch(target, {
@@ -86,6 +101,6 @@ export async function proxyCdnOrigin(input: {
   }
   return new Response(new Uint8Array(body), {
     status: upstream.status,
-    headers: { ...Object.fromEntries(headers), 'X-Vault-Cache': 'MISS' },
+    headers: { ...Object.fromEntries(headers), ...cacheStatus(input.skipCache ? 'SKIP' : 'MISS') },
   });
 }

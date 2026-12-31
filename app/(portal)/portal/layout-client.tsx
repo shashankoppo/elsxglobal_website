@@ -1,78 +1,36 @@
 'use client';
 
-import { useState, useEffect, type CSSProperties } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useState, useEffect, useCallback, type CSSProperties } from 'react';
+import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase';
 import { Logo } from '@/components/site/logo';
-import { filterPortalNav, PORTAL_NAV_GROUPS, portalNavExpandedByDefault, portalNavGroupForPath, searchPortalNav } from '@/lib/portal/nav';
+import {
+  filterPortalNav,
+  PORTAL_NAV_GROUPS,
+  portalNavGroupForPath,
+  portalNavLabelForPath,
+  portalNavSectionForGroup,
+  type PortalNavSectionId,
+} from '@/lib/portal/nav';
+import {
+  readPortalPins,
+  readPortalRailCollapsed,
+  readPortalVisits,
+  recordPortalVisit,
+  togglePortalPin,
+  writePortalRailCollapsed,
+  type PortalVisit,
+} from '@/lib/portal/nav-memory';
 import { ACCOUNT_APP_IDS } from '@/lib/portal/entitlements';
 import { EntitlementGate } from '@/components/portal/EntitlementGate';
 import { DeskLeafNav } from '@/components/portal/DeskLeafNav';
+import { DeskOrientation } from '@/components/portal/DeskOrientation';
 import { PortalAssistant } from '@/components/portal/portal-assistant';
 import { EcosystemMonitorBanner } from '@/components/portal/EcosystemMonitorBanner';
-import type { LucideIcon } from 'lucide-react';
-import {
-  LayoutDashboard, Server, Globe, Receipt, Bell, Menu, X,
-  Search, User, LogOut, ChevronDown, Shield, Database, Mail,
-  CreditCard, Zap, HardDrive, Bot, Lock, Layers, Handshake, Building2,
-  BarChart3, FolderLock, KeyRound,
-} from 'lucide-react';
-
-const NAV_ICONS: Record<string, LucideIcon> = {
-  '/portal': LayoutDashboard,
-  '/portal/console': Layers,
-  '/portal/cloud': Layers,
-  '/portal/cloud/workers': Zap,
-  '/portal/cloud/cdn': Globe,
-  '/portal/cloud/waf': Shield,
-  '/portal/cloud/onion': Lock,
-  '/portal/cloud/storage': HardDrive,
-  '/portal/cloud/database': Database,
-  '/portal/cloud/dns': Globe,
-  '/portal/cloud/ai': Bot,
-  '/portal/analytics': BarChart3,
-  '/portal/vdr': FolderLock,
-  '/portal/licenses': KeyRound,
-  '/portal/cloud/tunnels': Lock,
-  '/portal/cloud/containers': Server,
-  '/portal/cloud/queues': Layers,
-  '/portal/cloud/kv': Database,
-  '/portal/cloud/pages': Globe,
-  '/portal/service': Server,
-  '/portal/deploy': Server,
-  '/portal/zero-trust': Shield,
-  '/portal/app-access': KeyRound,
-  '/portal/billing': CreditCard,
-  '/portal/retainers': Handshake,
-  '/portal/credit-notes': Receipt,
-  '/portal/usage': Receipt,
-  '/portal/invoice': Receipt,
-  '/portal/quotes': Receipt,
-  '/portal/support': Mail,
-  '/portal/lifecycle': Shield,
-  '/vaulthost/kb': Mail,
-  '/portal/marketplace': Layers,
-  '/portal/downloads': Layers,
-  '/reseller': Handshake,
-  '/portal/referrals': Handshake,
-  '/portal/deal-room': Shield,
-  '/portal/partners': Handshake,
-  '/portal/partners/ops': Handshake,
-  '/portal/partners/infra': Building2,
-  '/portal/partners/delivery': Handshake,
-  '/portal/partners/settings': Building2,
-  '/portal/organization': Building2,
-  '/portal/reseller': Handshake,
-  '/portal/manage': Layers,
-  '/portal/sops': Shield,
-  '/portal/company': Handshake,
-  '/portal/data-room': Shield,
-  '/portal/opensource': Layers,
-  '/portal/notifications': Bell,
-  '/portal/profile': Shield,
-  '/portal/access': Shield,
-};
+import { PortalCommandPalette } from '@/components/portal/PortalCommandPalette';
+import { PortalNavRail, PortalRailFooter } from '@/components/portal/PortalNavRail';
+import { Bell, Menu, Search, User, X, ChevronDown, CreditCard, LogOut } from 'lucide-react';
 
 type PortalBrand = {
   source: string;
@@ -84,19 +42,119 @@ type PortalBrand = {
 };
 
 export function PortalLayoutClient({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [user, setUser] = useState<{ email: string } | null>(null);
-  const [search, setSearch] = useState('');
   const [brand, setBrand] = useState<PortalBrand | null>(null);
   const [enabledApps, setEnabledApps] = useState<Set<string> | null>(null);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [showFullCatalog, setShowFullCatalog] = useState(true);
   const [enterprise, setEnterprise] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
-  const [searchHits, setSearchHits] = useState<Array<{ href: string; label: string }>>([]);
+  const [openSections, setOpenSections] = useState<Partial<Record<PortalNavSectionId, boolean>>>({});
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [pins, setPins] = useState<string[]>([]);
+  const [visits, setVisits] = useState<PortalVisit[]>([]);
+  const [railCollapsed, setRailCollapsed] = useState(false);
+
+  const loadCatalog = useCallback(async () => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 45000);
+    setCatalogError(null);
+    const signal = controller.signal;
+
+    const loadApps = async () => {
+      try {
+        const appsRes = await fetch('/api/portal/apps/', { signal });
+        if (appsRes.ok) {
+          const json = await appsRes.json();
+          const ids = new Set<string>([
+            ...ACCOUNT_APP_IDS,
+            ...(json.data?.apps || []).map((a: { id: string }) => String(a.id)),
+          ]);
+          setEnabledApps(ids);
+          setCatalogError(null);
+          return;
+        }
+        setCatalogError('Account products could not be loaded. Retry to open paid desks.');
+      } catch {
+        setCatalogError('Account products could not be loaded. Check the connection and retry.');
+      }
+    };
+
+    const loadBrand = async () => {
+      try {
+        const brandRes = await fetch('/api/portal/brand', { signal });
+        if (!brandRes.ok) return;
+        const json = await brandRes.json();
+        if (json.data?.brand) setBrand(json.data.brand as PortalBrand);
+      } catch {
+        // Brand is decorative. Paid desks stay gated by the apps catalog.
+      }
+    };
+
+    const loadPrefs = async () => {
+      try {
+        const prefRes = await fetch('/api/portal/sidebar-preferences', { signal });
+        if (!prefRes.ok) {
+          setShowFullCatalog(true);
+          return;
+        }
+        const json = await prefRes.json();
+        setShowFullCatalog(json.data?.showFullCatalog !== false);
+      } catch {
+        setShowFullCatalog(true);
+      }
+    };
+
+    const loadEnterprise = async () => {
+      try {
+        const enterpriseRes = await fetch('/api/portal/enterprise', { signal });
+        if (!enterpriseRes.ok) {
+          setEnterprise(false);
+          return;
+        }
+        const json = await enterpriseRes.json();
+        setEnterprise(Boolean(json.data?.enterprise));
+      } catch {
+        setEnterprise(false);
+      }
+    };
+
+    try {
+      await Promise.all([loadApps(), loadBrand(), loadPrefs(), loadEnterprise()]);
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }, []);
+
+  useEffect(() => {
+    setPins(readPortalPins());
+    setVisits(readPortalVisits());
+    setRailCollapsed(readPortalRailCollapsed());
+  }, []);
+
+  useEffect(() => {
+    const path = pathname || '/portal';
+    if (/^\/portal\/(login|signup|forgot-password|reset-password)\/?$/.test(path)) return;
+    setVisits(recordPortalVisit({ href: path, label: portalNavLabelForPath(path) }));
+    setOpenSections({});
+    setOpenGroups({});
+  }, [pathname]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen(true);
+      }
+      if (event.key === 'Escape') setPaletteOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     const loadAccount = async () => {
@@ -118,61 +176,20 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
     }, 30_000);
     const onFocus = () => { void loadAccount().catch(() => undefined); };
     window.addEventListener('focus', onFocus);
-    const init = async () => {
-      try {
-        const [brandRes, appsRes, prefRes, enterpriseRes] = await Promise.all([
-          fetch('/api/portal/brand'),
-          fetch('/api/portal/apps/'),
-          fetch('/api/portal/sidebar-preferences'),
-          fetch('/api/portal/enterprise'),
-        ]);
-        if (brandRes.ok) {
-          const json = await brandRes.json();
-          if (json.data?.brand) setBrand(json.data.brand as PortalBrand);
-        }
-        if (prefRes.ok) {
-          const json = await prefRes.json();
-          setShowFullCatalog(json.data?.showFullCatalog !== false);
-        } else {
-          setShowFullCatalog(true);
-        }
-        if (appsRes.ok) {
-          const json = await appsRes.json();
-          const ids = new Set<string>([
-            ...ACCOUNT_APP_IDS,
-            ...(json.data?.apps || []).map((a: { id: string }) => String(a.id)),
-          ]);
-          setEnabledApps(ids);
-        } else {
-          setEnabledApps(new Set(ACCOUNT_APP_IDS));
-        }
-        if (enterpriseRes.ok) {
-          const json = await enterpriseRes.json();
-          setEnterprise(Boolean(json.data?.enterprise));
-        } else {
-          setEnterprise(false);
-        }
-      } catch {
-        setEnabledApps(new Set(ACCOUNT_APP_IDS));
-        setShowFullCatalog(true);
-        setEnterprise(false);
-      }
-    };
-    init();
+    void loadCatalog();
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', onFocus);
     };
-  }, []);
+  }, [loadCatalog]);
 
   const navGroups = PORTAL_NAV_GROUPS.map((group) => ({
     ...group,
-    items: filterPortalNav(enabledApps, group.id, { showFullCatalog, enterprise }).map((item) => ({
-      ...item,
-      icon: NAV_ICONS[item.href] || LayoutDashboard,
-    })),
+    items: filterPortalNav(enabledApps, group.id, { showFullCatalog, enterprise }),
   })).filter((group) => group.items.length > 0);
   const activeGroup = portalNavGroupForPath(pathname || '/portal');
+  const navOptions = { showFullCatalog, enterprise };
+  const pinHits = pins.map((href) => ({ href, label: portalNavLabelForPath(href) }));
 
   const brandName = brand?.display_name || 'ELSxGlobal';
   const branded = Boolean(brand?.source && brand.source !== 'platform');
@@ -205,15 +222,13 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
     window.location.href = '/';
   };
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const hits = searchPortalNav(search, enabledApps, { showFullCatalog, enterprise });
-    if (hits[0]) {
-      router.push(hits[0].href);
-      setSearchHits([]);
-      return;
-    }
-    if (search.trim()) router.push(`/portal/console?q=${encodeURIComponent(search.trim())}`);
+  const persistFullCatalog = async (next: boolean) => {
+    setShowFullCatalog(next);
+    await fetch('/api/portal/sidebar-preferences', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ showFullCatalog: next }),
+    }).catch(() => undefined);
   };
 
   const authScreen = /^\/portal\/(login|signup|forgot-password|reset-password)\/?$/.test(pathname || '');
@@ -223,8 +238,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   const consoleScreen = /^\/portal\/service\/[^/]+\/console\/?$/.test(pathname || '');
 
   return (
-    <div className="console-shell min-h-screen" style={brandStyle}>
-      {/* Mobile header */}
+    <div className={`console-shell min-h-screen${railCollapsed ? ' portal-rail-collapsed' : ''}`} style={brandStyle}>
       <div className="lg:hidden flex items-center justify-between px-4 h-12 border-b border-hairline bg-background sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <button
@@ -239,17 +253,26 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
             <span className="font-semibold text-sm truncate max-w-[9rem]">{brandName}</span>
           </Link>
         </div>
-        <button
-          type="button"
-          onClick={() => setUserMenuOpen(!userMenuOpen)}
-          className="p-1.5 rounded hover:bg-muted/60"
-          aria-label="Account menu"
-        >
-          <User className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="p-1.5 rounded hover:bg-muted/60"
+            aria-label="Search desks"
+          >
+            <Search className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setUserMenuOpen(!userMenuOpen)}
+            className="p-1.5 rounded hover:bg-muted/60"
+            aria-label="Account menu"
+          >
+            <User className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
-      {/* User dropdown for both mobile & desktop */}
       {userMenuOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setUserMenuOpen(false)} />
@@ -289,145 +312,76 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
       )}
 
       <div className="flex flex-col lg:flex-row min-h-screen">
-        {/* Sidebar */}
-        <aside className={`console-rail !w-[min(220px,85vw)] lg:!w-[220px] fixed lg:sticky top-12 lg:top-0 left-0 h-[calc(100dvh-3rem)] lg:h-screen max-w-[85vw] z-40 transition-transform flex flex-col ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+        <aside className={`console-rail portal-rail ${railCollapsed ? 'is-collapsed' : ''} ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
           <div className="h-12 px-3 hidden lg:flex items-center border-b border-hairline shrink-0">
             <Link href="/portal" className="inline-flex items-center gap-2 min-w-0">
               <BrandMark className="h-6 w-6" />
-              {brand?.logo_url ? (
-                <span className="text-[13px] font-semibold truncate text-text-primary-v4">{brandName}</span>
-              ) : brand?.source && brand.source !== 'platform' ? (
-                <span
-                  className="text-[13px] font-semibold truncate"
-                  style={brand.primary_color ? { color: brand.primary_color } : undefined}
-                >
-                  {brandName}
-                </span>
-              ) : (
-                <span className="text-[13px] font-semibold text-text-primary-v4">
-                  ELS<span className="text-signal">x</span>Global
-                </span>
-              )}
-            </Link>
-          </div>
-
-          <nav className="px-1 py-2 space-y-3 flex-1 overflow-y-auto terminal-scrollbar">
-            {navGroups.map((group) => {
-              const expanded = openGroups[group.id] ?? portalNavExpandedByDefault(group.id, activeGroup);
-              return (
-                <div key={group.id} className="space-y-0.5">
-                  <button
-                    type="button"
-                    className="console-section-label w-full text-left flex items-center justify-between"
-                    onClick={() => setOpenGroups((prev) => ({ ...prev, [group.id]: !expanded }))}
+              {!railCollapsed ? (
+                brand?.logo_url ? (
+                  <span className="text-[13px] font-semibold truncate text-text-primary-v4">{brandName}</span>
+                ) : brand?.source && brand.source !== 'platform' ? (
+                  <span
+                    className="text-[13px] font-semibold truncate"
+                    style={brand.primary_color ? { color: brand.primary_color } : undefined}
                   >
-                    <span>{group.label}</span>
-                    <span className="text-[10px] opacity-60">{expanded ? '–' : '+'}</span>
-                  </button>
-                  {expanded && group.items.map((item) => {
-                    const active =
-                      item.href === '/portal'
-                        ? pathname === '/portal' || pathname === '/portal/dashboard' || pathname === '/portal/'
-                        : item.href === '/portal/cloud'
-                          ? pathname === '/portal/cloud' || pathname === '/portal/cloud/'
-                          : pathname === item.href || pathname.startsWith(`${item.href}/`);
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setSidebarOpen(false)}
-                        data-active={active}
-                        className="console-nav-link"
-                        style={active && brandAccent ? activeCoreStyle : undefined}
-                      >
-                        <item.icon className="h-3.5 w-3.5" />
-                        {item.label}
-                      </Link>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </nav>
-
-          <div className="p-2 border-t border-hairline space-y-0.5 shrink-0">
-            <p className="px-2.5 pb-1 text-[10px] text-text-muted-v4 truncate" title={user?.email || undefined}>
-              {user?.email || '…'}
-            </p>
-            <Link href="/portal/notifications" onClick={() => setSidebarOpen(false)} className="console-nav-link">
-              <Bell className="h-3.5 w-3.5" />
-              Notifications
-              {unreadCount > 0 ? <span className="ml-auto text-[10px] text-signal">{unreadCount}</span> : null}
+                    {brandName}
+                  </span>
+                ) : (
+                  <span className="text-[13px] font-semibold text-text-primary-v4">
+                    ELS<span className="text-signal">x</span>Global
+                  </span>
+                )
+              ) : null}
             </Link>
-            <label className="console-nav-link cursor-pointer">
-              <input
-                type="checkbox"
-                className="h-3.5 w-3.5"
-                checked={showFullCatalog}
-                onChange={async (event) => {
-                  const next = event.target.checked;
-                  setShowFullCatalog(next);
-                  await fetch('/api/portal/sidebar-preferences', {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ showFullCatalog: next }),
-                  }).catch(() => undefined);
-                }}
-              />
-              Full service catalog
-            </label>
-            <Link href="/portal/profile" onClick={() => setSidebarOpen(false)} className="console-nav-link">
-              <User className="h-3.5 w-3.5" />Profile
-            </Link>
-            <Link href="/vaulthost" className="console-nav-link">
-              <Server className="h-3.5 w-3.5" />Browse plans
-            </Link>
-            <button type="button" onClick={handleSignOut} className="console-nav-link hover:!text-bad">
-              <LogOut className="h-3.5 w-3.5" />Sign out
-            </button>
           </div>
+
+          <PortalNavRail
+            pathname={pathname || '/portal'}
+            groups={navGroups}
+            activeGroup={activeGroup}
+            openSections={openSections}
+            setOpenSections={setOpenSections}
+            openGroups={openGroups}
+            setOpenGroups={setOpenGroups}
+            collapsed={railCollapsed}
+            onToggleCollapsed={() => {
+              const next = !railCollapsed;
+              setRailCollapsed(next);
+              writePortalRailCollapsed(next);
+            }}
+            pins={pins}
+            onTogglePin={(href) => setPins(togglePortalPin(href))}
+            visits={visits}
+            onOpenSearch={() => setPaletteOpen(true)}
+            onNavigate={() => setSidebarOpen(false)}
+            brandAccent={brandAccent}
+            activeCoreStyle={activeCoreStyle}
+          />
+
+          <PortalRailFooter
+            collapsed={railCollapsed}
+            email={user?.email || ''}
+            unreadCount={unreadCount}
+            showFullCatalog={showFullCatalog}
+            onShowFullCatalog={(next) => { void persistFullCatalog(next); }}
+            onSignOut={handleSignOut}
+            onNavigate={() => setSidebarOpen(false)}
+          />
         </aside>
 
         {sidebarOpen && <div className="fixed inset-0 bg-black/50 z-30 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
-        {/* Main content area */}
         <div className="flex-1 min-w-0">
-          {/* Topbar — Desktop only */}
           <header className="console-topbar hidden lg:flex">
-            <form onSubmit={handleSearch} className="flex-1 max-w-sm relative">
-              <div className="relative console-search">
-                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted-v4 pointer-events-none" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSearch(value);
-                    setSearchHits(searchPortalNav(value, enabledApps, { showFullCatalog, enterprise }));
-                  }}
-                  placeholder="Search portal or docs…"
-                  className="w-full h-8 pl-8 pr-2 rounded border border-hairline bg-background text-[12.5px] focus:outline-none focus:border-signal/50"
-                />
-              </div>
-              {searchHits.length > 0 && (
-                <div className="absolute left-0 right-0 top-9 z-50 rounded border border-hairline bg-background shadow-lg p-1">
-                  {searchHits.map((hit) => (
-                    <button
-                      key={hit.href}
-                      type="button"
-                      className="w-full text-left px-2 py-1.5 text-[12px] rounded hover:bg-muted/50"
-                      onClick={() => {
-                        router.push(hit.href);
-                        setSearch('');
-                        setSearchHits([]);
-                      }}
-                    >
-                      {hit.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </form>
+            <button
+              type="button"
+              className="portal-search-trigger"
+              onClick={() => setPaletteOpen(true)}
+            >
+              <Search className="h-3.5 w-3.5 text-text-muted-v4" />
+              <span>Search desks and pages</span>
+              <kbd>Ctrl K</kbd>
+            </button>
 
             <div className="flex items-center gap-1.5">
               <Link
@@ -458,13 +412,31 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
           <main className={consoleScreen
             ? 'w-full min-w-0 min-h-[calc(100dvh-3rem)] lg:min-h-[calc(100dvh-2.5rem)]'
             : 'console-page p-4 sm:p-5 lg:p-6 max-w-7xl w-full min-w-0 overflow-x-auto'}>
-            <EntitlementGate pathname={pathname || '/portal'} enabledApps={enabledApps}>
+            <EntitlementGate
+              pathname={pathname || '/portal'}
+              enabledApps={enabledApps}
+              catalogError={catalogError}
+              onRetry={() => {
+                setEnabledApps(null);
+                setCatalogError(null);
+                void loadCatalog();
+              }}
+            >
+              {!consoleScreen ? <DeskOrientation /> : null}
               <DeskLeafNav />
               {children}
             </EntitlementGate>
           </main>
         </div>
       </div>
+      <PortalCommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        enabledApps={enabledApps}
+        options={navOptions}
+        recents={visits}
+        pins={pinHits}
+      />
       <PortalAssistant />
     </div>
   );

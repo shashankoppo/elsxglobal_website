@@ -27,8 +27,9 @@ describe('partner program desks', () => {
 
   it('keeps published claims off the portal sidebar and ships dedicated desks', () => {
     expect(PORTAL_NAV.some((item) => item.href === '/portal/data-room')).toBe(false);
-    expect(PORTAL_NAV.some((item) => item.href === '/portal/partners/infra')).toBe(true);
-    expect(PORTAL_NAV.some((item) => item.href === '/portal/partners/delivery')).toBe(true);
+    expect(PORTAL_NAV.some((item) => item.href === '/portal/partners')).toBe(true);
+    expect(PORTAL_NAV.some((item) => item.href === '/portal/partners/infra')).toBe(false);
+    expect(PORTAL_NAV.some((item) => item.href === '/portal/partners/delivery')).toBe(false);
     expect(fs.existsSync(path.join(ROOT, 'app/(portal)/portal/partners/infra/page.tsx'))).toBe(true);
     expect(fs.existsSync(path.join(ROOT, 'app/(portal)/portal/partners/delivery/page.tsx'))).toBe(true);
     const dealRoom = fs.readFileSync(path.join(ROOT, 'app/api/deal-room/route.ts'), 'utf8');

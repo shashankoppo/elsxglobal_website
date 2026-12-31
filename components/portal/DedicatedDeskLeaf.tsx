@@ -38,14 +38,17 @@ function CatalogFallbackLeaf({ deskId, leaf }: { deskId: string; leaf: string })
   const load = useCallback(async () => {
     if (!contract || !plan) return;
     setLoading(true);
-    const res = await fetch(plan.api.list, { cache: 'no-store' });
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'This desk could not be loaded.'));
-      setRows([]);
-    } else {
-      setError(null);
-      setRows(extractDeskRows(json));
+    try {
+      const res = await fetch(plan.api.list, { cache: 'no-store' });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(apiErrorMessage(json, 'This desk could not be loaded. Retry on this leaf.'));
+      } else {
+        setError(null);
+        setRows(extractDeskRows(json));
+      }
+    } catch {
+      setError('This desk could not be loaded. Check the connection and retry.');
     }
     setLoading(false);
   }, [contract, plan]);
@@ -61,7 +64,12 @@ function CatalogFallbackLeaf({ deskId, leaf }: { deskId: string; leaf: string })
   }
 
   if (!contract.leaves.some((item) => item.id === leaf)) {
-    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
+    return (
+      <ConsoleEmpty
+        title="Unknown leaf"
+        hint="That sub-page is not on this desk. Use the desk tabs to open a listed leaf."
+      />
+    );
   }
 
   async function create(input: { name: string; environment: string; metadata: Record<string, string> }) {
@@ -73,7 +81,7 @@ function CatalogFallbackLeaf({ deskId, leaf }: { deskId: string; leaf: string })
     });
     if (!res.ok) {
       const json = await res.json().catch(() => null);
-      setError(apiErrorMessage(json, 'Open the full console to finish this create workflow.'));
+      setError(apiErrorMessage(json, 'The record was not created. Retry on this leaf.'));
       return;
     }
     await load();
@@ -88,7 +96,7 @@ function CatalogFallbackLeaf({ deskId, leaf }: { deskId: string; leaf: string })
     });
     if (!res.ok) {
       const json = await res.json().catch(() => null);
-      setError(apiErrorMessage(json, 'Open the full console to finish this action.'));
+      setError(apiErrorMessage(json, 'The desk action was not saved. Retry on this leaf.'));
     }
     await load();
   }
@@ -98,7 +106,7 @@ function CatalogFallbackLeaf({ deskId, leaf }: { deskId: string; leaf: string })
     const res = await fetch(`${plan.api.remove}?id=${encodeURIComponent(row.id)}`, { method: 'DELETE' });
     if (!res.ok) {
       const json = await res.json().catch(() => null);
-      setError(apiErrorMessage(json, 'Open the full console to delete this record.'));
+      setError(apiErrorMessage(json, 'The record was not deleted. Retry on this leaf.'));
     }
     await load();
   }

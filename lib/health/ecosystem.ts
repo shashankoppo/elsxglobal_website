@@ -1,4 +1,5 @@
 import type { ProbeResult, ProbeStatus } from '@/lib/health/status';
+import { sanitizePublicDetail } from '@/lib/health/public';
 
 export type EcosystemProbe = ProbeResult & { group: string };
 
@@ -12,6 +13,8 @@ type RouteProbe = {
 
 const AUTH_GATED = [401, 403];
 const PUBLIC_OK = [200, 204, 301, 302, 307, 308];
+const PROBE_CONCURRENCY = 4;
+const PROBE_TIMEOUT_MS = 12_000;
 
 const ROUTE_PROBES: RouteProbe[] = [
   { id: 'portal', name: 'Portal sign-in', group: 'basics', path: '/portal/login', alive: PUBLIC_OK },
@@ -59,19 +62,52 @@ export function classifyHttpProbe(status: number | null, alive: number[]): { sta
   return { status: 'degraded', detail: `HTTP ${status}` };
 }
 
-function siteBase(): string {
-  const raw = String(process.env.MONITOR_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
-  return raw;
+function loopbackBase(): string {
+  const port = String(process.env.PORT || process.env.NEXT_DEV_PORT || '3000').replace(/[^\d]/g, '') || '3000';
+  return `http://127.0.0.1:${port}`;
 }
 
-async function probePath(path: string): Promise<{ status: number | null; latencyMs: number }> {
+/** Hairpin this process. Local harness never probes the public production host. */
+export function resolveMonitorBase(): string {
+  const monitor = String(process.env.MONITOR_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (monitor) {
+    if (/elsxglobal\.com/i.test(monitor) && process.env.NODE_ENV !== 'production') return loopbackBase();
+    return monitor.replace(/localhost/i, '127.0.0.1');
+  }
+  const site = String(process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/+$/, '');
+  if (!site) return loopbackBase();
+  if (/elsxglobal\.com/i.test(site) && process.env.NODE_ENV !== 'production') return loopbackBase();
+  if (/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(site)) {
+    return site.replace(/localhost/i, '127.0.0.1');
+  }
+  const internal = String(process.env.APP_INTERNAL_URL || '').replace(/\/+$/, '');
+  if (internal) return internal;
+  if (process.env.NODE_ENV !== 'production') return loopbackBase();
+  return site;
+}
+
+async function mapPool<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      out[index] = await work(items[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
+  return out;
+}
+
+async function probePathOnce(path: string): Promise<{ status: number | null; latencyMs: number }> {
   const started = Date.now();
   try {
-    const res = await fetch(`${siteBase()}${path}`, {
+    const res = await fetch(`${resolveMonitorBase()}${path}`, {
       method: 'GET',
       redirect: 'manual',
       cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
     await res.body?.cancel().catch(() => undefined);
     return { status: res.status, latencyMs: Date.now() - started };
@@ -80,12 +116,35 @@ async function probePath(path: string): Promise<{ status: number | null; latency
   }
 }
 
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function probePath(path: string): Promise<{ status: number | null; latencyMs: number }> {
+  const first = await probePathOnce(path);
+  if (first.status != null && first.status < 500) return first;
+  await wait(400);
+  const second = await probePathOnce(path);
+  if (second.status != null && second.status < 500) return second;
+  if (first.status == null && second.status == null) return second;
+  if (second.status != null) return second;
+  return first;
+}
+
 async function probeTable(table: string, id: string, name: string): Promise<EcosystemProbe> {
   const started = Date.now();
   const supabaseUrl = String(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY || '';
   if (!supabaseUrl || !key) {
-    return { id, name, group: 'basics', status: 'unknown', latencyMs: null, detail: 'database credentials unread', live: true };
+    return {
+      id,
+      name,
+      group: 'data',
+      status: 'unknown',
+      latencyMs: null,
+      detail: 'database credentials unread',
+      live: true,
+    };
   }
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/${table}?select=id&limit=1`, {
@@ -98,33 +157,49 @@ async function probeTable(table: string, id: string, name: string): Promise<Ecos
     return {
       id,
       name,
-      group: 'basics',
+      group: 'data',
       status: ok ? 'operational' : res.status === 401 || res.status === 403 ? 'outage' : 'degraded',
       latencyMs: Date.now() - started,
       detail: ok ? 'table readable' : `HTTP ${res.status}`,
       live: true,
     };
   } catch {
-    return { id, name, group: 'basics', status: 'outage', latencyMs: Date.now() - started, detail: 'table unread', live: true };
+    return { id, name, group: 'data', status: 'outage', latencyMs: Date.now() - started, detail: 'table unread', live: true };
   }
 }
 
+let cachedEcosystem: { at: number; rows: EcosystemProbe[] } | null = null;
+let inflightEcosystem: Promise<EcosystemProbe[]> | null = null;
+
 export async function collectEcosystemMonitors(): Promise<EcosystemProbe[]> {
-  const routeResults = await Promise.all(
-    ROUTE_PROBES.map(async (probe) => {
-      const result = await probePath(probe.path);
-      const classified = classifyHttpProbe(result.status, probe.alive);
-      return {
-        id: probe.id,
-        name: probe.name,
-        group: probe.group,
-        status: classified.status,
-        latencyMs: result.latencyMs,
-        detail: classified.detail,
-        live: true as const,
-      };
-    }),
-  );
+  if (cachedEcosystem && Date.now() - cachedEcosystem.at < 8_000) return cachedEcosystem.rows;
+  if (!inflightEcosystem) {
+    inflightEcosystem = runEcosystemMonitors()
+      .then((rows) => {
+        cachedEcosystem = { at: Date.now(), rows };
+        return rows;
+      })
+      .finally(() => {
+        inflightEcosystem = null;
+      });
+  }
+  return inflightEcosystem;
+}
+
+async function runEcosystemMonitors(): Promise<EcosystemProbe[]> {
+  const routeResults = await mapPool(ROUTE_PROBES, PROBE_CONCURRENCY, async (probe) => {
+    const result = await probePath(probe.path);
+    const classified = classifyHttpProbe(result.status, probe.alive);
+    return {
+      id: probe.id,
+      name: probe.name,
+      group: probe.group,
+      status: classified.status,
+      latencyMs: result.latencyMs,
+      detail: sanitizePublicDetail(classified.detail),
+      live: true as const,
+    };
+  });
 
   const tables = await Promise.all([
     probeTable('hosting_addons', 'addons', 'Add-ons table'),

@@ -158,7 +158,14 @@ const CONSOLES: Record<string, (props: ConsoleProps) => JSX.Element> = {
 
 export function CatalogDeskHost({ id, leaf }: { id: string; leaf?: string }) {
   const Console = CONSOLES[id];
-  if (!Console) return <CatalogDesk id={id} leaf={leaf} />;
+  if (!Console) {
+    return (
+      <div className="space-y-4">
+        <DeskWorkflow deskId={id} leaf={leaf} />
+        <CatalogDesk id={id} leaf={leaf} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
       <DeskWorkflow deskId={id} leaf={leaf} />

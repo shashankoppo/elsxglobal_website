@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { apiErrorMessage } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 
@@ -144,8 +145,6 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
       const fallback = await fetch(`${deskApiPath(spec.kind)}?kind=${encodeURIComponent(spec.kind)}`, { cache: 'no-store' });
       const fallbackJson = await fallback.json().catch(() => null);
       if (!fallback.ok) {
-        setRows([]);
-        setEvents([]);
         setError(apiErrorMessage(fallbackJson, apiErrorMessage(catalogJson, 'This desk could not be loaded.')));
         setLoading(false);
         return;
@@ -155,9 +154,7 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
       setRows(asRows(fallbackJson));
       setEvents(Array.isArray(data.events) ? data.events : []);
     } catch {
-      setRows([]);
-      setEvents([]);
-      setError('This desk could not be loaded.');
+      setError('This desk could not be loaded. Check the connection and retry.');
     } finally {
       setLoading(false);
     }
@@ -296,7 +293,9 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
       const inspect = data.inspect || {};
       setNotice(
         inspect.matched
-          ? `Inspect matched. Hits now ${inspect.hits ?? meta(selected, 'hits')}. Live /w and /c enforcement is not attached.`
+          ? spec.kind === 'gateway'
+            ? `Inspect matched. Hits now ${inspect.hits ?? meta(selected, 'hits')}. Matching block policies reject /c/ and /w/ on this deployment.`
+            : `Inspect matched. Hits now ${inspect.hits ?? meta(selected, 'hits')}.`
           : 'Inspect finished. The target did not match this policy.',
       );
       await load();
@@ -359,10 +358,6 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
     setBusy(false);
     setSelectedId('');
     await load();
-  }
-
-  if (!known) {
-    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
   }
 
   const probeHealth = selected && meta(selected, 'lastProbeStatus') ? meta(selected, 'lastProbeStatus') : null;
@@ -428,11 +423,15 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
           active: item.id === leaf,
         }))}
       />
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading {spec.title}…</p> : null}
+      {loading && rows.length === 0 ? <LeafLoadingPanel label={spec.title} /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing {spec.title}…</p> : null}
+      {!known ? (
+        <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk. Use the tabs to open a listed leaf." />
+      ) : null}
 
-      {!loading && (leaf === 'overview' || leaf === 'policies' || leaf === 'routes' || leaf === 'settings') ? (
+      {known && (leaf === 'overview' || leaf === 'policies' || leaf === 'routes' || leaf === 'settings') ? (
         <form
           className="grid gap-3 rounded border border-hairline p-4 md:grid-cols-2"
           onSubmit={(event) => {
@@ -467,7 +466,7 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
         </form>
       ) : null}
 
-      {!loading && leaf === 'logs' ? (
+      {known && leaf === 'logs' ? (
         events.length === 0 ? (
           <ConsoleEmpty title="No desk events" hint="Empty stays empty until this desk writes a create, save, probe, inspect, scan, or delete." />
         ) : (
@@ -496,7 +495,7 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
         )
       ) : null}
 
-      {!loading && leaf === 'health' ? (
+      {known && leaf === 'health' ? (
         <div className="space-y-3 rounded border border-hairline p-4">
           <p className="text-sm text-text-secondary-v4">Health is shown only after a real probe of the saved origin. A stored note is not treated as health.</p>
           {selected ? (
@@ -513,7 +512,7 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
         </div>
       ) : null}
 
-      {!loading && leaf !== 'logs' ? (
+      {known && leaf !== 'logs' && !(loading && rows.length === 0) ? (
         <section className="space-y-2">
           <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder={`Filter ${spec.title}`} />
           {filtered.length === 0 ? (
@@ -557,7 +556,7 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
         </section>
       ) : null}
 
-      {!loading && selected && (leaf === 'settings' || leaf === 'policies' || leaf === 'routes' || leaf === 'overview') ? (
+      {known && selected && (leaf === 'settings' || leaf === 'policies' || leaf === 'routes' || leaf === 'overview') ? (
         <div className="space-y-3 rounded border border-hairline p-4">
           <p className="text-sm font-medium">Edit {selected.name}</p>
           <div className="grid gap-3 md:grid-cols-2">
@@ -604,7 +603,7 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
         </div>
       ) : null}
 
-      {!loading && spec.scan && selected && leaf !== 'logs' ? (
+      {known && spec.scan && selected && leaf !== 'logs' ? (
         findings.length === 0 ? (
           <ConsoleEmpty
             title="No scan matches"

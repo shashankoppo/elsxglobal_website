@@ -96,7 +96,7 @@ export function RecentDesk({ leaf = 'overview' }: { leaf?: string }) {
   );
 
   if (!known) {
-    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on the Recent desk." />;
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on the Recent desk. Use the desk tabs to open a listed leaf." />;
   }
 
   return (

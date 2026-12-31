@@ -12,6 +12,7 @@ import {
   listAllCatalogResources,
   listCatalogResources,
 } from '@/lib/catalog/runtime';
+import { sanitizeGatewayPolicy, sanitizeGatewaySetting } from '@/lib/gateway/desk';
 
 const KINDS = new Set(inventoryKinds());
 
@@ -62,20 +63,36 @@ async function catalogPost(req: NextRequest) {
   const kind = String((body as { kind?: string }).kind || '');
   const action = String((body as { action?: string }).action || '');
   if (action) {
+    const payload = ((body as { payload?: Record<string, unknown> }).payload || body) as Record<string, unknown>;
+    if (kind === 'gateway' && (action === 'settings' || action === 'rule')) {
+      const key = String(payload.key || payload.stateKey || '');
+      if (key === 'policyMode' || key === 'match' || key === 'actionNote') {
+        const checked = sanitizeGatewaySetting(key, payload.value ?? payload.stateValue);
+        if (!checked.ok) return err('BAD_REQUEST', checked.error, { status: 400 });
+        payload.key = key;
+        payload.value = checked.value;
+      }
+    }
     const result = await executeCatalogAction(auth.supabase, auth.userId, {
       kind,
       id: String((body as { id?: string }).id || ''),
       action,
-      payload: ((body as { payload?: Record<string, unknown> }).payload || body) as Record<string, unknown>,
+      payload,
     });
     if ('error' in result && result.error) return err('BAD_REQUEST', result.error, { status: result.status || 400 });
     return ok(result);
+  }
+  let metadata = ((body as { metadata?: Record<string, unknown> }).metadata || {}) as Record<string, unknown>;
+  if (kind === 'gateway') {
+    const checked = sanitizeGatewayPolicy(metadata);
+    if (!checked.ok) return err('BAD_REQUEST', checked.error, { status: 400 });
+    metadata = { ...metadata, ...checked.fields };
   }
   const created = await createCatalogResource(auth.supabase, auth.userId, {
     kind,
     name: String((body as { name?: string }).name || ''),
     environment: String((body as { environment?: string }).environment || '') || null,
-    metadata: ((body as { metadata?: Record<string, unknown> }).metadata || {}) as Record<string, unknown>,
+    metadata,
   });
   if ('error' in created && created.error) {
     return err(created.status === 409 ? 'CONFLICT' : 'BAD_REQUEST', created.error, { status: created.status || 400 });

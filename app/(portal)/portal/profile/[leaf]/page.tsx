@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import ProfilePage from '../page';
+import { ProfileConsole } from '@/components/portal/desks/profileConsole';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 
 export default function ProfileLeafPage({ params }: { params: { leaf: string } }) {
@@ -9,7 +9,7 @@ export default function ProfileLeafPage({ params }: { params: { leaf: string } }
   return (
     <div className="space-y-4">
       <DeskWorkflow deskId="profile" leaf={params.leaf} />
-      <ProfilePage />
+      <ProfileConsole leaf={params.leaf} />
     </div>
   );
 }

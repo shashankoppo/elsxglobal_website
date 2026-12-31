@@ -38,6 +38,8 @@ export function DomainsLeaves({ contract, leaf }: { contract: DeskContract; leaf
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty="Registrar controls use the NameSilo reseller API."
@@ -157,6 +159,8 @@ export function EmailLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty={text(payload.honesty, 'Mailbox writes go through the hosting panel action path.')}
@@ -267,6 +271,8 @@ export function AnalyticsLeaves({ contract, leaf }: { contract: DeskContract; le
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty="Analytics opens after the analytics entitlement is on the account."
@@ -359,6 +365,8 @@ export function UsageLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty="Usage reads meter rows. Empty stays empty until a writer records usage."
@@ -448,6 +456,8 @@ export function AlertsLeaves({ contract, leaf }: { contract: DeskContract; leaf:
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty="Alerts are account notifications, not a separate metrics pipeline."

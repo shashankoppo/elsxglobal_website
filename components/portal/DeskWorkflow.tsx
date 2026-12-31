@@ -1,12 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { leavesForService, type CatalogLeaf } from '@/lib/portal/catalog-leaves';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
 import {
   WORKFLOW_STEPS,
-  workflowForDesk,
-  workflowStepForLeaf,
   type WorkflowStepId,
 } from '@/lib/portal/desks/hyperscaler-workflows';
 
@@ -61,37 +58,7 @@ export function workflowHrefForStep(deskId: string, stepId: WorkflowStepId): str
   return hinted?.href || null;
 }
 
-export function DeskWorkflow({ deskId, leaf }: { deskId: string; leaf?: string }) {
-  const map = workflowForDesk(deskId);
-  const active = workflowStepForLeaf(leaf);
-  return (
-    <div className="space-y-2 rounded border border-hairline p-3">
-      <p className="text-xs text-text-muted-v4">
-        Journey aligned to {map.sources.join(' · ')}. Each available step opens the matching desk page on this portal.
-      </p>
-      <ol className="flex flex-wrap gap-1">
-        {WORKFLOW_STEPS.map((step, index) => {
-          const href = workflowHrefForStep(deskId, step.id);
-          const current = step.id === active;
-          const className = `rounded border px-2 py-1 text-[11px] ${
-            current ? 'border-text-primary-v4 text-text-primary-v4' : 'border-hairline text-text-muted-v4'
-          }`;
-          return (
-            <li key={step.id}>
-              {href ? (
-                <Link href={href} className={`${className} inline-block`} aria-current={current ? 'step' : undefined}>
-                  {index + 1}. {step.label}
-                </Link>
-              ) : (
-                <span className={`${className} inline-block opacity-60`} title="No matching leaf on this desk">
-                  {index + 1}. {step.label} · Unavailable
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      <p className="text-xs text-text-muted-v4">{map.ourFlow.join(' → ')}</p>
-    </div>
-  );
+/** Desk pages already show leaf tabs. The extra journey strip is hidden so the next level stays readable. */
+export function DeskWorkflow(_props: { deskId: string; leaf?: string }) {
+  return null;
 }

@@ -182,7 +182,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
   }
 
   if (!known) {
-    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on the Connectors desk." />;
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on the Connectors desk. Use the desk tabs to open a listed leaf." />;
   }
 
   const online = connectors.filter((row) => row.live?.online || row.health === 'Healthy').length;

@@ -197,7 +197,7 @@ export function backendCopy(probe: BuilderProbe): PagesBuilderCopy {
       fleet: false,
       title: 'Loopback Pages builder answered',
       detail:
-        'Project names, git remotes, and stored hostnames belong to this signed-in account. A loopback builder URL is a local adapter, not a Cloudflare Pages fleet. Creating a project does not publish a preview URL or a global CDN deploy.',
+        'Project names, git remotes, and stored hostnames belong to this signed-in account. A loopback builder URL is a local adapter, not a hosted Pages fleet. Creating a project does not publish a preview URL or a global CDN deploy.',
     };
   }
   if (probe.configured && probe.reachable) {

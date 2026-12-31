@@ -112,6 +112,8 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty={HONESTY}

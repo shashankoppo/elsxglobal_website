@@ -5,12 +5,11 @@ import Link from 'next/link';
 import { Copy, Loader2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
-import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
-import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+import { useLeafGatewayConfirm, withGatewayOptions } from '@/components/portal/leaves/LeafGatewayConfirm';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   sanitizeMode,
@@ -62,26 +61,7 @@ type PolicyItem = {
   rules: RuleItem[];
 };
 
-type PendingMutation =
-  | {
-      action: 'create';
-      name: string;
-      mode: string;
-      ruleset: string;
-      targetDomain: string;
-      intentId: string;
-    }
-  | {
-      action: 'update';
-      id: string;
-      name: string;
-      mode: string;
-      ruleset: string;
-      targetDomain: string;
-      status: string;
-      intentId: string;
-    }
-  | { action: 'delete'; id: string; intentId: string };
+type GatewayTokens = { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string };
 
 function apiError(payload: unknown, fallback: string) {
   if (!payload || typeof payload !== 'object') return fallback;
@@ -89,13 +69,6 @@ function apiError(payload: unknown, fallback: string) {
   if (typeof body.error === 'string') return body.error;
   if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
   return fallback;
-}
-
-function gatewayPayload(json: Record<string, unknown>): ActionExecutionResult | null {
-  const data = (json.data || json) as ActionExecutionResult & { gateway?: ActionExecutionResult };
-  if (data?.status && data.status !== 'executed') return data;
-  if (data?.gateway?.status && data.gateway.status !== 'executed') return data.gateway;
-  return null;
 }
 
 function formatInr(paise: number) {
@@ -124,11 +97,14 @@ export default function PortalWafPage() {
   const [formMode, setFormMode] = useState('detect');
   const [formRuleset, setFormRuleset] = useState('owasp_core');
   const [inspectUrl, setInspectUrl] = useState('');
+  const [inspectUserAgent, setInspectUserAgent] = useState('');
+  const [inspectBody, setInspectBody] = useState('');
+  const [inspectResult, setInspectResult] = useState<{ action: string; rule: string; honesty: string } | null>(null);
+  const [inspectEvents, setInspectEvents] = useState<Array<{ id: string; at: string; action: string; rule: string; url: string }>>([]);
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [formStatus, setFormStatus] = useState('active');
   const [formError, setFormError] = useState('');
-  const [gatewayOpen, setGatewayOpen] = useState(false);
-  const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
-  const [pending, setPending] = useState<PendingMutation | null>(null);
+  const gateway = useLeafGatewayConfirm();
 
   const selected = policies.find((row) => row.id === selectedId) || null;
   const selectedIdRef = useRef(selectedId);
@@ -156,6 +132,7 @@ export default function PortalWafPage() {
         if (wanted && list.some((row: PolicyItem) => row.id === wanted)) return wanted;
         return list[0]?.id || null;
       });
+      setLoadedOnce(true);
     } catch {
       setPolicies([]);
       setSelectedId(null);
@@ -220,28 +197,22 @@ export default function PortalWafPage() {
     setTimeout(() => setCopied(null), 1500);
   };
 
-  const mutate = async (payload: Record<string, unknown>, confirmationToken?: string, intentId?: string) => {
+  const mutate = async (payload: Record<string, unknown>, tokens?: GatewayTokens, retry?: (next: GatewayTokens) => Promise<void>) => {
     setBusy(true);
     setError('');
     try {
       const res = await fetch('/api/cloud/waf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...payload,
-          options: confirmationToken || intentId ? { confirmationToken, intentId } : undefined,
-        }),
+        body: JSON.stringify(withGatewayOptions(payload, tokens)),
       });
       const json = await res.json().catch(() => ({}));
       if (res.status === 402) {
         setError(apiError(json, 'Purchase a WAF plan before recording a policy.'));
         return false;
       }
-      const pendingGateway = gatewayPayload(json);
-      if (pendingGateway) {
-        setGatewayResult(pendingGateway);
-        setGatewayOpen(true);
-        return { pending: true as const, intentId: pendingGateway.intentId };
+      if (retry && gateway.capture(json, retry)) {
+        return { pending: true as const };
       }
       if (!res.ok || json.success === false) {
         setError(apiError(json, 'The WAF policy request was not completed.'));
@@ -258,8 +229,7 @@ export default function PortalWafPage() {
 
   const createPolicy = async (
     payload: { name: string; mode: string; ruleset: string; targetDomain: string },
-    confirmationToken?: string,
-    intentId?: string,
+    tokens?: GatewayTokens,
   ) => {
     const result = await mutate(
       {
@@ -269,13 +239,10 @@ export default function PortalWafPage() {
         ruleset: payload.ruleset,
         target_domain: payload.targetDomain || undefined,
       },
-      confirmationToken,
-      intentId,
+      tokens,
+      (next) => createPolicy(payload, next),
     );
-    if (result && typeof result === 'object' && 'pending' in result && result.pending) {
-      setPending({ action: 'create', ...payload, intentId: String(result.intentId || '') });
-      return;
-    }
+    if (result && typeof result === 'object' && 'pending' in result && result.pending) return;
     if (!result) return;
     setShowCreate(false);
     setFormError('');
@@ -292,8 +259,7 @@ export default function PortalWafPage() {
       targetDomain: string;
       status: string;
     },
-    confirmationToken?: string,
-    intentId?: string,
+    tokens?: GatewayTokens,
   ) => {
     const result = await mutate(
       {
@@ -305,13 +271,10 @@ export default function PortalWafPage() {
         target_domain: payload.targetDomain,
         status: payload.status,
       },
-      confirmationToken,
-      intentId,
+      tokens,
+      (next) => updatePolicy(payload, next),
     );
-    if (result && typeof result === 'object' && 'pending' in result && result.pending) {
-      setPending({ action: 'update', ...payload, intentId: String(result.intentId || '') });
-      return;
-    }
+    if (result && typeof result === 'object' && 'pending' in result && result.pending) return;
     if (!result) return;
     setShowEdit(false);
     setFormError('');
@@ -319,12 +282,9 @@ export default function PortalWafPage() {
     await loadDesk(payload.id);
   };
 
-  const deletePolicy = async (id: string, confirmationToken?: string, intentId?: string) => {
-    const result = await mutate({ action: 'delete', id }, confirmationToken, intentId);
-    if (result && typeof result === 'object' && 'pending' in result && result.pending) {
-      setPending({ action: 'delete', id, intentId: String(result.intentId || '') });
-      return;
-    }
+  const deletePolicy = async (id: string, tokens?: GatewayTokens) => {
+    const result = await mutate({ action: 'delete', id }, tokens, (next) => deletePolicy(id, next));
+    if (result && typeof result === 'object' && 'pending' in result && result.pending) return;
     if (!result) return;
     setNotice('WAF policy deleted. Remaining active policies still inspect /c/ and /w/ on this deployment.');
     await loadDesk(null);
@@ -332,7 +292,13 @@ export default function PortalWafPage() {
 
   const inspectSample = async () => {
     if (!selected) return;
+    const url = inspectUrl.trim();
+    if (!url) {
+      setError('A sample URL is required to inspect.');
+      return;
+    }
     setBusy(true);
+    setError('');
     try {
       const res = await fetch('/api/cloud/waf', {
         method: 'POST',
@@ -340,16 +306,64 @@ export default function PortalWafPage() {
         body: JSON.stringify({
           action: 'inspect',
           id: selected.id,
-          url: inspectUrl || `${window.location.origin}/w/sample/?q=1`,
+          url,
+          userAgent: inspectUserAgent,
+          body: inspectBody,
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setNotice(apiError(json, 'The sample request was not inspected.'));
+        setInspectResult(null);
+        setError(apiError(json, 'The sample request was not inspected.'));
         return;
       }
-      const data = (json.data || json) as { decision?: { action?: string; rule?: string } };
-      setNotice(`Inspect ${data.decision?.action || 'allow'}${data.decision?.rule ? `: ${data.decision.rule}` : ''}.`);
+      const data = (json.data || json) as {
+        decision?: { action?: string; rule?: string };
+        honesty?: string;
+      };
+      const action = data.decision?.action || 'allow';
+      const rule = data.decision?.rule || '';
+      setInspectResult({
+        action,
+        rule,
+        honesty: data.honesty || 'Inspect evaluates the stored policy mode. Hits stay unpublished.',
+      });
+      setInspectEvents((prev) =>
+        [{ id: `${Date.now()}`, at: new Date().toISOString(), action, rule, url }, ...prev].slice(0, 20),
+      );
+      setNotice(`Inspect ${action}${rule ? `: ${rule}` : ''}.`);
+    } catch {
+      setError('The sample request was not inspected.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const probeLive = async () => {
+    const raw = inspectUrl.trim();
+    if (!raw) {
+      setError('A /c/ or /w/ URL is required to probe this deployment.');
+      return;
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(raw, window.location.origin);
+    } catch {
+      setError('Sample URL must be a valid URL or a /c/ or /w/ path.');
+      return;
+    }
+    if (!parsed.pathname.startsWith('/c/') && !parsed.pathname.startsWith('/w/')) {
+      setError('Live probe only calls /c/ or /w/ on this deployment.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch(parsed.toString(), { credentials: 'omit' });
+      const body = await res.text();
+      setNotice(`Live probe ${res.status}: ${body.slice(0, 180) || 'empty body'}`);
+    } catch {
+      setError('The /c/ or /w/ URL could not be reached.');
     } finally {
       setBusy(false);
     }
@@ -456,7 +470,7 @@ export default function PortalWafPage() {
       <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <HonestMeter label="Policies" value={policies.length} />
+        <HonestMeter label="Policies" value={loadedOnce ? policies.length : null} />
         <HonestMeter label="Rule hits" value={null} />
         <HonestMeter label="Blocked attacks" value={null} />
         <HonestMeter label="Requests" value={null} unavailable="Unmetered" />
@@ -475,7 +489,11 @@ export default function PortalWafPage() {
       </div>
 
       {error ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div>
+        <div className="space-y-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">
+          <p>{error}</p>
+          <p className="text-text-muted-v4">The WAF desk stayed on this page. Retry the list request or switch tabs.</p>
+          <ConsoleBtn onClick={() => void loadDesk()}>Retry</ConsoleBtn>
+        </div>
       ) : null}
       {notice ? (
         <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-xs text-green-300">{notice}</div>
@@ -484,10 +502,18 @@ export default function PortalWafPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-4 space-y-3">
           <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter policies" />
-          {loading ? (
+          {loading && !loadedOnce ? (
             <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-8 justify-center">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading policies
             </div>
+          ) : error && policies.length === 0 ? (
+            <ConsoleEmpty
+              title="WAF policies could not be loaded"
+              hint="Retry the list request. A failed load is not an empty WAF inventory."
+              action={
+                <ConsoleBtn onClick={() => void loadDesk()}>Retry</ConsoleBtn>
+              }
+            />
           ) : filtered.length === 0 ? (
             <ConsoleEmpty
               title={policies.length === 0 ? 'No WAF policies on this account' : 'No policies match this filter'}
@@ -614,7 +640,7 @@ export default function PortalWafPage() {
                       mode: 'detect',
                       ruleset: selected.ruleset,
                       targetDomain: selected.targetDomain || '',
-                      status: selected.inventoryStatus === 'disabled' ? 'disabled' : 'active',
+                      status: selected.inventoryStatus,
                     })
                   }
                 >
@@ -629,12 +655,46 @@ export default function PortalWafPage() {
                       mode: 'block',
                       ruleset: selected.ruleset,
                       targetDomain: selected.targetDomain || '',
-                      status: selected.inventoryStatus === 'disabled' ? 'disabled' : 'active',
+                      status: selected.inventoryStatus,
                     })
                   }
                 >
                   Block
                 </ConsoleBtn>
+                {selected.inventoryStatus === 'active' ? (
+                  <ConsoleBtn
+                    disabled={busy}
+                    onClick={() =>
+                      void updatePolicy({
+                        id: selected.id,
+                        name: selected.name,
+                        mode: selected.mode,
+                        ruleset: selected.ruleset,
+                        targetDomain: selected.targetDomain || '',
+                        status: 'disabled',
+                      })
+                    }
+                  >
+                    Disable
+                  </ConsoleBtn>
+                ) : (
+                  <ConsoleBtn
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() =>
+                      void updatePolicy({
+                        id: selected.id,
+                        name: selected.name,
+                        mode: selected.mode,
+                        ruleset: selected.ruleset,
+                        targetDomain: selected.targetDomain || '',
+                        status: 'active',
+                      })
+                    }
+                  >
+                    Enable
+                  </ConsoleBtn>
+                )}
               </div>
               <div className="space-y-2">
                 <label className="block text-xs text-text-primary-v4">
@@ -646,9 +706,28 @@ export default function PortalWafPage() {
                     className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
                   />
                 </label>
+                <label className="block text-xs text-text-primary-v4">
+                  User agent
+                  <input
+                    value={inspectUserAgent}
+                    onChange={(e) => setInspectUserAgent(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                  />
+                </label>
+                <label className="block text-xs text-text-primary-v4">
+                  Body
+                  <textarea
+                    value={inspectBody}
+                    onChange={(e) => setInspectBody(e.target.value)}
+                    className="mt-1 h-20 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                  />
+                </label>
                 <div className="flex flex-wrap gap-2">
-                  <ConsoleBtn onClick={() => void inspectSample()} disabled={busy}>
+                  <ConsoleBtn onClick={() => void inspectSample()} disabled={busy || !inspectUrl.trim()}>
                     Inspect sample
+                  </ConsoleBtn>
+                  <ConsoleBtn onClick={() => void probeLive()} disabled={busy || !inspectUrl.trim()}>
+                    Probe /c/ or /w/
                   </ConsoleBtn>
                   <ConsoleBtn onClick={() => void fleetNotice('hits')} disabled={busy}>
                     Hits unavailable
@@ -657,6 +736,25 @@ export default function PortalWafPage() {
                     Analytics unavailable
                   </ConsoleBtn>
                 </div>
+                {inspectResult ? (
+                  <div className="rounded-lg border border-hairline px-3 py-2 text-xs">
+                    <p className="font-semibold text-text-primary-v4">Decision {inspectResult.action}</p>
+                    <p className="text-text-secondary-v4 mt-0.5">{inspectResult.rule || 'No rule matched'}</p>
+                    <p className="text-text-muted-v4 mt-0.5">{inspectResult.honesty}</p>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-text-muted-v4">No inspect decision in this session. Empty stays empty.</p>
+                )}
+                {inspectEvents.length === 0 ? null : (
+                  <ul className="space-y-1 text-[11px] text-text-secondary-v4">
+                    {inspectEvents.map((row) => (
+                      <li key={row.id}>
+                        {row.at.slice(11, 19)} {row.action}
+                        {row.rule ? ` · ${row.rule}` : ''} · {row.url}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           )}
@@ -768,26 +866,7 @@ export default function PortalWafPage() {
         </div>
       ) : null}
 
-      {gatewayOpen && gatewayResult ? (
-        <ActionConfirmationModal
-          isOpen={gatewayOpen}
-          result={gatewayResult}
-          onClose={() => setGatewayOpen(false)}
-          onConfirmTier1={async (token) => {
-            if (pending?.action === 'create') {
-              await createPolicy(pending, token, pending.intentId);
-            }
-            if (pending?.action === 'update') {
-              await updatePolicy(pending, token, pending.intentId);
-            }
-            if (pending?.action === 'delete') {
-              await deletePolicy(pending.id, token, pending.intentId);
-            }
-            setGatewayOpen(false);
-          }}
-          onVerifyTier2={async () => undefined}
-        />
-      ) : null}
+      {gateway.modal}
     </div>
   );
 }

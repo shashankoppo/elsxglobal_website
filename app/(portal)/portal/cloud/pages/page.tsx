@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Copy, ExternalLink, Loader2, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
@@ -83,13 +83,6 @@ type PendingMutation =
   | { action: 'deploy'; projectId: string; intentId: string }
   | { action: 'delete'; projectId: string; intentId: string };
 
-const LEAVES = [
-  { id: 'overview', href: '/portal/cloud/pages', label: 'Overview' },
-  { id: 'deployments', href: '/portal/cloud/pages/deployments', label: 'Deployments' },
-  { id: 'domains', href: '/portal/cloud/pages/domains', label: 'Custom domains' },
-  { id: 'settings', href: '/portal/cloud/pages/settings', label: 'Settings' },
-];
-
 export default function PagesManagementPage() {
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -140,16 +133,14 @@ export default function PagesManagementPage() {
 
   const loadDesk = useCallback(async (keepId?: string | null) => {
     setLoading(true);
-    setError('');
     try {
       const res = await fetch('/api/cloud/pages', { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setProjects([]);
-        setSelectedId(null);
-        setError(apiError(json, 'Pages projects could not be loaded.'));
+        setError(apiError(json, 'Pages projects could not be loaded. Retry on this desk.'));
         return;
       }
+      setError('');
       const data = dataOf(json);
       const list = Array.isArray(data.projects) ? (data.projects as ProjectRow[]) : [];
       setProjects(list);
@@ -173,9 +164,7 @@ export default function PagesManagementPage() {
         return list[0]?.id || null;
       });
     } catch {
-      setProjects([]);
-      setSelectedId(null);
-      setError('Pages projects could not be loaded.');
+      setError('Pages projects could not be loaded. Check the connection and retry.');
     } finally {
       setLoading(false);
     }
@@ -503,8 +492,6 @@ export default function PagesManagementPage() {
         }
       />
 
-      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === 'overview' }))} />
-
       <ProviderStatusBanner
         connected={connected}
         provider="Pages builder"
@@ -524,17 +511,25 @@ export default function PagesManagementPage() {
       <ProductConnect product="pages" resource={selected?.name} />
 
       {error ? (
-        <div className="rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{error}</div>
+        <div className="space-y-2 rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+          <p>{error}</p>
+          <p className="text-text-muted-v4">The Pages desk stayed on this page. Retry the list request or switch tabs.</p>
+          <ConsoleBtn onClick={() => void loadDesk(selectedId)}>Retry</ConsoleBtn>
+        </div>
       ) : null}
       {notice ? (
         <div className="rounded border border-signal/30 bg-signal/10 px-3 py-2 text-xs text-text-primary-v4">{notice}</div>
       ) : null}
 
-      {loading ? (
+      {loading && projects.length === 0 ? (
         <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-10 justify-center">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading Pages projects
         </div>
-      ) : (
+      ) : null}
+      {loading && projects.length > 0 ? (
+        <p className="text-xs text-text-muted-v4" role="status">Refreshing Pages…</p>
+      ) : null}
+      {!(loading && projects.length === 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="lg:col-span-4 space-y-3">
             <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search projects or hostnames" />

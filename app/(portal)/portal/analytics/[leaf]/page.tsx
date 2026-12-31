@@ -1,5 +1,7 @@
-import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
+'use client';
+
+import { AnalyticsDesk } from '../analytics-desk';
 
 export default function AnalyticsLeafPage({ params }: { params: { leaf: string } }) {
-  return <UniqueDeskLeaf deskId="analytics" leaf={params.leaf} />;
+  return <AnalyticsDesk initialLeaf={params.leaf} />;
 }

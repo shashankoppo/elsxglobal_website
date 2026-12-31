@@ -117,7 +117,7 @@ describe('admin waf desk', () => {
     expect(copy.detail).toMatch(/not a managed WAF fleet/);
     expect(copy.meters.hits).toBeNull();
     expect(copy.meters.blocked).toBeNull();
-    expect(copy.honesty).toMatch(/does not provide Cloudflare or AWS WAF parity/);
+    expect(copy.honesty).toMatch(/Live rule hits, blocked-attack counts, and a managed WAF fleet are not published/);
   });
 
   it('keeps the staff desk session-gated and inventory-only', () => {

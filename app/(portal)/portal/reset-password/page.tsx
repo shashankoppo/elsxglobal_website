@@ -249,7 +249,7 @@ function ResetPasswordContent() {
         </div>
         <div className="flex items-center justify-center gap-2 mt-6 text-xs text-muted-foreground">
           <Shield className="h-3.5 w-3.5" />
-          Secured by Supabase Auth
+          A valid recovery session is required. This page does not offer enterprise SSO.
         </div>
       </div>
     </div>

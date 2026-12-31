@@ -83,7 +83,7 @@ export async function invokeWorkerRequest(
       return withInvokeHonesty(
         dispatched,
         'workerd-adapter',
-        `This /w request was dispatched to the configured workerd adapter. That adapter is not a Cloudflare fleet.${loopbackNote}`,
+        `This /w request was dispatched to the configured workerd adapter. That adapter is not a worldwide isolate fleet.${loopbackNote}`,
       );
     }
     console.warn(

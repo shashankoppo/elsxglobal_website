@@ -63,14 +63,17 @@ function GenericBoundLeaf({ deskId, leaf }: { deskId: string; leaf: string }) {
   const load = useCallback(async () => {
     if (!plan) return;
     setLoading(true);
-    const res = await fetch(plan.api.list, { cache: 'no-store' });
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'This desk could not be loaded.'));
-      setRows([]);
-    } else {
-      setError(null);
-      setRows(fallbackRows(json));
+    try {
+      const res = await fetch(plan.api.list, { cache: 'no-store' });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(apiErrorMessage(json, 'This desk could not be loaded. Retry on this leaf.'));
+      } else {
+        setError(null);
+        setRows(fallbackRows(json));
+      }
+    } catch {
+      setError('This desk could not be loaded. Check the connection and retry.');
     }
     setLoading(false);
   }, [plan]);
@@ -85,7 +88,12 @@ function GenericBoundLeaf({ deskId, leaf }: { deskId: string; leaf: string }) {
     return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
   }
   if (!contract.leaves.some((item) => item.id === leaf)) {
-    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
+    return (
+      <ConsoleEmpty
+        title="Unknown leaf"
+        hint="That sub-page is not on this desk. Use the desk tabs to open a listed leaf."
+      />
+    );
   }
 
   async function create(input: { name: string; environment: string; metadata: Record<string, string> }) {

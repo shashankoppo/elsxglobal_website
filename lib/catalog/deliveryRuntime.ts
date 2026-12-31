@@ -3,12 +3,20 @@
 import { gzipSync } from 'zlib';
 import { sql } from '@/lib/zerotrust/db';
 import { purgeCdnCache } from '@/lib/cdn/originProxy';
+import { pickCacheRule, type CacheRuleResolution, type CacheRuleRow } from '@/lib/catalog/cacheRules';
 
-type CatalogRow = {
-  id: string;
-  status: string | null;
-  metadata: Record<string, unknown> | null;
-};
+export {
+  cacheRuleHostApplies,
+  cacheRulePathMatches,
+  cacheRuleSkips,
+  pickCacheRule,
+  sanitizeCacheRuleMatch,
+  sanitizeCacheRulePriority,
+  sanitizeCacheRuleTtl,
+} from '@/lib/catalog/cacheRules';
+export type { CacheRuleResolution, CacheRuleRow } from '@/lib/catalog/cacheRules';
+
+type CatalogRow = CacheRuleRow;
 
 function asMeta(raw: unknown): Record<string, unknown> {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>;
@@ -31,16 +39,24 @@ function pathOf(url: string, fallback: string): string {
   }
 }
 
-function hostApplies(ruleHost: string, requestHost: string): boolean {
-  const target = ruleHost.trim().toLowerCase();
-  if (!target) return true;
-  return requestHost === target || requestHost.endsWith(`.${target}`);
+export function collectSpeedHosts(url: string, extraHosts: string[] = []): string[] {
+  const hosts = new Set<string>();
+  const primary = hostOf(url);
+  if (primary) hosts.add(primary);
+  for (const extra of extraHosts) {
+    const host = String(extra || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\.$/, '');
+    if (host) hosts.add(host);
+  }
+  return Array.from(hosts);
 }
 
-function pathMatches(match: string, path: string): boolean {
-  const needle = match.trim() || '/';
-  if (needle === '*' || needle === '/*') return true;
-  return path === needle || path.startsWith(needle.endsWith('/') ? needle : `${needle}`) || path.includes(needle);
+export function speedHostApplies(ruleHost: string, hosts: string[]): boolean {
+  const target = ruleHost.trim().toLowerCase();
+  if (!target) return true;
+  return hosts.some((requestHost) => requestHost === target || requestHost.endsWith(`.${target}`));
 }
 
 export async function resolveCacheRule(input: {
@@ -48,27 +64,22 @@ export async function resolveCacheRule(input: {
   url: string;
   path: string;
   fallbackTtl: number;
-}): Promise<{ ttlSeconds: number; skipCache: boolean; matched: boolean }> {
+}): Promise<CacheRuleResolution> {
   const rows = await sql<CatalogRow>(
-    `SELECT id, status, metadata FROM public.cloud_catalog_resources
+    `SELECT id, name, status, metadata, updated_at FROM public.cloud_catalog_resources
      WHERE user_id::text = $1 AND kind = 'cache-rules'`,
     [input.userId],
   ).catch(() => []);
   const host = hostOf(input.url);
   const path = input.path || pathOf(input.url, '/');
-  for (const row of rows) {
-    if (String(row.status || '') === 'disabled') continue;
-    const meta = asMeta(row.metadata);
-    if (!hostApplies(String(meta.hostname || ''), host)) continue;
-    if (!pathMatches(String(meta.match || '/'), path)) continue;
-    const ttl = Number(meta.ttl);
-    const ttlSeconds = Number.isFinite(ttl) ? ttl : input.fallbackTtl;
-    return { ttlSeconds, skipCache: ttlSeconds <= 0, matched: true };
-  }
-  return { ttlSeconds: input.fallbackTtl, skipCache: false, matched: false };
+  return pickCacheRule(rows, { host, path, fallbackTtl: input.fallbackTtl });
 }
 
-export async function loadSpeedFlags(input: { userId: string; url: string }): Promise<{
+export async function loadSpeedFlags(input: {
+  userId: string;
+  url: string;
+  extraHosts?: string[];
+}): Promise<{
   minify: boolean;
   compression: boolean;
 }> {
@@ -77,13 +88,13 @@ export async function loadSpeedFlags(input: { userId: string; url: string }): Pr
      WHERE user_id::text = $1 AND kind = 'speed'`,
     [input.userId],
   ).catch(() => []);
-  const host = hostOf(input.url);
+  const hosts = collectSpeedHosts(input.url, input.extraHosts || []);
   let minify = false;
   let compression = false;
   for (const row of rows) {
     if (String(row.status || '') === 'disabled') continue;
     const meta = asMeta(row.metadata);
-    if (!hostApplies(String(meta.hostname || ''), host)) continue;
+    if (!speedHostApplies(String(meta.hostname || ''), hosts)) continue;
     if (String(meta.minify || '').toLowerCase() === 'on') minify = true;
     if (String(meta.compression || '').toLowerCase() === 'on') compression = true;
   }
@@ -112,10 +123,15 @@ export function minifyBody(contentType: string, body: Buffer): Buffer {
 export async function applySpeedToResponse(input: {
   userId: string;
   url: string;
+  extraHosts?: string[];
   request: Request;
   response: Response;
 }): Promise<Response> {
-  const flags = await loadSpeedFlags({ userId: input.userId, url: input.url });
+  const flags = await loadSpeedFlags({
+    userId: input.userId,
+    url: input.url,
+    extraHosts: input.extraHosts,
+  });
   if (!flags.minify && !flags.compression) return input.response;
   if (input.request.method === 'HEAD') return input.response;
   const contentType = input.response.headers.get('content-type') || '';
@@ -132,6 +148,9 @@ export async function applySpeedToResponse(input: {
     body = gzipSync(body);
     headers.set('Content-Encoding', 'gzip');
     headers.set('X-Vault-Compression', 'gzip');
+    const vary = headers.get('Vary');
+    if (!vary) headers.set('Vary', 'Accept-Encoding');
+    else if (!/\baccept-encoding\b/i.test(vary)) headers.set('Vary', `${vary}, Accept-Encoding`);
   }
   return new Response(new Uint8Array(body), { status: input.response.status, headers });
 }

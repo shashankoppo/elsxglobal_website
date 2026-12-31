@@ -17,5 +17,6 @@ describe('dedicated product desks', () => {
     expect(hit.some((section) => section.title === 'Licensed products')).toBe(true);
     expect(hit.flatMap((section) => section.items).some((item) => item.id === 'vdr')).toBe(true);
     expect(searchAdminNavItems('', ADMIN_NAV)).toHaveLength(ADMIN_NAV.length);
+    expect(searchAdminNavItems('daily operations', ADMIN_NAV).flatMap((section) => section.items).some((item) => item.label === 'Daily operations')).toBe(true);
   });
 });

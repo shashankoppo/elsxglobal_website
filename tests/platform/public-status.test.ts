@@ -29,6 +29,8 @@ describe('public status payload', () => {
     expect(payload.slaTarget).toBe('99.9%');
     expect(payload.components.find((c) => c.id === 'schema')?.status).toBe('operational');
     expect(payload.notes.join(' ')).not.toMatch(/99\.99%/);
+    expect(payload.components.find((c) => c.id === 'app-health')?.group).toBe('control-plane');
+    expect(payload.notes.join(' ')).toMatch(/live in-process probes/);
   });
 
   it('marks commerce degraded when the claim function is missing', () => {

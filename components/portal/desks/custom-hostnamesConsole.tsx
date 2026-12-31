@@ -202,7 +202,7 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
       <ProviderStatusBanner
         connected
         provider="DNS and TLS observation"
-        detail={`This is not ACM or Cloudflare SSL. Point CNAME to ${cnameTarget}${platformAddresses.length ? ` or A/AAAA to ${platformAddresses.slice(0, 4).join(', ')}` : ''}. A certificate is recorded as present only after a trusted handshake. Coolify or the reverse proxy must already terminate TLS for that name.`}
+        detail={`Point CNAME to ${cnameTarget}${platformAddresses.length ? ` or A/AAAA to ${platformAddresses.slice(0, 4).join(', ')}` : ''}. A certificate is recorded as present only after a trusted handshake. The reverse proxy must already terminate TLS for that name. This desk is not a public certificate authority.`}
       />
       <div className="grid gap-2 sm:grid-cols-4">
         <HonestMeter label="Hostnames" value={rows.length} />

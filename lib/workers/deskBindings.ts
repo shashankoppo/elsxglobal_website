@@ -20,15 +20,31 @@ import {
   type StoredWorkerBinding,
 } from '@/lib/workers/bindings';
 import {
+  httpTriggerPath,
+  implicitHttpTrigger,
   mapTriggerRow,
   sanitizeCronExpression,
   sanitizeTriggerName,
   sanitizeTriggerType,
   triggerFallbackName,
   triggerScheduleCopy,
+  type StoredWorkerTrigger,
 } from '@/lib/workers/triggers';
+import { runWorkerTriggerNow } from '@/lib/workers/cron';
 
-export const BINDING_ACTIONS = new Set(['bind_worker', 'unbind_worker', 'create_trigger', 'delete_trigger']);
+export const BINDING_ACTIONS = new Set([
+  'bind_worker',
+  'unbind_worker',
+  'create_trigger',
+  'update_trigger',
+  'set_trigger_enabled',
+  'run_trigger',
+  'delete_trigger',
+]);
+
+const TRIGGER_SELECT =
+  'id, worker_id, trigger_type, trigger_name, schedule_or_resource, status, created_at, updated_at, enabled, last_fired_at, last_status_code, last_error';
+const TRIGGER_SELECT_FALLBACK = 'id, worker_id, trigger_type, trigger_name, schedule_or_resource, status, created_at';
 
 type WorkerKeyRow = { id: string; tenant_id?: string | null; name: string };
 
@@ -146,14 +162,53 @@ async function loadTriggers(
   supabase: ReturnType<typeof createServerClient>,
   workerIds: string[],
 ) {
-  if (workerIds.length === 0) return { rows: [], error: null as { code?: string; message?: string } | null };
-  const { data, error } = await supabase
+  if (workerIds.length === 0) return { rows: [] as StoredWorkerTrigger[], error: null as { code?: string; message?: string } | null };
+  const primary = await supabase
     .from('cloud_worker_triggers')
-    .select('id, worker_id, trigger_type, trigger_name, schedule_or_resource, status, created_at')
+    .select(TRIGGER_SELECT)
     .in('worker_id', workerIds)
     .order('created_at', { ascending: false });
-  if (error) return { rows: [], error };
-  return { rows: (data || []).map((row) => mapTriggerRow(row)), error: null };
+  const loaded = primary.error
+    ? await supabase
+        .from('cloud_worker_triggers')
+        .select(TRIGGER_SELECT_FALLBACK)
+        .in('worker_id', workerIds)
+        .order('created_at', { ascending: false })
+    : primary;
+  if (loaded.error) return { rows: [], error: loaded.error };
+  return { rows: (loaded.data || []).map((row) => mapTriggerRow(row)), error: null };
+}
+
+function withImplicitHttp(worker: WorkerKeyRow | null, rows: StoredWorkerTrigger[]): StoredWorkerTrigger[] {
+  if (!worker) return rows;
+  if (rows.some((row) => row.type === 'http')) return rows;
+  return [implicitHttpTrigger(worker.id, worker.name), ...rows];
+}
+
+async function persistTrigger(
+  supabase: ReturnType<typeof createServerClient>,
+  payload: Record<string, unknown>,
+) {
+  const primary = await supabase
+    .from('cloud_worker_triggers')
+    .upsert(payload, { onConflict: 'worker_id,trigger_name' })
+    .select(TRIGGER_SELECT)
+    .single();
+  if (!primary.error && primary.data) return primary;
+  return supabase
+    .from('cloud_worker_triggers')
+    .upsert(
+      {
+        worker_id: payload.worker_id,
+        trigger_type: payload.trigger_type,
+        trigger_name: payload.trigger_name,
+        schedule_or_resource: payload.schedule_or_resource,
+        status: payload.status,
+      },
+      { onConflict: 'worker_id,trigger_name' },
+    )
+    .select(TRIGGER_SELECT_FALLBACK)
+    .single();
 }
 
 async function requireDeskUser(req: NextRequest) {
@@ -209,7 +264,7 @@ export async function handleWorkersBindingsGet(req: NextRequest) {
       const match = named.find((item) => item.id === row.resource || item.name === row.resource);
       return { ...row, resourceName: match?.name || row.resource };
     });
-    const namedTriggers = triggers.rows.map((row) => {
+    const namedTriggers = withImplicitHttp(worker, triggers.rows).map((row) => {
       if (row.type !== 'queue') return { ...row, resourceName: row.scheduleOrResource };
       const match = named.find((item) => item.kind === 'queue' && (item.id === row.scheduleOrResource || item.name === row.scheduleOrResource));
       return { ...row, resourceName: match?.name || row.scheduleOrResource };
@@ -314,9 +369,9 @@ export async function handleWorkersBindingsPost(req: NextRequest) {
       });
     }
 
-    if (action === 'create_trigger') {
+    if (action === 'create_trigger' || action === 'update_trigger') {
       const type = sanitizeTriggerType(body.type || body.triggerType);
-      if (!type) return err('BAD_REQUEST', 'Trigger type must be cron or queue.', { status: 400 });
+      if (!type) return err('BAD_REQUEST', 'Trigger type must be cron, HTTP, or queue.', { status: 400 });
       let scheduleOrResource = '';
       if (type === 'cron') {
         const cron = sanitizeCronExpression(body.cron || body.schedule || body.expression);
@@ -324,6 +379,8 @@ export async function handleWorkersBindingsPost(req: NextRequest) {
           return err('BAD_REQUEST', 'Cron must be a 5- or 6-field expression such as 0 * * * *.', { status: 400 });
         }
         scheduleOrResource = cron;
+      } else if (type === 'http') {
+        scheduleOrResource = httpTriggerPath(found.data.name);
       } else {
         const resource = sanitizeBindingResource(body.resource || body.queue || body.queueName);
         if (!resource) return err('BAD_REQUEST', 'Choose a queue on this account.', { status: 400 });
@@ -333,29 +390,158 @@ export async function handleWorkersBindingsPost(req: NextRequest) {
       }
       const name = sanitizeTriggerName(body.triggerName || body.trigger, triggerFallbackName(type, scheduleOrResource));
       if (!name) return err('BAD_REQUEST', 'Trigger name must be letters, numbers, dot, underscore, or hyphen.', { status: 400 });
+      const enabled = body.enabled === false || body.enabled === 'false' ? false : true;
 
-      const { data, error } = await supabase
-        .from('cloud_worker_triggers')
-        .upsert(
-          {
-            worker_id: found.data.id,
+      if (action === 'update_trigger') {
+        const triggerId = String(body.triggerId || body.id || '');
+        if (!triggerId || !isUuid(triggerId)) return err('BAD_REQUEST', 'Trigger id must be a UUID.', { status: 400 });
+        const updated = await supabase
+          .from('cloud_worker_triggers')
+          .update({
             trigger_type: type,
             trigger_name: name,
             schedule_or_resource: scheduleOrResource,
-            status: 'stored_not_scheduled',
-          },
-          { onConflict: 'worker_id,trigger_name' },
-        )
-        .select('id, worker_id, trigger_type, trigger_name, schedule_or_resource, status, created_at')
-        .single();
+            enabled,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', triggerId)
+          .eq('worker_id', found.data.id)
+          .select(TRIGGER_SELECT)
+          .maybeSingle();
+        const fallback = updated.error
+          ? await supabase
+              .from('cloud_worker_triggers')
+              .update({
+                trigger_type: type,
+                trigger_name: name,
+                schedule_or_resource: scheduleOrResource,
+              })
+              .eq('id', triggerId)
+              .eq('worker_id', found.data.id)
+              .select(TRIGGER_SELECT_FALLBACK)
+              .maybeSingle()
+          : updated;
+        if (fallback.error) {
+          return persistFailed(missingRelation(fallback.error.code, fallback.error.message), 'The trigger was not updated.');
+        }
+        if (!fallback.data) return err('NOT_FOUND', 'Trigger not found.', { status: 404 });
+        return ok({
+          status: 'executed',
+          trigger: mapTriggerRow(fallback.data),
+          triggersRuntime: triggerScheduleCopy(),
+          notice: `Trigger ${name} updated on this worker.`,
+        });
+      }
+
+      const { data, error } = await persistTrigger(supabase, {
+        worker_id: found.data.id,
+        trigger_type: type,
+        trigger_name: name,
+        schedule_or_resource: scheduleOrResource,
+        status: 'stored_not_scheduled',
+        enabled,
+        updated_at: new Date().toISOString(),
+      });
       if (error || !data) {
         return persistFailed(missingRelation(error?.code, error?.message), 'The trigger was not saved.');
       }
+      const notice =
+        type === 'cron'
+          ? `Cron trigger ${name} scheduled on this deployment.`
+          : type === 'http'
+            ? `HTTP trigger ${name} stored for /w/${found.data.name}/ on this deployment.`
+            : `Queue trigger ${name} stored, not consumed.`;
       return ok({
         status: 'executed',
         trigger: mapTriggerRow(data),
         triggersRuntime: triggerScheduleCopy(),
-        notice: type === 'cron' ? `Cron trigger ${name} scheduled on this deployment.` : `Queue trigger ${name} stored, not consumed.`,
+        notice,
+      });
+    }
+
+    if (action === 'set_trigger_enabled') {
+      const enabled = !(body.enabled === false || body.enabled === 'false' || body.enabled === 0);
+      const triggerId = String(body.triggerId || body.id || '');
+      const type = sanitizeTriggerType(body.type || body.triggerType);
+      if (triggerId && isUuid(triggerId)) {
+        const updated = await supabase
+          .from('cloud_worker_triggers')
+          .update({ enabled, updated_at: new Date().toISOString() })
+          .eq('id', triggerId)
+          .eq('worker_id', found.data.id)
+          .select(TRIGGER_SELECT)
+          .maybeSingle();
+        if (updated.error) {
+          return persistFailed(missingRelation(updated.error.code, updated.error.message), 'The trigger state was not saved.');
+        }
+        if (!updated.data) return err('NOT_FOUND', 'Trigger not found.', { status: 404 });
+        return ok({
+          status: 'executed',
+          trigger: mapTriggerRow(updated.data),
+          triggersRuntime: triggerScheduleCopy(),
+          notice: enabled ? 'Trigger enabled.' : 'Trigger disabled.',
+        });
+      }
+      if (type === 'http') {
+        const { data, error } = await persistTrigger(supabase, {
+          worker_id: found.data.id,
+          trigger_type: 'http',
+          trigger_name: 'http',
+          schedule_or_resource: httpTriggerPath(found.data.name),
+          status: 'stored_not_scheduled',
+          enabled,
+          updated_at: new Date().toISOString(),
+        });
+        if (error || !data) {
+          return persistFailed(missingRelation(error?.code, error?.message), 'The HTTP trigger state was not saved.');
+        }
+        return ok({
+          status: 'executed',
+          trigger: mapTriggerRow(data),
+          triggersRuntime: triggerScheduleCopy(),
+          notice: enabled
+            ? `HTTP trigger enabled. Public requests answer at /w/${found.data.name}/.`
+            : `HTTP trigger disabled. Public /w/${found.data.name}/ requests are refused. Cron can still fire.`,
+        });
+      }
+      return err('BAD_REQUEST', 'Trigger id must be a UUID.', { status: 400 });
+    }
+
+    if (action === 'run_trigger') {
+      const triggerId = String(body.triggerId || body.trigger || '');
+      let trigger: StoredWorkerTrigger | null = null;
+      if (triggerId && isUuid(triggerId)) {
+        const loaded = await loadTriggers(supabase, [found.data.id]);
+        if (loaded.error) return persistFailed(missingRelation(loaded.error.code, loaded.error.message), 'Worker triggers could not be read.');
+        trigger = loaded.rows.find((row) => row.id === triggerId) || null;
+        if (!trigger) return err('NOT_FOUND', 'Trigger not found.', { status: 404 });
+      } else if (sanitizeTriggerType(body.type || body.triggerType) === 'http') {
+        const loaded = await loadTriggers(supabase, [found.data.id]);
+        trigger = loaded.rows.find((row) => row.type === 'http') || implicitHttpTrigger(found.data.id, found.data.name);
+      } else {
+        return err('BAD_REQUEST', 'Trigger id must be a UUID.', { status: 400 });
+      }
+      if (trigger.type === 'queue') {
+        return err('BAD_REQUEST', 'Queue consumers are not attached on this deployment.', { status: 400 });
+      }
+      const invoked = await runWorkerTriggerNow({
+        triggerId: trigger.id,
+        workerId: found.data.id,
+        workerName: found.data.name,
+        type: trigger.type,
+        scheduleOrResource: trigger.scheduleOrResource,
+      });
+      if (invoked.status === 0) {
+        return err('INVOKE_FAILED', invoked.error || 'The invoke URL could not be reached.', { status: 503 });
+      }
+      return ok({
+        status: 'executed',
+        invokeStatus: invoked.status,
+        invokeOk: invoked.ok,
+        triggersRuntime: triggerScheduleCopy(),
+        notice: invoked.ok
+          ? `Invoked /w/${found.data.name}/ on this deployment (${invoked.status}).`
+          : `Invoke of /w/${found.data.name}/ returned ${invoked.status}.`,
       });
     }
 

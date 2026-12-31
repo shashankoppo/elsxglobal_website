@@ -7,7 +7,8 @@ import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/compone
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
-import { adapterConnected, asRecord, gatewayPending, meterValue } from '@/lib/portal/desks/compute-http';
+import { adapterConnected, asRecord, meterValue } from '@/lib/portal/desks/compute-http';
+import { useLeafGatewayConfirm, withGatewayOptions } from '@/components/portal/leaves/LeafGatewayConfirm';
 
 const HONESTY = 'Namespace inventory is stored here. Replica, CPU, and log meters appear only when the API returns them.';
 
@@ -30,6 +31,7 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
   const [workloads, setWorkloads] = useState<Record<string, unknown>[]>([]);
   const [logs, setLogs] = useState<Record<string, unknown>[]>([]);
   const [detailMeters, setDetailMeters] = useState<Record<string, unknown>>({});
+  const gateway = useLeafGatewayConfirm();
 
   const filtered = useMemo(
     () => namespaces.filter((row) => matchesQuery(`${text(row.displayName, text(row.name))} ${text(row.namespace)}`, search)),
@@ -70,36 +72,65 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
     });
   }
 
-  async function createNamespace() {
+  async function createNamespace(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/containers', 'POST', {
-      action: 'create_namespace',
-      displayName: displayName.trim(),
-      planId: planId || text(plans[0]?.id) || 'starter',
-    });
+    const result = await sendJson(
+      '/api/cloud/containers',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'create_namespace',
+          displayName: displayName.trim(),
+          planId: planId || text(plans[0]?.id) || 'starter',
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (gatewayPending(result.json)) state.setError('This create needs confirmation. Open the Containers overview to approve it.');
-    else if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => createNamespace(next))) return;
+    if (!result.ok) state.setError(result.error);
     else state.setNotice('Namespace recorded.');
     await state.load();
   }
 
-  async function createWorkload() {
+  async function createWorkload(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!selected) return;
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/containers', 'POST', {
-      action: 'create_workload',
-      namespaceId: text(selected.id),
-      name: workloadName.trim(),
-      image: image.trim(),
-      requestedReplicas: replicas.trim() ? Number(replicas) : undefined,
-      containerPort: port.trim() ? Number(port) : undefined,
-    });
+    const result = await sendJson(
+      '/api/cloud/containers',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'create_workload',
+          namespaceId: text(selected.id),
+          name: workloadName.trim(),
+          image: image.trim(),
+          requestedReplicas: replicas.trim() ? Number(replicas) : undefined,
+          containerPort: port.trim() ? Number(port) : undefined,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (gatewayPending(result.json)) state.setError('This workload needs confirmation. Open the Containers overview to approve it.');
-    else if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => createWorkload(next))) return;
+    if (!result.ok) state.setError(result.error);
     else state.setNotice('Workload recorded.');
     await loadNamespace(text(selected.id));
+  }
+
+  async function deleteNamespace(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      `/api/cloud/containers?id=${encodeURIComponent(text(selected.id))}`,
+      'DELETE',
+      withGatewayOptions({}, tokens),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => deleteNamespace(next))) return;
+    if (!result.ok) state.setError(result.error);
+    else state.setNotice('Namespace record deleted.');
+    await state.load();
   }
 
   const cpu = meterValue(detailMeters.cpuUsed ?? selected?.cpuUsed ?? stats.cpuUsed);
@@ -108,11 +139,14 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
   const observed = meterValue(detailMeters.observedReplicas ?? stats.observedReplicas);
 
   return (
+    <>
     <LeafShell
       contract={contract}
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty={HONESTY}
@@ -248,14 +282,7 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
                 <ConsoleBtn
                   variant="danger"
                   disabled={state.busy}
-                  onClick={() =>
-                    void sendJson(`/api/cloud/containers?id=${encodeURIComponent(text(selected.id))}`, 'DELETE').then((result) => {
-                      if (gatewayPending(result.json)) state.setError('This delete needs confirmation. Open the Containers overview to approve it.');
-                      else if (!result.ok) state.setError(result.error);
-                      else state.setNotice('Namespace record deleted.');
-                      void state.load();
-                    })
-                  }
+                  onClick={() => void deleteNamespace()}
                 >
                   Delete namespace
                 </ConsoleBtn>
@@ -265,5 +292,7 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
         </div>
       ) : null}
     </LeafShell>
+    {gateway.modal}
+    </>
   );
 }

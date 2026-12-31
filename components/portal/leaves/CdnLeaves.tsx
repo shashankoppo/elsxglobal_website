@@ -85,6 +85,8 @@ export function CdnLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty={HONESTY}

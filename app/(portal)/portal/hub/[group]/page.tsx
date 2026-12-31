@@ -11,7 +11,7 @@ export default function CatalogHubPage({ params }: { params: { group: string } }
   const services = catalogServicesFor(group.id as CatalogGroupId);
   return (
     <div className="space-y-4">
-      <ConsolePageHeader title={group.label} description="Every desk in this section, including nested leaf pages, forms, and workflows." />
+      <ConsolePageHeader title={group.label} description="Open a desk in this section. Search also finds nested pages." />
       <div className="grid gap-3 md:grid-cols-2">
         {services.map((service) => (
           <div key={service.id} className="rounded border border-hairline p-3 space-y-2">

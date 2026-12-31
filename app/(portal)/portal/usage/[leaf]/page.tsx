@@ -1,5 +1,7 @@
-import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
+'use client';
+
+import { UsageDesk } from '../usage-desk';
 
 export default function UsageLeafPage({ params }: { params: { leaf: string } }) {
-  return <UniqueDeskLeaf deskId="usage" leaf={params.leaf} />;
+  return <UsageDesk initialLeaf={params.leaf} />;
 }

@@ -14,6 +14,15 @@ export function webPushConfigured(): boolean {
   )
 }
 
+/** True only when Twilio account, token, and from-number are all present. */
+export function smsConfigured(): boolean {
+  return Boolean(
+    process.env.TWILIO_ACCOUNT_SID &&
+      process.env.TWILIO_AUTH_TOKEN &&
+      process.env.TWILIO_FROM_NUMBER
+  )
+}
+
 export function getVapidPublicKey(): string | null {
   return process.env.VAPID_PUBLIC_KEY || null
 }

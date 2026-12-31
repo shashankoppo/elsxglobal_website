@@ -595,17 +595,18 @@ export const CATALOG_PRODUCTS: Record<string, CatalogProduct> = {
     'ssl',
     'certificate',
     'Record certificate',
-    'Certificate records for hostnames on this account. Issuer and expiry stay as stored notes.',
-    [f('hostname', 'Hostname', 'app.example.com', { type: 'hostname' }), f('issuer', 'Issuer', ''), f('expiry', 'Expiry', '')],
+    'Certificate records for hostnames on this account. Issuer and expiry come from a live TLS handshake. Catalog does not mint certificates.',
+    [f('hostname', 'Hostname', 'app.example.com', { type: 'hostname' }), f('note', 'Note', 'optional label')],
     {
-      certificates: leaf('Certificates', 'Issuer and expiry stored on this record.', 'Save certificate', [
-        f('issuer', 'Issuer', ''),
-        f('expiry', 'Expiry', ''),
-      ]),
-      hosts: leaf('Hostnames', 'Attaches a hostname to this certificate record.', 'Attach hostname', [
+      certificates: leaf('Certificates', 'Probe the attached hostname. Issuer and expiry stay empty until a handshake succeeds.', 'Probe certificate', [
         f('hostname', 'Hostname', 'app.example.com', { type: 'hostname' }),
       ]),
-      settings: leaf('Certificate settings', SETTINGS_NOTE, 'Save settings', [f('issuer', 'Issuer', '')]),
+      hosts: leaf('Hostnames', 'Attaches a hostname to this certificate record. Certificate status returns to pending until the next handshake.', 'Attach hostname', [
+        f('hostname', 'Hostname', 'app.example.com', { type: 'hostname' }),
+      ]),
+      settings: leaf('Certificate settings', 'Enable or disable the catalog record. TLS termination is not changed from this desk.', 'Save settings', [
+        f('note', 'Note', 'optional label'),
+      ]),
     }
   ),
   'page-shield': product(
@@ -843,32 +844,43 @@ export const CATALOG_PRODUCTS: Record<string, CatalogProduct> = {
     'speed',
     'speed setting',
     'Record speed setting',
-    'Optimization settings recorded for a hostname. Minify and compression are stored flags.',
+    'Minify and gzip flags apply to matching /c/ and /p/ responses on this deployment.',
     [f('hostname', 'Hostname', 'app.example.com', { type: 'hostname' }), sel('minify', 'Minify', ['off', 'on']), sel('compression', 'Compression', ['off', 'on'])],
     {
-      rules: leaf('Speed rules', 'Minify and compression stored on this hostname.', 'Save rule', [
+      rules: leaf('Speed rules', 'Minify HTML, CSS, and JavaScript and gzip matching /c/ and /p/ responses on this deployment.', 'Save rule', [
         sel('minify', 'Minify', ['off', 'on']),
         sel('compression', 'Compression', ['off', 'on']),
       ]),
-      purge: leaf('Purge', 'Records a purge timestamp on this setting.', 'Record purge', [
-        f('purgeNote', 'Purge note', 'manual'),
-      ]),
-      settings: leaf('Speed settings', SETTINGS_NOTE, 'Save settings', [f('hostname', 'Hostname', '', { type: 'hostname' })]),
+      purge: leaf('Purge', 'Optimization runs on each request. Origin cache purge stays on the CDN desk.', 'Review purge', []),
+      settings: leaf('Speed settings', 'Hostname match for this setting. Blank hostname applies to every host on this deployment.', 'Save settings', [f('hostname', 'Hostname', '', { type: 'hostname' })]),
     }
   ),
   'cache-rules': product(
     'cache-rules',
     'cache rule',
     'Record cache rule',
-    'Per-path cache rule records. TTL is a stored field on this account.',
-    [f('hostname', 'Hostname', 'app.example.com', { type: 'hostname' }), f('match', 'Match', '/assets'), f('ttl', 'TTL', '3600')],
+    'Per-path cache rules apply TTL or bypass on /c/ on this deployment. Hit rates stay unpublished. Empty stays empty.',
+    [
+      f('hostname', 'Hostname', 'app.example.com', { type: 'hostname' }),
+      f('match', 'Match', '/assets'),
+      f('ttl', 'TTL', '3600'),
+      sel('skip', 'Bypass cache', ['off', 'on']),
+      f('priority', 'Priority', '100', { type: 'number' }),
+    ],
     {
-      rules: leaf('Cache rules', 'Match and TTL stored on this rule.', 'Save rule', [
+      rules: leaf('Cache rules', 'Match, TTL, bypass, and priority apply to /c/ on this deployment.', 'Save rule', [
         f('match', 'Match', '/assets'),
         f('ttl', 'TTL', '3600'),
+        sel('skip', 'Bypass cache', ['off', 'on']),
+        f('priority', 'Priority', '100', { type: 'number' }),
       ]),
-      purge: leaf('Purge', 'Records a purge timestamp on this rule.', 'Record purge', [f('purgeNote', 'Purge note', 'manual')]),
-      settings: leaf('Rule settings', SETTINGS_NOTE, 'Save settings', [f('hostname', 'Hostname', '', { type: 'hostname' })]),
+      purge: leaf('Purge', 'Purge drops the in-process origin cache for CDN policies on this account.', 'Purge cache', [
+        f('purgeNote', 'Purge note', 'manual'),
+      ]),
+      settings: leaf('Rule settings', 'Hostname scope and rule defaults for /c/ on this deployment.', 'Save settings', [
+        f('hostname', 'Hostname', '', { type: 'hostname' }),
+        sel('skip', 'Bypass cache', ['off', 'on']),
+      ]),
     }
   ),
   'waiting-room': product(

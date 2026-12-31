@@ -37,6 +37,7 @@ export default function ServiceConsolePage() {
   const [copied, setCopied] = useState('');
   const [embedFailed, setEmbedFailed] = useState(false);
   const [metrics, setMetrics] = useState<{ available?: boolean; reason?: string; cpuPercent?: number; memoryUsedMb?: number; memoryTotalMb?: number } | null>(null);
+  const [metricsError, setMetricsError] = useState('');
   const [powerLive, setPowerLive] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
   const [deskHref, setDeskHref] = useState(`/portal/service/${serviceId}`);
@@ -49,6 +50,7 @@ export default function ServiceConsolePage() {
   useEffect(() => {
     let cancelled = false;
     const run = async () => {
+      setMetricsError('');
       try {
         const supabase = createClient();
         const { data: { user } } = await supabase.auth.getUser();
@@ -70,7 +72,19 @@ export default function ServiceConsolePage() {
         ]);
         const metricsJson = await metricsRes.json().catch(() => ({}));
         const detailJson = await detailRes.json().catch(() => ({}));
-        if (!cancelled && metricsRes.ok) setMetrics(metricsJson.data || metricsJson);
+        if (!cancelled && metricsRes.ok) {
+          setMetricsError('');
+          setMetrics(metricsJson.data || metricsJson);
+        } else if (!cancelled) {
+          setMetrics(null);
+          setMetricsError(
+            typeof metricsJson?.error?.message === 'string'
+              ? metricsJson.error.message
+              : typeof metricsJson?.error === 'string'
+                ? metricsJson.error
+                : 'Telemetry could not be loaded.',
+          );
+        }
         if (!cancelled) setPowerLive(Boolean(detailJson.data?.capabilities?.powerLive || detailJson.capabilities?.powerLive));
         const service = detailJson.data?.service || detailJson.service;
         if (!cancelled && service) {
@@ -241,10 +255,12 @@ export default function ServiceConsolePage() {
           {sshCmd ? <Field label="SSH command" value={sshCmd} onCopy={() => copy(sshCmd, 'ssh')} copied={copied === 'ssh'} /> : null}
           <div className="rounded-lg border border-white/10 bg-black/30 p-3 space-y-1">
             <p className="text-[10px] uppercase tracking-wider text-slate-500">Telemetry</p>
-            {metrics?.available ? (
+            {metricsError ? (
+              <p className="text-[12px] text-rose-300">{metricsError}</p>
+            ) : metrics?.available ? (
               <p className="text-sm text-white">
-                CPU {Number(metrics.cpuPercent || 0).toFixed(1)}%
-                {metrics.memoryUsedMb != null ? ` · RAM ${Math.round(metrics.memoryUsedMb)} / ${Math.round(metrics.memoryTotalMb || 0)} MB` : ''}
+                CPU {typeof metrics.cpuPercent === 'number' ? `${metrics.cpuPercent.toFixed(1)}%` : 'Unavailable'}
+                {metrics.memoryUsedMb != null ? ` · RAM ${Math.round(metrics.memoryUsedMb)} / ${metrics.memoryTotalMb != null ? Math.round(metrics.memoryTotalMb) : 'Unavailable'} MB` : ''}
               </p>
             ) : (
               <p className="text-[12px] text-slate-400">{metrics?.reason || 'Live telemetry is unavailable until a hypervisor reports this server.'}</p>

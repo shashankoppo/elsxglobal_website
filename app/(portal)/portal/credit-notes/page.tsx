@@ -7,8 +7,10 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/C
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { formatInr } from '@/lib/billing/customerLedger';
+import { BillingDeskTabs } from '@/app/(portal)/portal/billing/BillingDeskTabs';
+import { Loader2 } from 'lucide-react';
 
-const DESK_WORKFLOW_ID = 'usage';
+const DESK_WORKFLOW_ID = 'billing';
 
 type Note = {
   id: string;
@@ -60,6 +62,7 @@ export default function PortalCreditNotesPage() {
 
   return (
     <div className="space-y-4">
+      <BillingDeskTabs />
       <ConsolePageHeader
         title="Credit notes"
         description="Refund credit notes for this account. Amounts are stored invoice currency units from the refunded order. Empty is honest."
@@ -83,7 +86,11 @@ export default function PortalCreditNotesPage() {
         <Link href="/portal/retainers" className="text-signal underline">Retainer hours</Link>
       </p>
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter reason, invoice, or refund" />
-      {loading ? <p className="text-sm text-text-muted-v4">Loading credit notes…</p> : null}
+      {loading ? (
+        <p className="text-sm text-text-muted-v4 inline-flex items-center gap-2">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading credit notes…
+        </p>
+      ) : null}
       {error ? (
         <ConsoleEmpty title="Credit notes could not be loaded" hint={error} action={<ConsoleBtn onClick={() => void load()}>Retry</ConsoleBtn>} />
       ) : null}
@@ -98,6 +105,7 @@ export default function PortalCreditNotesPage() {
                 <th>Date</th>
                 <th>Amount</th>
                 <th>Reason</th>
+                <th>Credit note</th>
                 <th>Invoice</th>
                 <th>PDF</th>
               </tr>
@@ -108,6 +116,11 @@ export default function PortalCreditNotesPage() {
                   <td className="whitespace-nowrap">{new Date(note.created_at).toLocaleDateString('en-IN')}</td>
                   <td>{Number.isFinite(Number(note.amount)) ? formatInr(Number(note.amount)) : 'Amount not stored'}</td>
                   <td>{note.reason || '—'}</td>
+                  <td>
+                    <Link href={`/portal/credit-notes/${note.id}`} className="row-link">
+                      {note.id.slice(0, 8)}
+                    </Link>
+                  </td>
                   <td>
                     {note.invoice_id ? (
                       <Link href={`/portal/invoice/${note.invoice_id}`} className="row-link">

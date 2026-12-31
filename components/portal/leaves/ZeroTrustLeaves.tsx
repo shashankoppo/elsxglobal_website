@@ -79,6 +79,8 @@ export function ZeroTrustLeaves({ contract, leaf }: { contract: DeskContract; le
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={!entitled ? 'Zero Trust needs a tunnel, WAF, or server plan.' : state.error}
       notice={state.notice}
       honesty={HONESTY}

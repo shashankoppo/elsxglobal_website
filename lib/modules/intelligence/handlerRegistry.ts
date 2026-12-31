@@ -151,19 +151,92 @@ async function routePersists(intent: ActionIntent) {
     note: 'Desk route persists the mutation after gateway approval',
   };
 }
+
+function canPersistComputeDeletes(): boolean {
+  if (process.env.VITEST && process.env.TEST_DB_GUARD !== '1') return false;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY || '';
+  if (!key || key.includes('placeholder') || key.includes('test-stub')) return false;
+  return true;
+}
+
+function actorOwnsRow(intent: ActionIntent, ownerId: string | null | undefined): boolean {
+  const owner = String(ownerId || '');
+  if (!owner) return false;
+  return owner === intent.actor.id || owner === intent.actor.tenantId;
+}
+
+/**
+ * Tier 3 staff dual-control executes the registered handler, not the HTTP desk route.
+ * Pages/Workers deletes therefore persist here after approval. Create/deploy stay route-persisted.
+ */
+async function persistComputeDelete(intent: ActionIntent) {
+  const ack = await routePersists(intent);
+  if (!canPersistComputeDeletes()) return ack;
+
+  const { createServiceClient } = await import('@/lib/supabase/server');
+  const admin = createServiceClient();
+  const params = (intent.parameters || {}) as Record<string, unknown>;
+  const uri = String(intent.resourceUri || '');
+
+  if (intent.actionVerb === 'delete_worker' || (intent.actionVerb === 'delete' && uri.includes('workers'))) {
+    const workerId = String(params.id || params.workerId || '');
+    const name = String(params.name || uri.split('/').filter(Boolean).pop() || '');
+    let query = admin.from('cloud_workers').select('id, tenant_id, name');
+    query = workerId ? query.eq('id', workerId) : query.eq('name', name);
+    const { data, error } = await query.maybeSingle();
+    if (error) throw new DomainError('unavailable', 'The worker record could not be read for delete.', 503);
+    if (!data) return { ...ack, persisted: true, alreadyGone: true };
+    if (!actorOwnsRow(intent, data.tenant_id)) {
+      throw new DomainError('forbidden', 'This worker delete is not on the actor tenant.', 403);
+    }
+    const { error: deleteError } = await admin.from('cloud_workers').delete().eq('id', data.id).eq('tenant_id', data.tenant_id);
+    if (deleteError) throw new DomainError('unavailable', 'The worker record was not deleted.', 503);
+    return { ...ack, persisted: true, resourceId: data.id };
+  }
+
+  if (intent.actionVerb === 'delete' && uri.includes('pages')) {
+    const projectId = String(params.projectId || params.id || '');
+    const uuidMatch = uri.match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
+    const key = projectId || (uuidMatch ? uuidMatch[0] : '');
+    if (!key) throw new DomainError('validation', 'Pages delete requires a project id.', 400);
+    const { data, error } = await admin
+      .from('cloud_pages_projects')
+      .select('id, user_id, tenant_id')
+      .eq('id', key)
+      .maybeSingle();
+    if (error) throw new DomainError('unavailable', 'The Pages project could not be read for delete.', 503);
+    if (!data) return { ...ack, persisted: true, alreadyGone: true };
+    const ownerId = String(data.user_id || data.tenant_id || '');
+    if (!actorOwnsRow(intent, ownerId)) {
+      throw new DomainError('forbidden', 'This Pages delete is not on the actor tenant.', 403);
+    }
+    const { error: deleteError } = await admin
+      .from('cloud_pages_projects')
+      .delete()
+      .eq('id', data.id)
+      .eq('user_id', ownerId);
+    if (deleteError) throw new DomainError('unavailable', 'The Pages project was not deleted.', 503);
+    const { removePagesAssets } = await import('@/lib/pages/assets');
+    await removePagesAssets(String(data.id));
+    return { ...ack, persisted: true, resourceId: data.id };
+  }
+
+  return ack;
+}
+
 registerIntentHandler('network', 'create', routePersists);
 registerIntentHandler('network', 'update', routePersists);
 registerIntentHandler('network', 'delete', routePersists);
 registerIntentHandler('compute', 'create', routePersists);
 registerIntentHandler('compute', 'update', routePersists);
 registerIntentHandler('compute', 'deploy', routePersists);
-registerIntentHandler('compute', 'delete', routePersists);
+registerIntentHandler('compute', 'delete', persistComputeDelete);
 registerIntentHandler('compute', 'create_worker', routePersists);
 registerIntentHandler('compute', 'update_worker', routePersists);
 registerIntentHandler('compute', 'deploy_worker', routePersists);
 registerIntentHandler('compute', 'suspend_worker', routePersists);
 registerIntentHandler('compute', 'resume_worker', routePersists);
-registerIntentHandler('compute', 'delete_worker', routePersists);
+registerIntentHandler('compute', 'delete_worker', persistComputeDelete);
 
 /** AI gateway chat — AG audits; LiteLLM runs in /api/cloud/ai-gateway after executed. */
 async function aiGatewayPassthrough(intent: ActionIntent) {

@@ -125,7 +125,7 @@ function ForgotPasswordContent() {
             </Link>
           </div>
         </div>
-        <div className="flex items-center justify-center gap-2 mt-6 text-xs text-muted-foreground"><Shield className="h-3.5 w-3.5" />Secured by Supabase Auth</div>
+        <div className="flex items-center justify-center gap-2 mt-6 text-xs text-muted-foreground"><Shield className="h-3.5 w-3.5" />Recovery mail is sent only when the auth mailer answers. This page does not offer enterprise SSO.</div>
       </div>
     </div>
   );

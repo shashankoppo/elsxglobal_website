@@ -201,7 +201,18 @@ async function deskPost(req: NextRequest) {
         body: String(body.body || ''),
         mode,
       });
-      return ok({ decision, mode, policyId: id });
+      const status = String((existing as { status?: string }).status || 'draft');
+      return ok({
+        decision,
+        mode,
+        policyId: id,
+        inventoryStatus: status,
+        liveInspect: status === 'active',
+        honesty:
+          status === 'active'
+            ? 'Active policies inspect public /c/ and /w/ requests on this deployment.'
+            : 'This policy is not active. Live /c/ and /w/ skip it. Desk inspect still evaluates the stored mode.',
+      });
     }
 
     if (

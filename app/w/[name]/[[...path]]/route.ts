@@ -3,6 +3,7 @@ import { sanitizeWorkerName } from '@/lib/workers/inventory';
 import { invokeWorkerRequest, readInvokeBody } from '@/lib/workers/invoke';
 import { inspectAccountRequest } from '@/lib/waf/enforce';
 import { inspectGatewayRequest } from '@/lib/gateway/enforce';
+import { isTrustedCronInvoke, workerHttpTriggerEnabled } from '@/lib/workers/triggerRuntime';
 import { sql } from '@/lib/zerotrust/db';
 
 export const runtime = 'nodejs';
@@ -26,6 +27,10 @@ async function handle(request: Request, rawName: string) {
     const row = rows[0];
     if (String(row.status || '') === 'suspended') {
       return Response.json({ error: 'This worker is suspended.' }, { status: 423 });
+    }
+    const cronInvoke = isTrustedCronInvoke(request.headers);
+    if (!cronInvoke && !(await workerHttpTriggerEnabled(row.id))) {
+      return Response.json({ error: 'The HTTP trigger for this worker is disabled on this deployment.' }, { status: 423 });
     }
     const inbound = await readInvokeBody(request);
     const bodyText = inbound.method === 'GET' || inbound.method === 'HEAD' ? '' : await inbound.clone().text().catch(() => '');

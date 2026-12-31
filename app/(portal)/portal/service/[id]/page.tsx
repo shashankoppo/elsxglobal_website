@@ -115,13 +115,18 @@ type MetricsPayload = {
   cpu?: number | null;
   ram?: number | null;
   disk?: number | null;
-  cpuPercent?: number;
-  memoryUsedMb?: number;
-  memoryTotalMb?: number;
-  diskUsedGb?: number;
-  diskTotalGb?: number;
+  cpuPercent?: number | null;
+  memoryUsedMb?: number | null;
+  memoryTotalMb?: number | null;
+  diskUsedGb?: number | null;
+  diskTotalGb?: number | null;
+  network?: { in?: number | null; out?: number | null } | null;
   last_updated?: string;
 };
+
+function metricLabel(value: number | null | undefined, suffix = ''): string {
+  return typeof value === 'number' && Number.isFinite(value) ? `${value}${suffix}` : 'Unavailable';
+}
 
 function apiError(payload: unknown, fallback: string) {
   if (!payload || typeof payload !== 'object') return fallback;
@@ -141,6 +146,7 @@ export default function ServiceDetailPage() {
   const [detail, setDetail] = useState<ServiceDetail | OrderDetail | null>(null);
   const [metrics, setMetrics] = useState<MetricsPayload | null>(null);
   const [metricsError, setMetricsError] = useState('');
+  const [metricsLoading, setMetricsLoading] = useState(false);
   const [copied, setCopied] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConsolePassword, setShowConsolePassword] = useState(false);
@@ -197,18 +203,19 @@ export default function ServiceDetailPage() {
 
   const loadMetrics = useCallback(async () => {
     setMetricsError('');
+    setMetricsLoading(true);
     try {
-      const res = await fetch(`/api/portal/metrics?serviceId=${encodeURIComponent(serviceId)}`);
+      const res = await fetch(`/api/portal/metrics/?serviceId=${encodeURIComponent(serviceId)}`, { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMetrics(null);
         setMetricsError(apiError(json, 'Telemetry could not be loaded.'));
         return;
       }
       setMetrics((json.data || json) as MetricsPayload);
     } catch {
-      setMetrics(null);
       setMetricsError('Telemetry could not be loaded.');
+    } finally {
+      setMetricsLoading(false);
     }
   }, [serviceId]);
 
@@ -760,34 +767,57 @@ export default function ServiceDetailPage() {
           <ConsoleBtn onClick={() => void loadMetrics()}>Refresh metrics</ConsoleBtn>
         </div>
         {metricsError ? (
-          <p className="text-sm text-error">{metricsError}</p>
-        ) : !metrics ? (
-          <p className="text-sm text-text-muted-v4">Loading telemetry…</p>
-        ) : metricsAvailable ? (
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 space-y-2">
+            <p className="text-sm text-error">{metricsError}</p>
+            <ConsoleBtn onClick={() => void loadMetrics()}>Retry telemetry</ConsoleBtn>
+          </div>
+        ) : null}
+        {metricsLoading && !metrics ? (
+          <p className="text-sm text-text-muted-v4" role="status">Loading live telemetry…</p>
+        ) : null}
+        {!metricsLoading && !metrics && !metricsError ? (
+          <div className="rounded-xl border border-hairline bg-ink p-4">
+            <p className="text-sm text-text-primary-v4">No telemetry sample yet</p>
+            <p className="text-xs text-text-muted-v4 mt-1">Refresh metrics to request a live hypervisor sample. Unpublished values stay Unavailable.</p>
+          </div>
+        ) : null}
+        {metrics && metricsAvailable ? (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-            <Info label="CPU" value={`${Number(metrics.cpuPercent ?? metrics.cpu ?? 0).toFixed(1)}%`} />
+            <Info label="CPU" value={metricLabel(metrics.cpuPercent ?? metrics.cpu, '%')} />
             <Info
               label="Memory"
               value={
                 metrics.memoryUsedMb != null
-                  ? `${Math.round(metrics.memoryUsedMb)} / ${Math.round(metrics.memoryTotalMb || 0)} MB`
-                  : `${metrics.ram ?? '—'}%`
+                  ? `${Math.round(metrics.memoryUsedMb)} / ${metrics.memoryTotalMb != null ? Math.round(metrics.memoryTotalMb) : 'Unavailable'} MB`
+                  : metricLabel(metrics.ram, '%')
               }
             />
             <Info
               label="Disk"
-              value={metrics.diskTotalGb != null ? `${metrics.diskUsedGb ?? 0} / ${metrics.diskTotalGb} GB` : `${metrics.disk ?? '—'}%`}
+              value={
+                metrics.diskTotalGb != null
+                  ? `${metrics.diskUsedGb != null ? metrics.diskUsedGb : 'Unavailable'} / ${metrics.diskTotalGb} GB`
+                  : metricLabel(metrics.disk, '%')
+              }
             />
-            <Info label="Updated" value={metrics.last_updated ? new Date(metrics.last_updated).toLocaleString('en-IN') : 'Now'} />
+            <Info
+              label="Network"
+              value={
+                metrics.network
+                  ? `${metricLabel(metrics.network.in)} in · ${metricLabel(metrics.network.out)} out`
+                  : 'Unavailable'
+              }
+            />
+            <Info label="Updated" value={metrics.last_updated ? new Date(metrics.last_updated).toLocaleString('en-IN') : 'Unavailable'} />
           </div>
-        ) : (
+        ) : metrics && !metricsAvailable ? (
           <div className="rounded-xl border border-hairline bg-ink p-4">
             <p className="text-sm text-text-primary-v4">Live telemetry is unavailable</p>
             <p className="text-xs text-text-muted-v4 mt-1">
               {metrics.reason || 'No hypervisor is reporting CPU, RAM, or disk for this server.'}
             </p>
           </div>
-        )}
+        ) : null}
         <h2 className="text-sm font-semibold text-text-primary-v4">Power</h2>
         {detail.capabilities.powerLive ? (
           <div className="flex flex-wrap gap-2">

@@ -63,6 +63,7 @@ const HONESTY: Record<string, string> = {
   'managed-sql': 'Request rows are stored here. The query runner stays unattached until a host is recorded.',
   tunnels: 'Named tunnels check in through the VaultHost connector on this deployment.',
   waf: 'Detect or block policies inspect /c/ and /w/ on this deployment.',
+  ssl: 'Issuer and expiry come from a live TLS handshake. Catalog does not mint certificates.',
   cache: 'Cache policies answer at /c/<name>/ on this deployment.',
   'ai-gateway': 'Completions run after the gateway probe succeeds.',
   'domain-list': 'Registrar controls use the NameSilo reseller API.',

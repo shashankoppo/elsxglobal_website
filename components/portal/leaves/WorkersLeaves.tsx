@@ -8,9 +8,11 @@ import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/compone
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import { DEFAULT_WORKER_SCRIPT } from '@/lib/workers/inventory';
-import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { parseWorkerMeterRows, parseWorkerMeters, WorkerMetersPanel } from '@/components/health/WorkerMetersPanel';
 import { adapterConnected, asRecord } from '@/lib/portal/desks/compute-http';
 import { useLeafGatewayConfirm, withGatewayOptions } from '@/components/portal/leaves/LeafGatewayConfirm';
+import { WorkersTriggersLeaf } from '@/components/portal/leaves/WorkersTriggersLeaf';
 
 const HONESTY =
   'Scripts invoke at /w/<name>/ on this deployment. Bindings and triggers are stored on the worker record. Isolate fleets are not attached.';
@@ -29,18 +31,12 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
   const [logs, setLogs] = useState<Record<string, unknown>[]>([]);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
   const [bindings, setBindings] = useState<Record<string, unknown>[]>([]);
-  const [triggers, setTriggers] = useState<Record<string, unknown>[]>([]);
   const [attachable, setAttachable] = useState<Record<string, unknown>[]>([]);
   const [bindingsDetail, setBindingsDetail] = useState('');
-  const [triggersDetail, setTriggersDetail] = useState('');
   const [bindingType, setBindingType] = useState('kv_namespace');
   const [bindingName, setBindingName] = useState('');
   const [bindingResource, setBindingResource] = useState('');
-  const [triggerType, setTriggerType] = useState('cron');
-  const [triggerName, setTriggerName] = useState('');
-  const [cronExpr, setCronExpr] = useState('0 * * * *');
-  const [triggerQueue, setTriggerQueue] = useState('');
-  const gateway = useLeafGatewayConfirm();
+  const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
 
   const filtered = useMemo(
     () => workers.filter((row) => matchesQuery(`${text(row.name)} ${text(row.route)} ${text(row.inventoryStatusLabel)}`, search)),
@@ -48,14 +44,13 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
   );
   const selected = filtered.find((row) => text(row.id) === selectedId) || filtered[0] || null;
   const attachableForType = attachable.filter((row) => text(row.kind) === bindingType);
-  const queuesOnAccount = attachable.filter((row) => text(row.kind) === 'queue');
 
   useEffect(() => {
     if (leaf === 'logs') void loadLogs(selected ? text(selected.id) : undefined);
-    if ((leaf === 'deployments' || leaf === 'settings' || leaf === 'overview' || leaf === 'triggers') && selected) {
+    if ((leaf === 'deployments' || leaf === 'settings' || leaf === 'overview') && selected) {
       void loadDetail(text(selected.id));
     }
-    if ((leaf === 'bindings' || leaf === 'triggers') && selected) {
+    if (leaf === 'bindings' && selected) {
       void loadBindingsAndTriggers(text(selected.id));
     }
     // Load stored logs or the selected worker when the leaf opens.
@@ -97,21 +92,16 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     if (!result.ok) {
       state.setError(result.error);
       setBindings([]);
-      setTriggers([]);
       setAttachable([]);
       return;
     }
     const next = dataOf(result.json);
     setBindings(asList(next.bindings));
-    setTriggers(asList(next.triggers));
     setAttachable(asList(next.attachable));
     setBindingsDetail(text(asRecord(next.bindingsRuntime).detail));
-    setTriggersDetail(text(asRecord(next.triggersRuntime).detail));
     const resources = asList(next.attachable);
     const firstOfType = resources.find((row) => text(row.kind) === bindingType);
     if (firstOfType && !bindingResource) setBindingResource(text(firstOfType.id) || text(firstOfType.name));
-    const firstQueue = resources.find((row) => text(row.kind) === 'queue');
-    if (firstQueue && !triggerQueue) setTriggerQueue(text(firstQueue.id) || text(firstQueue.name));
   }
 
   async function saveWorker(
@@ -134,8 +124,10 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => saveWorker(action, next))) return;
-    if (!result.ok) {
-      state.setError(result.error);
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The worker write is waiting for approval on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
       return;
     }
     state.setNotice(text(dataOf(result.json).notice, 'Worker inventory saved.'));
@@ -178,43 +170,6 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     await loadBindingsAndTriggers(text(selected.id));
   }
 
-  async function saveTrigger() {
-    if (!selected) return;
-    state.setBusy(true);
-    const result = await sendJson('/api/cloud/workers', 'POST', {
-      action: 'create_trigger',
-      workerId: text(selected.id),
-      type: triggerType,
-      triggerName: triggerName.trim() || undefined,
-      cron: triggerType === 'cron' ? cronExpr.trim() : undefined,
-      queue: triggerType === 'queue' ? triggerQueue.trim() : undefined,
-    });
-    state.setBusy(false);
-    if (!result.ok) {
-      state.setError(result.error);
-      return;
-    }
-    state.setNotice(text(dataOf(result.json).notice, triggerType === 'cron' ? 'Cron trigger scheduled on this deployment.' : 'Queue trigger stored, not consumed.'));
-    setTriggerName('');
-    await loadBindingsAndTriggers(text(selected.id));
-  }
-
-  async function removeTrigger(triggerId: string) {
-    if (!selected) return;
-    state.setBusy(true);
-    const result = await sendJson(
-      `/api/cloud/workers?id=${encodeURIComponent(text(selected.id))}&trigger=${encodeURIComponent(triggerId)}`,
-      'DELETE',
-    );
-    state.setBusy(false);
-    if (!result.ok) {
-      state.setError(result.error);
-      return;
-    }
-    state.setNotice(text(dataOf(result.json).notice, 'Trigger record removed.'));
-    await loadBindingsAndTriggers(text(selected.id));
-  }
-
   async function setStatus(
     id: string,
     resume: boolean,
@@ -234,7 +189,13 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => setStatus(id, resume, next))) return;
-    if (!result.ok) state.setError(result.error);
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The worker status change is waiting for approval on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(resume ? 'Worker marked recorded.' : 'Worker marked suspended.');
     await state.load();
   }
 
@@ -247,7 +208,13 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => remove(id, next))) return;
-    if (!result.ok) state.setError(result.error);
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The worker delete is waiting for staff approval on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Worker inventory deleted.'));
     await state.load();
   }
 
@@ -266,17 +233,21 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
 
   return (
     <>
+    {gateway.modal}
     <LeafShell
       contract={contract}
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty={HONESTY}
       metrics={[
         { label: 'Workers', value: workers.length },
         { label: 'Suspended', value: workers.filter((row) => text(row.inventoryStatus) === 'suspended').length },
+        { label: 'Requests 24h', value: typeof meters.requests24h === 'number' ? meters.requests24h : 'Unavailable' },
       ]}
       onRefresh={() => void state.load()}
     >
@@ -288,14 +259,17 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
 
       {leaf === 'metrics' ? (
         <div className="space-y-3">
-          <div className="grid gap-2 sm:grid-cols-3">
-            <HonestMeter label="Requests 24h" value={meters.requests24h as number | null} />
-            <HonestMeter label="Latency" value={meters.latencyMs as number | null} />
-            <HonestMeter label="Error rate" value={meters.errorRate as number | null} />
-          </div>
-          <Unsupported
-            title="Request meters are not published"
-            hint="Requests 24h counts stored /w/ invocation logs on this control plane. Empty stays empty."
+          <p className="text-sm text-text-secondary-v4">
+            Requests 24h, latency, and error rate count stored /w/ invocation logs on this control plane. A missing
+            sample stays Unavailable. WAF hit counts stay unpublished.
+          </p>
+          <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter workers" />
+          <WorkerMetersPanel
+            meters={parseWorkerMeters({ meters })}
+            workers={parseWorkerMeterRows({ workers: filtered })}
+            loading={state.loading}
+            error={state.error}
+            emptyHint="Empty stays empty until this account stores a worker and a /w/ invocation writes a log row."
           />
         </div>
       ) : null}
@@ -398,119 +372,14 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
       ) : null}
 
       {leaf === 'triggers' ? (
-        <div className="space-y-3">
-          <p className="text-sm text-text-secondary-v4">
-            {triggersDetail ||
-              'Each worker answers at /w/<name>/ on this deployment. Cron triggers fire on this control plane. Queue consumers stay later.'}
-          </p>
-          {!selected ? (
-            <Unsupported title="No worker for triggers" hint="Create a worker, then store a cron or queue trigger record." />
-          ) : (
-            <>
-              <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter workers">
-                <select
-                  className={inputClass}
-                  value={text(selected.id)}
-                  onChange={(event) => {
-                    setSelectedId(event.target.value);
-                    void loadBindingsAndTriggers(event.target.value);
-                  }}
-                >
-                  {filtered.map((row) => (
-                    <option key={text(row.id)} value={text(row.id)}>
-                      {text(row.name)}
-                    </option>
-                  ))}
-                </select>
-              </ConsoleToolbar>
-              <div className="grid gap-3 md:grid-cols-2">
-                <Field label="Type">
-                  <select className={inputClass} value={triggerType} onChange={(event) => setTriggerType(event.target.value)}>
-                    <option value="cron">Cron</option>
-                    <option value="queue">Queue</option>
-                  </select>
-                </Field>
-                <Field label="Trigger name">
-                  <input
-                    className={inputClass}
-                    value={triggerName}
-                    onChange={(event) => setTriggerName(event.target.value)}
-                    placeholder={triggerType === 'cron' ? 'hourly' : 'queue-orders'}
-                  />
-                </Field>
-                {triggerType === 'cron' ? (
-                  <Field label="Cron expression">
-                    <input
-                      className={inputClass}
-                      value={cronExpr}
-                      onChange={(event) => setCronExpr(event.target.value)}
-                      placeholder="0 * * * *"
-                    />
-                  </Field>
-                ) : (
-                  <Field label="Queue on this account">
-                    <select
-                      className={inputClass}
-                      value={triggerQueue}
-                      onChange={(event) => setTriggerQueue(event.target.value)}
-                    >
-                      <option value="">Select a queue</option>
-                      {queuesOnAccount.map((row) => (
-                        <option key={text(row.id)} value={text(row.id) || text(row.name)}>
-                          {text(row.name)}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                )}
-              </div>
-              <ConsoleBtn
-                variant="primary"
-                disabled={state.busy || (triggerType === 'cron' ? !cronExpr.trim() : !triggerQueue.trim())}
-                onClick={() => void saveTrigger()}
-              >
-                Store trigger
-              </ConsoleBtn>
-              <LeafTable
-                columns={['Name', 'Type', 'Schedule or queue', 'Status', 'Invoke path', '']}
-                rows={triggers
-                  .filter((row) => matchesQuery(`${text(row.name)} ${text(row.type)} ${text(row.scheduleOrResource)}`, search))
-                  .map((row) => ({
-                    id: text(row.id),
-                    cells: [
-                      text(row.name),
-                      text(row.type),
-                      text(row.resourceName, text(row.scheduleOrResource)),
-                      text(row.statusLabel, 'Stored, not scheduled'),
-                      <Link key={text(row.id)} className="text-signal" href={`/w/${text(selected.name)}/`} target="_blank">
-                        /w/{text(selected.name)}/
-                      </Link>,
-                      <ConsoleBtn key={`rm-${text(row.id)}`} disabled={state.busy} onClick={() => void removeTrigger(text(row.id))}>
-                        Remove
-                      </ConsoleBtn>,
-                    ],
-                  }))}
-                emptyTitle="No stored triggers"
-                emptyHint="Store a cron expression or queue name. This desk does not fire cron or consume queues."
-              />
-              <LeafTable
-                columns={['Worker', 'Invoke path', 'Runtime']}
-                rows={filtered.map((row) => ({
-                  id: text(row.id),
-                  cells: [
-                    text(row.name),
-                    <Link key={text(row.id)} className="text-signal" href={`/w/${text(row.name)}/`} target="_blank">
-                      /w/{text(row.name)}/
-                    </Link>,
-                    text(row.runtimeStatusLabel, 'inventory'),
-                  ],
-                }))}
-                emptyTitle="No worker routes"
-                emptyHint="Create a worker to record a route on this deployment."
-              />
-            </>
-          )}
-        </div>
+        <WorkersTriggersLeaf
+          workers={workers}
+          listLoading={state.loading}
+          busy={state.busy}
+          setBusy={state.setBusy}
+          setError={state.setError}
+          setNotice={state.setNotice}
+        />
       ) : null}
 
       {leaf === 'logs' ? (
@@ -589,24 +458,28 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
             <div className="flex flex-wrap gap-2">
               <ConsoleBtn
                 variant="primary"
-                disabled={state.busy || !name.trim()}
+                disabled={state.busy || gateway.busy || !name.trim()}
                 onClick={() => void saveWorker(selected && text(selected.name) === name.trim() ? 'update_worker' : 'create_worker')}
               >
-                {selected && text(selected.name) === name.trim() ? 'Save script' : 'Deploy worker'}
+                {state.busy
+                  ? 'Saving worker…'
+                  : selected && text(selected.name) === name.trim()
+                    ? 'Save script'
+                    : 'Deploy worker'}
               </ConsoleBtn>
               {selected ? (
                 <>
-                  <ConsoleBtn disabled={state.busy} onClick={() => void invoke(text(selected.name))}>
+                  <ConsoleBtn disabled={state.busy || gateway.busy} onClick={() => void invoke(text(selected.name))}>
                     Invoke
                   </ConsoleBtn>
                   <ConsoleBtn
-                    disabled={state.busy}
+                    disabled={state.busy || gateway.busy}
                     onClick={() => void setStatus(text(selected.id), text(selected.inventoryStatus) === 'suspended')}
                   >
                     {text(selected.inventoryStatus) === 'suspended' ? 'Resume' : 'Suspend'}
                   </ConsoleBtn>
-                  <ConsoleBtn variant="danger" disabled={state.busy} onClick={() => void remove(text(selected.id))}>
-                    Delete
+                  <ConsoleBtn variant="danger" disabled={state.busy || gateway.busy} onClick={() => void remove(text(selected.id))}>
+                    {state.busy ? 'Deleting…' : 'Delete'}
                   </ConsoleBtn>
                 </>
               ) : null}
@@ -621,7 +494,6 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
         </div>
       ) : null}
     </LeafShell>
-    {gateway.modal}
     </>
   );
 }

@@ -2,14 +2,19 @@ export const dynamic = 'force-dynamic'
 
 import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { ok, err } from '@/lib/core/api-response'
-import { getVapidPublicKey, webPushConfigured } from '@/lib/notifications/push'
+import { getVapidPublicKey, smsConfigured, webPushConfigured } from '@/lib/notifications/push'
 import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 
 async function deskGet() {
+  const configured = webPushConfigured()
   return ok({
-    configured: webPushConfigured(),
-    publicKey: getVapidPublicKey(),
+    configured,
+    publicKey: configured ? getVapidPublicKey() : null,
+    smsConfigured: smsConfigured(),
+    honesty: configured
+      ? 'Browser push can subscribe when the browser grants permission.'
+      : 'Browser push stays unavailable until VAPID keys are configured.',
   })
 }
 

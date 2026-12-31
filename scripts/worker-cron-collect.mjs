@@ -3,7 +3,22 @@
  * Worker cron collector. Fires due /w/<name>/ cron triggers on this deployment.
  * Usage: node scripts/worker-cron-collect.mjs
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadAdminSecret } from './load-admin-secret.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+for (const file of ['.env.local', '.env']) {
+  const full = path.join(ROOT, file);
+  if (!fs.existsSync(full)) continue;
+  const text = fs.readFileSync(full, 'utf8');
+  for (const line of text.split(/\r?\n/)) {
+    const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (!match || process.env[match[1]]) continue;
+    process.env[match[1]] = match[2].replace(/^['"]|['"]$/g, '');
+  }
+}
 
 const base =
   process.env.WORKER_CRON_COLLECT_URL ||

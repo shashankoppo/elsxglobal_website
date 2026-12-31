@@ -307,19 +307,6 @@ export default function PortalDomainsPage() {
                 <p className="text-sm text-text-muted-v4">Only the account owner can change this domain&apos;s settings.</p>
               ) : (
                 <>
-                  <DomainRegistrarPanel
-                    key={`${selected.id}-ops`}
-                    serviceId={selected.id}
-                    domain={(selected.domain || '').toLowerCase()}
-                    nameservers={selected.registrar?.nameservers || []}
-                    locked={selected.registrar?.locked ?? null}
-                    privacy={selected.registrar?.privacy ?? null}
-                    registered={selected.registrar?.status === 'registered'}
-                    connected={Boolean(registrar?.connected)}
-                    capabilities={registrar?.capabilities || null}
-                    privacySupported={selected.privacy_supported !== false}
-                    onDone={() => void load()}
-                  />
                   {registrar?.provider === 'namesilo' || !registrar?.provider ? (
                     <DomainControls
                       key={selected.id}
@@ -337,8 +324,28 @@ export default function PortalDomainsPage() {
                       onDone={() => void load()}
                     />
                   ) : (
-                    <p className="text-xs text-text-muted-v4">Forwarding, DNSSEC, and glue records stay on the NameSilo reseller path. This domain is on {registrar.provider}.</p>
+                    <>
+                      <DomainRegistrarPanel
+                        key={`${selected.id}-ops`}
+                        serviceId={selected.id}
+                        domain={(selected.domain || '').toLowerCase()}
+                        nameservers={selected.registrar?.nameservers || []}
+                        locked={selected.registrar?.locked ?? null}
+                        privacy={selected.registrar?.privacy ?? null}
+                        registered={selected.registrar?.status === 'registered'}
+                        connected={Boolean(registrar?.connected)}
+                        capabilities={registrar?.capabilities || null}
+                        privacySupported={selected.privacy_supported !== false}
+                        onDone={() => void load()}
+                      />
+                      <p className="text-xs text-text-muted-v4">Forwarding, DNSSEC, and glue records stay on the NameSilo reseller path. This domain is on {registrar.provider}.</p>
+                    </>
                   )}
+                  <p className="text-xs text-text-muted-v4">
+                    <Link href={`/portal/domains/settings/?id=${encodeURIComponent(selected.id)}`} className="text-signal">Open lock, nameservers, auth code, and renew settings</Link>
+                    {' · '}
+                    <Link href={`/portal/domains/zone/overview/?id=${encodeURIComponent(selected.id)}`} className="text-signal">Open zone overview</Link>
+                  </p>
                 </>
               )}
             </div>
@@ -389,10 +396,14 @@ export default function PortalDomainsPage() {
           </div>
 
           {view === 'transfers' ? (
-            <div className="max-w-2xl space-y-3 rounded-2xl border border-hairline p-5">
-              <TransferRequestForm embedded />
-              <p className="text-xs text-text-muted-v4">If a transfer failed, submit the domain and authorization code again. The previous request is reused.</p>
-            </div>
+            loading ? (
+              <div className="space-y-2" aria-label="Loading transfers">{[0, 1].map((i) => <div key={i} className="h-14 rounded-xl bg-ink-surface-2 animate-pulse" />)}</div>
+            ) : (
+              <div className="max-w-2xl space-y-3 rounded-2xl border border-hairline p-5">
+                <TransferRequestForm embedded />
+                <p className="text-xs text-text-muted-v4">If a transfer failed, submit the domain and authorization code again. The previous request is reused. VaultHost submits inbound transfers through the selected registrar after staff review.</p>
+              </div>
+            )
           ) : null}
           {view === 'watchlist' ? <DomainWatchlist rows={watchlist} onChanged={() => void load()} /> : null}
           {view === 'defaults' ? (loading ? null : <DomainDefaults preferences={preferences} account={account} onChanged={() => void load()} />) : null}

@@ -30,7 +30,8 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
   const [domain, setDomain] = useState('');
   const [deployments, setDeployments] = useState<Record<string, unknown>[]>([]);
   const [logs, setLogs] = useState<string[]>([]);
-  const gateway = useLeafGatewayConfirm();
+  const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
+  const [pendingFiles, setPendingFiles] = useState<Array<{ path: string; content: string; encoding: 'base64' }>>([]);
 
   const filtered = useMemo(
     () => projects.filter((row) => matchesQuery(`${text(row.name)} ${text(row.gitRepo)} ${text(row.domain)}`, search)),
@@ -84,8 +85,13 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => createProject(next))) return;
-    if (!result.ok) state.setError(result.error);
-    else state.setNotice(text(dataOf(result.json).message, 'Project recorded.'));
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The project is waiting for confirmation on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Project recorded.'));
     await state.load();
   }
 
@@ -110,8 +116,13 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => updateProject(next))) return;
-    if (!result.ok) state.setError(result.error);
-    else state.setNotice(text(dataOf(result.json).message, 'Project settings saved.'));
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The settings change is waiting for confirmation on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Project settings saved.'));
     await state.load();
   }
 
@@ -132,26 +143,64 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => deploy(next))) return;
-    if (!result.ok) state.setError(result.error);
-    else state.setNotice(text(dataOf(result.json).message, 'Deployment request recorded.'));
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The deploy is waiting for step-up on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Deployment request recorded.'));
     await loadProject(text(selected.id));
     await state.load();
   }
 
-  async function publishFiles() {
-    if (!selected || !uploadFiles?.length) return;
-    state.setBusy(true);
-    const form = new FormData();
-    form.set('projectId', text(selected.id));
-    Array.from(uploadFiles).forEach((file) => form.append('files', file));
-    const res = await fetch('/api/cloud/pages', { method: 'POST', body: form, credentials: 'include' });
-    const json = await res.json().catch(() => ({}));
-    state.setBusy(false);
-    if (!res.ok) state.setError(text((json as { error?: string }).error, 'The Pages files were not published.'));
-    else {
-      state.setNotice(text(dataOf(json).message, 'Files stored on this deployment.'));
-      setUploadFiles(null);
+  async function encodeUploadFiles(list: FileList) {
+    const files: Array<{ path: string; content: string; encoding: 'base64' }> = [];
+    for (const file of Array.from(list)) {
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      bytes.forEach((value) => {
+        binary += String.fromCharCode(value);
+      });
+      files.push({ path: file.name, content: btoa(binary), encoding: 'base64' });
     }
+    return files;
+  }
+
+  async function publishFiles(
+    tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string },
+    files = pendingFiles,
+  ) {
+    if (!selected) return;
+    const payloadFiles = files.length ? files : uploadFiles?.length ? await encodeUploadFiles(uploadFiles) : [];
+    if (!payloadFiles.length) return;
+    setPendingFiles(payloadFiles);
+    state.setBusy(true);
+    const result = await sendJson(
+      '/api/cloud/pages',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'publish',
+          id: text(selected.id),
+          projectId: text(selected.id),
+          files: payloadFiles,
+        },
+        tokens,
+      ),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => publishFiles(next, payloadFiles))) return;
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The file publish is waiting for step-up on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Files stored on this deployment.'));
+    setUploadFiles(null);
+    setPendingFiles([]);
     await loadProject(text(selected.id));
     await state.load();
   }
@@ -166,17 +215,26 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => remove(next))) return;
-    if (!result.ok) state.setError(result.error);
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The delete is waiting for staff approval on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Project inventory deleted.'));
     await state.load();
   }
 
   return (
     <>
+    {gateway.modal}
     <LeafShell
       contract={contract}
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty={HONESTY}
@@ -195,6 +253,10 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
       </div>
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter projects" />
 
+      {leaf === 'deployments' && !filtered.length ? (
+        <p className="text-sm text-text-muted-v4">No Pages project is available to deploy. Create a project on Settings first.</p>
+      ) : null}
+
       {leaf === 'deployments' ? (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
@@ -212,12 +274,12 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
                 </option>
               ))}
             </select>
-            <ConsoleBtn variant="primary" disabled={!selected || state.busy} onClick={() => void deploy()}>
-              Request deploy
+            <ConsoleBtn variant="primary" disabled={!selected || state.busy || gateway.busy} onClick={() => void deploy()}>
+              {state.busy ? 'Requesting deploy…' : 'Request deploy'}
             </ConsoleBtn>
             <input type="file" multiple onChange={(event) => setUploadFiles(event.target.files)} />
-            <ConsoleBtn variant="primary" disabled={!selected || state.busy || !uploadFiles?.length} onClick={() => void publishFiles()}>
-              Publish files
+            <ConsoleBtn variant="primary" disabled={!selected || state.busy || gateway.busy || !uploadFiles?.length} onClick={() => void publishFiles()}>
+              {state.busy ? 'Publishing…' : 'Publish files'}
             </ConsoleBtn>
             {selected ? (
               <Link className="console-btn" href={`/p/${text(selected.name)}/`} target="_blank">
@@ -263,8 +325,8 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
                   placeholder="www.example.com"
                 />
               </Field>
-              <ConsoleBtn variant="primary" disabled={state.busy} onClick={() => void updateProject()}>
-                Save hostname
+              <ConsoleBtn variant="primary" disabled={state.busy || gateway.busy} onClick={() => void updateProject()}>
+                {state.busy ? 'Saving hostname…' : 'Save hostname'}
               </ConsoleBtn>
               <p className="text-xs text-text-muted-v4">A stored hostname is inventory. Public DNS still follows nameserver delegation.</p>
             </div>
@@ -322,23 +384,22 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
             <div className="flex flex-wrap gap-2">
               <ConsoleBtn
                 variant="primary"
-                disabled={state.busy || !name.trim() || !gitRepo.trim()}
+                disabled={state.busy || gateway.busy || !name.trim() || !gitRepo.trim()}
                 onClick={() => void createProject()}
               >
-                Create project
+                {state.busy ? 'Creating…' : 'Create project'}
               </ConsoleBtn>
-              <ConsoleBtn disabled={!selected || state.busy} onClick={() => void updateProject()}>
-                Save settings
+              <ConsoleBtn disabled={!selected || state.busy || gateway.busy} onClick={() => void updateProject()}>
+                {state.busy ? 'Saving…' : 'Save settings'}
               </ConsoleBtn>
-              <ConsoleBtn variant="danger" disabled={!selected || state.busy} onClick={() => void remove()}>
-                Delete
+              <ConsoleBtn variant="danger" disabled={!selected || state.busy || gateway.busy} onClick={() => void remove()}>
+                {state.busy ? 'Deleting…' : 'Delete'}
               </ConsoleBtn>
             </div>
           </div>
         </div>
       ) : null}
     </LeafShell>
-    {gateway.modal}
     </>
   );
 }

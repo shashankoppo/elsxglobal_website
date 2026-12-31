@@ -43,7 +43,6 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
       setError(typeof (json as { error?: { message?: string } })?.error?.message === 'string'
         ? (json as { error: { message: string } }).error.message
         : 'DNS could not be loaded.');
-      setPayload(null);
     } else {
       setError(null);
       setPayload(json);
@@ -109,7 +108,9 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
       contract={contract}
       leaf={leaf}
       live={false}
-      loading={loading}
+      loading={loading && payload == null}
+      refreshing={loading && payload != null}
+      hasData={payload != null}
       error={error}
       notice={notice}
       honesty={HONESTY}

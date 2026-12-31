@@ -24,7 +24,12 @@ export function DedicatedProductLeaf({ deskId, leaf }: { deskId: string; leaf: s
     return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
   }
   if (!contract.leaves.some((item) => item.id === leaf) && leaf !== 'overview') {
-    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
+    return (
+      <ConsoleEmpty
+        title="Unknown leaf"
+        hint={`That sub-page is not on ${contract.label}. Use the desk tabs to open a listed leaf.`}
+      />
+    );
   }
 
   if (deskId === 'workers') return <WorkersLeaves contract={contract} leaf={leaf} />;

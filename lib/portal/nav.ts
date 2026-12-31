@@ -4,6 +4,7 @@
  * reachable from group hubs and search, not as a second copy of every link.
  */
 
+import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { CATALOG_GROUPS, CATALOG_SERVICES, type CatalogGroupId } from '@/lib/portal/service-catalog';
 
 export type PortalNavGroup = CatalogGroupId;
@@ -16,10 +17,35 @@ export type PortalNavItem = {
   enterpriseOnly?: boolean;
 };
 
-export const PORTAL_NAV_GROUPS: ReadonlyArray<{ id: PortalNavGroup; label: string }> = CATALOG_GROUPS.map((group) => ({
+export const PORTAL_NAV_GROUPS: ReadonlyArray<{ id: PortalNavGroup; label: string; href: string }> = CATALOG_GROUPS.map((group) => ({
   id: group.id,
   label: group.label,
+  href: group.href,
 }));
+
+export type PortalNavSectionId = 'workspace' | 'build' | 'protect' | 'operate' | 'account';
+
+/** Five sections so the rail stays short. Every catalog group stays reachable. */
+export const PORTAL_NAV_SECTIONS: ReadonlyArray<{
+  id: PortalNavSectionId;
+  label: string;
+  hint: string;
+  groups: readonly PortalNavGroup[];
+}> = [
+  { id: 'workspace', label: 'Workspace', hint: 'Home, services, and recent work', groups: ['overview', 'recent'] },
+  { id: 'build', label: 'Build', hint: 'Domains, compute, data, and AI', groups: ['domains', 'compute', 'ai', 'storage', 'database', 'images'] },
+  { id: 'protect', label: 'Protect', hint: 'Access, network, security, and delivery', groups: ['zeroTrust', 'networking', 'security', 'abuse', 'threat', 'delivery'] },
+  { id: 'operate', label: 'Operate', hint: 'Monitoring, integrations, and shared rules', groups: ['observability', 'monetization', 'reusability', 'integrations'] },
+  { id: 'account', label: 'Account', hint: 'Billing, partners, and settings', groups: ['billing', 'work', 'settings', 'account', 'enterprise'] },
+];
+
+export function portalNavSectionForGroup(groupId: PortalNavGroup): PortalNavSectionId {
+  return PORTAL_NAV_SECTIONS.find((section) => section.groups.includes(groupId))?.id || 'workspace';
+}
+
+export function portalNavSectionExpandedByDefault(sectionId: PortalNavSectionId, activeSection: PortalNavSectionId): boolean {
+  return sectionId === activeSection;
+}
 
 const EXISTING_APP_IDS: Record<string, string> = {
   '/portal/cloud/workers': 'workers',
@@ -57,7 +83,7 @@ const EXISTING_APP_IDS: Record<string, string> = {
 };
 
 const EXTRA_NAV: PortalNavItem[] = [
-  { href: '/portal/cloud', label: 'Cloud overview', group: 'compute', appId: 'cloud' },
+  { href: '/portal/cloud', label: 'Compute overview', group: 'compute', appId: 'cloud' },
   { href: '/portal/cloud/onion', label: 'Onion hosting', group: 'security', appId: 'onion' },
   { href: '/portal/deploy', label: 'One-click apps', group: 'compute' },
   { href: '/portal/licenses', label: 'Licenses', group: 'billing' },
@@ -85,7 +111,69 @@ const EXTRA_NAV: PortalNavItem[] = [
   { href: '/portal/notifications', label: 'Notifications', group: 'account' },
 ];
 
-const HUB_SKIP = new Set<CatalogGroupId>(['overview', 'recent', 'billing', 'account', 'work']);
+/** Everyday destinations. Nested partner, billing, and catalog desks stay on hubs and search. */
+const SIDEBAR_NAV: PortalNavItem[] = [
+  { href: '/portal', label: 'Home', group: 'overview' },
+  { href: '/portal/service', label: 'My services', group: 'overview' },
+  { href: '/portal/console', label: 'Console', group: 'overview' },
+  { href: '/portal/recent', label: 'Recent', group: 'recent' },
+
+  { href: '/portal/domains', label: 'Domains', group: 'domains' },
+  { href: '/portal/cloud/dns', label: 'DNS', group: 'domains', appId: 'dns' },
+  { href: '/portal/email', label: 'Email', group: 'domains' },
+
+  { href: '/portal/hub/observability', label: 'Logs and metrics', group: 'observability' },
+  { href: '/portal/analytics', label: 'Analytics', group: 'observability', appId: 'analytics' },
+  { href: '/portal/usage', label: 'Usage', group: 'observability', appId: 'usage' },
+
+  { href: '/portal/cloud', label: 'Compute overview', group: 'compute', appId: 'cloud' },
+  { href: '/portal/cloud/workers', label: 'Workers', group: 'compute', appId: 'workers' },
+  { href: '/portal/cloud/pages', label: 'Pages', group: 'compute', appId: 'pages' },
+  { href: '/portal/cloud/queues', label: 'Queues', group: 'compute', appId: 'queues' },
+  { href: '/portal/cloud/containers', label: 'Containers', group: 'compute', appId: 'containers' },
+  { href: '/portal/deploy', label: 'One-click apps', group: 'compute' },
+
+  { href: '/portal/cloud/ai', label: 'AI', group: 'ai', appId: 'ai' },
+
+  { href: '/portal/cloud/storage', label: 'Object storage', group: 'storage', appId: 'storage' },
+  { href: '/portal/cloud/kv', label: 'Key-value store', group: 'storage', appId: 'kv' },
+
+  { href: '/portal/cloud/database', label: 'Databases', group: 'database', appId: 'database' },
+
+  { href: '/portal/zero-trust', label: 'Zero Trust', group: 'zeroTrust' },
+  { href: '/portal/app-access', label: 'App access', group: 'zeroTrust' },
+  { href: '/portal/desk/gateway', label: 'Gateway', group: 'zeroTrust' },
+  { href: '/portal/cloud/tunnels', label: 'Tunnels', group: 'zeroTrust', appId: 'tunnel' },
+
+  { href: '/portal/connectors', label: 'Connectors', group: 'networking' },
+
+  { href: '/portal/cloud/waf', label: 'WAF', group: 'security', appId: 'waf' },
+  { href: '/portal/desk/ssl', label: 'SSL/TLS', group: 'security' },
+  { href: '/portal/cloud/onion', label: 'Onion hosting', group: 'security', appId: 'onion' },
+
+  { href: '/portal/cloud/cdn', label: 'Cache', group: 'delivery', appId: 'cdn' },
+  { href: '/portal/desk/cache-rules', label: 'Cache rules', group: 'delivery' },
+  { href: '/portal/desk/speed', label: 'Speed', group: 'delivery' },
+
+  { href: '/portal/marketplace', label: 'Apps', group: 'integrations', appId: 'marketplace' },
+
+  { href: '/portal/billing', label: 'Billing', group: 'billing', appId: 'commerce' },
+  { href: '/portal/invoice', label: 'Invoices', group: 'billing', appId: 'commerce' },
+  { href: '/portal/licenses', label: 'Licenses', group: 'billing' },
+
+  { href: '/portal/partners', label: 'Partners', group: 'work' },
+  { href: '/portal/deal-room', label: 'Deal rooms', group: 'work', appId: 'deal_room' },
+  { href: '/portal/reseller', label: 'Reseller', group: 'work', appId: 'reseller' },
+  { href: '/portal/referrals', label: 'Referrals', group: 'work', appId: 'referrals' },
+  { href: '/portal/vdr', label: 'VaultVDR', group: 'work', appId: 'vdr' },
+
+  { href: '/portal/support', label: 'Support', group: 'account', appId: 'support' },
+  { href: '/vaulthost/kb', label: 'Help articles', group: 'account' },
+
+  { href: '/portal/profile', label: 'Profile', group: 'settings' },
+  { href: '/portal/organization', label: 'Team', group: 'settings' },
+  { href: '/portal/account/api-tokens', label: 'API tokens', group: 'settings' },
+];
 
 function uniqueNav(items: PortalNavItem[]): PortalNavItem[] {
   const seen = new Set<string>();
@@ -99,28 +187,6 @@ function uniqueNav(items: PortalNavItem[]): PortalNavItem[] {
   return out;
 }
 
-function dedicatedNav(): PortalNavItem[] {
-  return CATALOG_SERVICES.filter((service) => service.existingDesk).map((service) => ({
-    href: service.href,
-    label: service.label,
-    group: service.group,
-    appId: EXISTING_APP_IDS[service.href],
-    enterpriseOnly: Boolean(service.enterpriseOnly),
-  }));
-}
-
-function hubNav(): PortalNavItem[] {
-  return CATALOG_GROUPS.filter((group) => {
-    if (HUB_SKIP.has(group.id)) return false;
-    return CATALOG_SERVICES.some((service) => service.group === group.id && service.inventoryKind);
-  }).map((group) => ({
-    href: group.href,
-    label: `${group.label} catalog`,
-    group: group.id,
-    enterpriseOnly: group.id === 'enterprise',
-  }));
-}
-
 function catalogSearchNav(): PortalNavItem[] {
   return CATALOG_SERVICES.map((service) => ({
     href: service.href,
@@ -131,26 +197,51 @@ function catalogSearchNav(): PortalNavItem[] {
   }));
 }
 
+function catalogLeafSearchNav(): PortalNavItem[] {
+  const out: PortalNavItem[] = [];
+  for (const service of CATALOG_SERVICES) {
+    for (const leaf of leavesForService(service)) {
+      if (leaf.id === 'overview') continue;
+      out.push({
+        href: leaf.href,
+        label: `${service.label} · ${leaf.label}`,
+        group: service.group,
+        appId: EXISTING_APP_IDS[service.href],
+        enterpriseOnly: Boolean(service.enterpriseOnly),
+      });
+    }
+  }
+  return out;
+}
+
+function enterpriseNav(): PortalNavItem[] {
+  return CATALOG_SERVICES.filter((service) => service.group === 'enterprise').map((service) => ({
+    href: service.href,
+    label: service.label,
+    group: service.group,
+    enterpriseOnly: true,
+  }));
+}
+
 export const PORTAL_NAV: readonly PortalNavItem[] = uniqueNav([
-  ...dedicatedNav(),
-  ...EXTRA_NAV,
-  ...hubNav(),
-  { href: '/portal/billing', label: 'Billing', group: 'billing', appId: 'commerce' },
+  ...SIDEBAR_NAV,
+  ...enterpriseNav(),
 ]);
 
 const PORTAL_SEARCH_NAV: readonly PortalNavItem[] = uniqueNav([
   ...catalogSearchNav(),
+  ...catalogLeafSearchNav(),
   ...EXTRA_NAV,
-  ...hubNav(),
+  ...SIDEBAR_NAV,
   { href: '/portal/billing', label: 'Billing', group: 'billing', appId: 'commerce' },
 ]);
 
 export function portalNavExpandedByDefault(groupId: PortalNavGroup, activeGroup: PortalNavGroup): boolean {
-  return groupId === 'overview' || groupId === activeGroup;
+  return groupId === activeGroup;
 }
 
 export type PortalNavFilterOptions = {
-  /** Default true: show the full catalog. False restores entitlement hiding. */
+  /** Default true: show sidebar items even without a matching paid app. False restores entitlement hiding. */
   showFullCatalog?: boolean;
   /** Enterprise extras stay hidden until the account holds an enterprise-tier plan. */
   enterprise?: boolean;
@@ -189,14 +280,28 @@ export function searchPortalNav(
 ): PortalNavItem[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
+  const tokens = q.split(/\s+/).filter(Boolean);
   return filterNav(PORTAL_SEARCH_NAV, enabledIds, undefined, options)
-    .filter((item) => `${item.label} ${item.href}`.toLowerCase().includes(q))
-    .slice(0, 8);
+    .filter((item) => {
+      const hay = `${item.label} ${item.href}`.toLowerCase();
+      return tokens.every((token) => hay.includes(token));
+    })
+    .slice(0, 14);
+}
+
+export function portalNavLabelForPath(pathname: string): string {
+  const path = pathname.replace(/\/+$/, '') || '/portal';
+  const match = [...PORTAL_SEARCH_NAV, ...PORTAL_NAV]
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((item) => item.href !== '/portal' && (path === item.href || path.startsWith(`${item.href}/`)));
+  if (match) return match.label;
+  if (path === '/portal' || path === '/portal/dashboard') return 'Home';
+  return 'Portal';
 }
 
 export function portalNavGroupForPath(pathname: string): PortalNavGroup {
   const path = pathname.replace(/\/+$/, '') || '/portal';
-  const match = [...PORTAL_SEARCH_NAV]
+  const match = [...PORTAL_SEARCH_NAV, ...PORTAL_NAV]
     .sort((a, b) => b.href.length - a.href.length)
     .find((item) => item.href !== '/portal' && (path === item.href || path.startsWith(`${item.href}/`)));
   if (match) return match.group;
@@ -205,7 +310,7 @@ export function portalNavGroupForPath(pathname: string): PortalNavGroup {
     if (CATALOG_GROUPS.some((group) => group.id === id)) return id;
   }
   if (path.startsWith('/portal/desk/')) {
-    const id = path.slice('/portal/desk/'.length);
+    const id = path.slice('/portal/desk/'.length).split('/')[0];
     const service = CATALOG_SERVICES.find((row) => row.id === id);
     if (service) return service.group;
   }
@@ -214,6 +319,10 @@ export function portalNavGroupForPath(pathname: string): PortalNavGroup {
   if (path.startsWith('/portal/licenses')) return 'billing';
   if (path.startsWith('/portal/deal-room') || path.startsWith('/portal/data-room') || path.startsWith('/portal/vdr')) {
     return 'work';
+  }
+  if (path.startsWith('/portal/partners')) return 'work';
+  if (path.startsWith('/portal/profile') || path.startsWith('/portal/organization') || path.startsWith('/portal/account')) {
+    return 'settings';
   }
   return 'overview';
 }

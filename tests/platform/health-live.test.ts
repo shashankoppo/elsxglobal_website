@@ -14,6 +14,8 @@ describe('health liveness vs readiness', () => {
     expect(live).not.toMatch(/collectHealthSnapshot/);
     expect(ready).toMatch(/collectHealthSnapshot/);
     expect(ready).toMatch(/hasValidAdminSecret/);
+    expect(ready).toMatch(/payloadLeaksInternal/);
+    expect(live).toMatch(/Cache-Control/);
   });
 
   it('does not mark the public registrar row healthy from saved keys alone', () => {

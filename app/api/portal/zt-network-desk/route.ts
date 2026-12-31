@@ -14,6 +14,8 @@ import {
 } from '@/lib/catalog/runtime';
 import { withDeskEvents } from '@/lib/bus/wrapDesk';
 import { getStoredObject } from '@/lib/storage/objectStore';
+import { sanitizeGatewayPolicy } from '@/lib/gateway/desk';
+import { gatewayPolicyMatches } from '@/lib/gateway/match';
 
 const KINDS = new Set([
   'gateway',
@@ -111,17 +113,6 @@ function parseOrigin(raw: string): { host: string; port: number; href: string } 
     return { host, port, href: url.toString() };
   } catch {
     return null;
-  }
-}
-
-function hostFromTarget(raw: string): string {
-  const input = String(raw || '').trim();
-  if (!input) return '';
-  try {
-    const url = new URL(input.includes('://') ? input : `http://${input}`);
-    return url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  } catch {
-    return input.replace(/^https?:\/\//, '').split('/')[0].split(':')[0].toLowerCase();
   }
 }
 
@@ -345,19 +336,6 @@ async function runProbe(kind: string, metadata: Record<string, unknown>) {
   if (spec.mode === 'dns') return { probe: await probeDns(spec.target) };
   if (spec.mode === 'tcp') return { probe: await probeTcp(spec.target) };
   return { probe: await probeHttp(spec.target) };
-}
-
-function gatewayMatches(mode: string, match: string, target: string): boolean {
-  const needle = match.trim().toLowerCase();
-  const hay = target.trim().toLowerCase();
-  if (!needle || !hay) return false;
-  if (mode === 'dns' || mode === 'network') {
-    const host = hostFromTarget(target);
-    const matchHost = hostFromTarget(match);
-    if (!host || !matchHost) return hay.includes(needle);
-    return host === matchHost || host.endsWith(`.${matchHost}`) || host.includes(matchHost);
-  }
-  return hay.includes(needle);
 }
 
 function luhnOk(digits: string): boolean {
@@ -644,7 +622,12 @@ async function deskPost(req: NextRequest) {
     if (action === 'create') {
       const name = sanitizeCatalogName(body.name);
       if (!name) return err('BAD_REQUEST', 'Name must be 2–63 characters of letters, numbers, or hyphens.', { status: 400 });
-      const metadata = asRecord(body.metadata);
+      let metadata = asRecord(body.metadata);
+      if (kind === 'gateway') {
+        const checked = sanitizeGatewayPolicy(metadata);
+        if (!checked.ok) return err('BAD_REQUEST', checked.error, { status: 400 });
+        metadata = { ...metadata, ...checked.fields };
+      }
       if (adapter === 'catalog') {
         const created = await createCatalogResource(auth.supabase, auth.userId, {
           kind,
@@ -680,7 +663,13 @@ async function deskPost(req: NextRequest) {
     if (!current) return err('NOT_FOUND', 'That record is not on this desk.', { status: 404 });
 
     if (action === 'save') {
-      const saved = await saveMetadata(auth.supabase, auth.userId, kind, id, adapter, asRecord(body.metadata), asText(body.status, 20) || undefined);
+      let metadata = asRecord(body.metadata);
+      if (kind === 'gateway') {
+        const checked = sanitizeGatewayPolicy({ ...current.metadata, ...metadata });
+        if (!checked.ok) return err('BAD_REQUEST', checked.error, { status: 400 });
+        metadata = { ...metadata, ...checked.fields };
+      }
+      const saved = await saveMetadata(auth.supabase, auth.userId, kind, id, adapter, metadata, asText(body.status, 20) || undefined);
       if ('error' in saved && saved.error) return err('UNAVAILABLE', String(saved.error), { status: saved.status || 503 });
       return ok({ resource: 'resource' in saved ? saved.resource : current, adapter });
     }
@@ -728,7 +717,7 @@ async function deskPost(req: NextRequest) {
       if (!match) return err('BAD_REQUEST', 'Save a match before inspecting.', { status: 400 });
       if (!target) return err('BAD_REQUEST', 'Provide a hostname or URL to inspect.', { status: 400 });
       if (current.status === 'disabled') return err('BAD_REQUEST', 'Enable this policy before inspecting.', { status: 400 });
-      const matched = gatewayMatches(mode, match, target);
+      const matched = gatewayPolicyMatches(mode, match, target);
       const actionNote = asText(current.metadata.actionNote, 40).toLowerCase() || 'record';
       let probe: Record<string, unknown> | null = null;
       if (mode === 'http') probe = await probeHttp(target.includes('://') ? target : `http://${target}`);

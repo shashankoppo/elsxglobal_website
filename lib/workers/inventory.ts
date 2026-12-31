@@ -147,7 +147,7 @@ export function backendCopy(probe: RuntimeProbe): WorkersBackendCopy {
       fleet: false,
       title: 'Configured workerd adapter answered',
       detail:
-        'Worker inventory belongs to this signed-in account. The adapter health check succeeded. When the adapter accepts an invoke, /w/<name>/ is dispatched there. That does not prove V8 isolates are deployed worldwide, and this desk does not claim Cloudflare Workers parity or a sub-30-second global rollout. If the adapter does not execute the request, /w falls back in-process.',
+        'Worker inventory belongs to this signed-in account. The adapter health check succeeded. When the adapter accepts an invoke, /w/<name>/ is dispatched there. That does not prove V8 isolates are deployed worldwide, and a sub-30-second global rollout is not published. If the adapter does not execute the request, /w falls back in-process.',
     };
   }
   if (probe.configured && !probe.reachable) {
@@ -175,7 +175,7 @@ export function backendCopy(probe: RuntimeProbe): WorkersBackendCopy {
 export function invokeHonestyCopy(runtime: 'workerd-adapter' | 'in-process-vm', reason: string): string {
   if (reason) return reason;
   if (runtime === 'workerd-adapter') {
-    return 'This /w request was dispatched to the configured workerd adapter. That adapter is not a Cloudflare fleet.';
+    return 'This /w request was dispatched to the configured workerd adapter. That adapter is not a worldwide isolate fleet.';
   }
   return 'This /w request ran in-process on this deployment. workerd did not run.';
 }

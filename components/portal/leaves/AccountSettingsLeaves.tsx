@@ -53,6 +53,8 @@ export function ProfileLeaves({ contract, leaf }: { contract: DeskContract; leaf
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty="Profile writes stay on the signed-in user."
@@ -159,6 +161,8 @@ export function MembersLeaves({ contract, leaf }: { contract: DeskContract; leaf
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty="Members are organization seats on this account."
@@ -278,6 +282,8 @@ export function MarketplaceLeaves({ contract, leaf }: { contract: DeskContract; 
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty="Enable module writes an entitlement. It does not download a package."
@@ -378,6 +384,8 @@ export function OpensourceLeaves({ contract, leaf }: { contract: DeskContract; l
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty="Open-source stack reports adapter reachability. Unreachable stays unreachable."
@@ -425,6 +433,8 @@ export function AccessSettingsLeaves({ contract, leaf }: { contract: DeskContrac
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty="Staff rights come from app_metadata on the server identity record."

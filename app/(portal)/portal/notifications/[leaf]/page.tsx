@@ -1,7 +1,7 @@
 'use client';
 
-import NotificationsPage from '../page';
+import { NotificationsDesk } from '../notifications-desk';
 
-export default function NotificationsLeafPage() {
-  return <NotificationsPage />;
+export default function NotificationsLeafPage({ params }: { params: { leaf: string } }) {
+  return <NotificationsDesk initialLeaf={params.leaf} />;
 }

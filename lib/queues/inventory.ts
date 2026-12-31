@@ -113,7 +113,7 @@ export function liveBrokerCopy(reachable: boolean) {
     available: true,
     title: 'Queue broker answered',
     detail:
-      'A configured broker answered a health probe. This desk still does not claim SQS or Cloudflare Queues parity.',
+      'A configured broker answered a health probe. Throughput and consumer lag are still not published.',
   };
 }
 

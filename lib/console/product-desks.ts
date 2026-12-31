@@ -124,14 +124,14 @@ export function searchAdminNavItems<
 >(query: string, sections: T[]): T[] {
   const q = query.trim().toLowerCase();
   if (!q) return sections;
+  const tokens = q.split(/\s+/).filter(Boolean);
   return sections
     .map((section) => ({
       ...section,
-      items: section.items.filter((item) =>
-        `${item.label} ${item.manages || ''} ${item.href || ''} ${item.link || ''} ${section.title || ''} ${section.label || ''}`
-          .toLowerCase()
-          .includes(q)
-      ),
+      items: section.items.filter((item) => {
+        const hay = `${item.label} ${item.manages || ''} ${item.href || ''} ${item.link || ''} ${section.title || ''} ${section.label || ''}`.toLowerCase();
+        return tokens.every((token) => hay.includes(token));
+      }),
     }))
     .filter((section) => section.items.length > 0);
 }

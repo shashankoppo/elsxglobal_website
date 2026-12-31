@@ -196,7 +196,7 @@ export function meterCopy() {
 }
 
 export function honestyCopy() {
-  return 'Active policies inspect public /c/ and /w/ requests on this deployment. This desk does not provide Cloudflare or AWS WAF parity, live rule hits, blocked-attack counts, or a managed WAF fleet.';
+  return 'Active policies inspect public /c/ and /w/ requests on this deployment. Live rule hits, blocked-attack counts, and a managed WAF fleet are not published on this desk.';
 }
 
 function asRecord(raw: unknown): Record<string, unknown> {

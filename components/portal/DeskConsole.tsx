@@ -1,10 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import type { DeskContract, DeskRow } from '@/lib/portal/desk-contract';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 
 type EventRow = { id?: string; action?: string; outcome?: string; detail?: string; created_at?: string };
 
@@ -112,11 +112,6 @@ export function DeskConsole({
           Live sync {live ? 'connected' : 'reconnecting'} · API {contract.api.mode}: {contract.api.list}
         </p>
       </ConsoleDisclosure>
-      {contract.existingDesk && activeLeaf === 'overview' ? (
-        <Link href={contract.href} className="console-btn" data-variant="primary">
-          Open full {contract.label} console
-        </Link>
-      ) : null}
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder={`Filter ${contract.label}`} />
       <ConsoleDisclosure title={`Create ${contract.label}`}>
         <div className="flex flex-wrap gap-2">
@@ -160,15 +155,16 @@ export function DeskConsole({
           </ConsoleBtn>
         </div>
       </ConsoleDisclosure>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading {contract.label}…</p> : null}
-      {!loading && filtered.length === 0 ? (
+      {error ? <LeafErrorPanel message={error} onRetry={() => onRefresh()} /> : null}
+      {loading && rows.length === 0 ? <LeafLoadingPanel label={contract.label} /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing {contract.label}…</p> : null}
+      {!loading && filtered.length === 0 && !error ? (
         <ConsoleEmpty
           title={`No ${contract.label} records`}
-          hint="Empty stays empty. Create a record to store it on this account."
+          hint="Empty stays empty. Create a record on this leaf to store it on this account."
         />
       ) : null}
-      {!loading && filtered.length > 0 ? (
+      {filtered.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
           <div className="space-y-2">
             {filtered.map((row) => (

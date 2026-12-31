@@ -81,3 +81,21 @@ export async function setAlertRuleEnabled(
   if (!data) return { rule: null, error: 'Alert rule was not found' };
   return { rule: asRule(data as Record<string, unknown>), error: null };
 }
+
+export async function deleteAlertRule(
+  session: SupabaseClient,
+  userId: string,
+  id: string
+): Promise<{ deleted: boolean; error: string | null }> {
+  const { data, error } = await session
+    .from('portal_alert_rules')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', userId)
+    .select('id')
+    .maybeSingle();
+
+  if (error) return { deleted: false, error: 'Alert rule could not be deleted' };
+  if (!data) return { deleted: false, error: 'Alert rule was not found' };
+  return { deleted: true, error: null };
+}

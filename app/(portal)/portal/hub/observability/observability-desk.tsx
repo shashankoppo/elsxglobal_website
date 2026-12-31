@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { DeskBarChart } from '@/components/portal/DeskBarChart';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { StatusBoard, type HealthSnapshotView } from '@/components/health/StatusBoard';
+import { parseWorkerMeterRows, parseWorkerMeters, WorkerMetersPanel, type WorkerMeterRow, type WorkerMetersView } from '@/components/health/WorkerMetersPanel';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+import type { StatusPayload } from '@/lib/health/status-view';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { apiErrorMessage } from '@/lib/portal/desk-contract';
@@ -68,20 +71,38 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
   const [query, setQuery] = useState('');
   const [days, setDays] = useState('30');
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<StatusPayload | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [health, setHealth] = useState<HealthSnapshotView>({
+    live: null,
+    ready: null,
+    liveError: null,
+    readyError: null,
+  });
+  const [workerMeters, setWorkerMeters] = useState<WorkerMetersView | null>(null);
+  const [workerRows, setWorkerRows] = useState<WorkerMeterRow[]>([]);
+  const [workerError, setWorkerError] = useState<string | null>(null);
+  const [healthLoading, setHealthLoading] = useState(true);
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true);
     const usageParams = new URLSearchParams({ days: days || '30' });
     if (query.trim()) usageParams.set('q', query.trim());
-    const [noticeRes, siteRes, usageRes, logRes, traceRes, dashRes, logEventRes, traceEventRes] = await Promise.all([
-      fetch('/api/portal/notifications', { cache: 'no-store' }),
-      fetch('/api/v1/analytics/sites', { cache: 'no-store' }),
-      fetch(`/api/portal/usage/explorer?${usageParams.toString()}`, { cache: 'no-store' }),
-      fetch('/api/portal/catalog?kind=logs', { cache: 'no-store' }),
-      fetch('/api/portal/catalog?kind=traces', { cache: 'no-store' }),
-      fetch('/api/portal/catalog?kind=dashboards', { cache: 'no-store' }),
-      fetch('/api/sync/recent?kind=logs&limit=50', { cache: 'no-store' }),
-      fetch('/api/sync/recent?kind=traces&limit=50', { cache: 'no-store' }),
+    setHealthLoading(true);
+    try {
+    const [noticeRes, siteRes, usageRes, logRes, traceRes, dashRes, logEventRes, traceEventRes, statusRes, liveRes, readyRes, workersRes] = await Promise.all([
+      fetch('/api/portal/notifications/', { cache: 'no-store' }),
+      fetch('/api/v1/analytics/sites/', { cache: 'no-store' }),
+      fetch(`/api/portal/usage/explorer/?${usageParams.toString()}`, { cache: 'no-store' }),
+      fetch('/api/portal/catalog/?kind=logs', { cache: 'no-store' }),
+      fetch('/api/portal/catalog/?kind=traces', { cache: 'no-store' }),
+      fetch('/api/portal/catalog/?kind=dashboards', { cache: 'no-store' }),
+      fetch('/api/sync/recent/?kind=logs&limit=50', { cache: 'no-store' }),
+      fetch('/api/sync/recent/?kind=traces&limit=50', { cache: 'no-store' }),
+      fetch('/api/status/', { cache: 'no-store' }),
+      fetch('/api/health/live/', { cache: 'no-store' }),
+      fetch('/api/health/', { cache: 'no-store' }),
+      fetch('/api/cloud/workers/', { cache: 'no-store' }),
     ]);
     const noticeJson = await noticeRes.json().catch(() => null);
     const siteJson = await siteRes.json().catch(() => null);
@@ -91,6 +112,10 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
     const dashJson = await dashRes.json().catch(() => null);
     const logEventJson = await logEventRes.json().catch(() => null);
     const traceEventJson = await traceEventRes.json().catch(() => null);
+    const statusJson = await statusRes.json().catch(() => null);
+    const liveJson = await liveRes.json().catch(() => null);
+    const readyJson = await readyRes.json().catch(() => null);
+    const workersJson = await workersRes.json().catch(() => null);
 
     const failures: string[] = [];
     if (!noticeRes.ok) failures.push(apiErrorMessage(noticeJson, 'Notifications could not be loaded.'));
@@ -138,8 +163,40 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
       ...((logEventJson?.data?.events || []) as RecentEvent[]),
       ...((traceEventJson?.data?.events || []) as RecentEvent[]),
     ]);
+    if (!statusRes.ok || !statusJson || !Array.isArray(statusJson.components)) {
+      setStatusError(apiErrorMessage(statusJson, 'Live status probes could not be loaded.'));
+    } else {
+      setStatusError(null);
+      setStatus(statusJson as StatusPayload);
+    }
+    setHealth({
+      live: liveRes.ok && liveJson?.status ? String(liveJson.status) : null,
+      ready: readyJson?.status ? String(readyJson.status) : null,
+      liveError: liveRes.ok ? null : `Liveness probe failed (${liveRes.status})`,
+      readyError: readyRes.ok || readyRes.status === 503 ? null : `Health probe failed (${readyRes.status})`,
+    });
+    if (workersRes.status === 401) {
+      setWorkerMeters(null);
+      setWorkerRows([]);
+      setWorkerError('Sign in to read worker invocation counts from stored logs.');
+    } else if (!workersRes.ok) {
+      setWorkerMeters(null);
+      setWorkerRows([]);
+      setWorkerError(apiErrorMessage(workersJson, 'Worker invocation counts could not be loaded.'));
+    } else {
+      const payload = workersJson?.data || workersJson;
+      setWorkerError(null);
+      setWorkerMeters(parseWorkerMeters(payload));
+      setWorkerRows(parseWorkerMeterRows(payload));
+    }
     setError(failures.join(' '));
-    setLoading(false);
+    } catch {
+      setError('Observability reads could not be loaded.');
+      setStatusError('Live status probes could not be loaded.');
+    } finally {
+      setHealthLoading(false);
+      setLoading(false);
+    }
   }, [days, query]);
 
   const { live } = useDeskSync({
@@ -208,6 +265,36 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
         detail="This overview reads stored notifications, usage meters, catalog rows, and analytics sites. It is not a live PoP fleet."
       />
       <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <ConsoleTabs
+        items={[
+          { href: '/portal/hub/observability', label: 'Overview', active: leaf === 'overview' },
+          { href: '/portal/hub/observability/query', label: 'Query', active: leaf === 'query' },
+          { href: '/portal/hub/observability/alerts', label: 'Alerts', active: leaf === 'alerts' },
+          { href: '/portal/hub/observability/settings', label: 'Settings', active: leaf === 'settings' },
+          { href: '/portal/hub/observability/logs', label: 'Logs' },
+          { href: '/portal/hub/observability/traces', label: 'Traces' },
+          { href: '/portal/hub/observability/dashboards', label: 'Dashboards' },
+        ]}
+      />
+      <StatusBoard
+        data={status}
+        health={health}
+        error={statusError}
+        loading={healthLoading && !status}
+        refreshing={healthLoading && Boolean(status)}
+        onRefresh={() => void load()}
+        variant="console"
+      />
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold">Worker invocation meters</h2>
+        <WorkerMetersPanel
+          meters={workerMeters}
+          workers={workerRows}
+          loading={healthLoading}
+          error={workerError}
+          emptyHint="Empty stays empty until this account stores a worker and a /w/ invocation writes a log row."
+        />
+      </section>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <HonestMeter label="Unread alerts" value={loading ? null : unread} />
         <HonestMeter label="Log datasets" value={loading ? null : logResources.length} />

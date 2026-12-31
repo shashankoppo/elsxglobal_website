@@ -56,7 +56,12 @@ async function deskPatch(request: Request) {
     return err('BAD_REQUEST', 'id or all is required', { status: 400 });
   }
 
-  let query = session.from('notifications').update({ read: true }).eq('user_id', data.user.id);
+  const nextRead = body.read === false ? false : true;
+  if (markAll && nextRead === false) {
+    return err('BAD_REQUEST', 'Mark unread requires a single id', { status: 400 });
+  }
+
+  let query = session.from('notifications').update({ read: nextRead }).eq('user_id', data.user.id);
   if (!markAll) query = query.eq('id', id);
   const { error: updateError } = await query;
   if (updateError) {

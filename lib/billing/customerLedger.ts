@@ -48,3 +48,29 @@ export function isPaidStatus(status: string): boolean {
 export function isUnpaidStatus(status: string): boolean {
   return ['pending', 'pending_payment', 'pending_verification', 'payment_cancelled', 'payment_failed', 'unpaid', 'processing', 'draft', 'overdue', 'past_due'].includes(status);
 }
+
+/** Unpaid remainder after any stored wallet application. Null when the invoice total was not stored. */
+export function invoiceAmountDueRupees(row: {
+  total?: unknown;
+  amount?: unknown;
+  wallet_applied_paise?: unknown;
+}): number | null {
+  const total = invoiceRupees(row);
+  if (total == null) return null;
+  const applied = Math.max(0, Math.round(Number(row.wallet_applied_paise || 0)));
+  return Math.max(0, total - applied / 100);
+}
+
+export function formatWhen(iso: unknown): string {
+  if (typeof iso !== 'string' || !iso) return 'Date not stored';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Date not stored';
+  return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+export function statusToneClass(status: string): string {
+  if (isPaidStatus(status)) return 'bg-green-500/10 text-green-500';
+  if (isRefundedStatus(status)) return 'bg-purple-500/10 text-purple-400';
+  if (isUnpaidStatus(status)) return 'bg-amber-500/10 text-amber-500';
+  return 'bg-white/5 text-text-secondary-v4';
+}

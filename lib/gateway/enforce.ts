@@ -1,8 +1,13 @@
 /** Apply stored Gateway desk policies to public /c/ and /w/ requests. */
 
 import { sql } from '@/lib/zerotrust/db';
+import { gatewayPolicyMatches } from '@/lib/gateway/match';
+
+export { gatewayPolicyMatches } from '@/lib/gateway/match';
 
 type CatalogRow = {
+  id?: string;
+  name?: string | null;
   status: string | null;
   metadata: Record<string, unknown> | null;
 };
@@ -12,26 +17,20 @@ function asMeta(raw: unknown): Record<string, unknown> {
   return {};
 }
 
-function hostFromTarget(raw: string): string {
-  try {
-    const url = raw.includes('://') ? new URL(raw) : new URL(`http://${raw}`);
-    return url.hostname.toLowerCase();
-  } catch {
-    return raw.split('/')[0]?.split(':')[0]?.toLowerCase() || '';
-  }
-}
-
-export function gatewayPolicyMatches(mode: string, match: string, target: string): boolean {
-  const needle = match.trim().toLowerCase();
-  const hay = target.trim().toLowerCase();
-  if (!needle || !hay) return false;
-  if (mode === 'dns' || mode === 'network') {
-    const host = hostFromTarget(target);
-    const matchHost = hostFromTarget(match);
-    if (!host || !matchHost) return hay.includes(needle);
-    return host === matchHost || host.endsWith(`.${matchHost}`) || host.includes(matchHost);
-  }
-  return hay.includes(needle);
+async function recordEnforcement(input: {
+  userId: string;
+  policyId: string;
+  policyName: string;
+  match: string;
+  host: string;
+  url: string;
+}) {
+  const detail = `Blocked ${input.host || input.url} by ${input.policyName || input.match}`.slice(0, 300);
+  await sql(
+    `INSERT INTO public.cloud_catalog_events (user_id, resource_id, kind, action, outcome, detail)
+     VALUES ($1::uuid, $2::uuid, 'gateway', 'enforce', 'blocked', $3)`,
+    [input.userId, input.policyId, detail],
+  ).catch(() => undefined);
 }
 
 export async function inspectGatewayRequest(input: {
@@ -40,7 +39,7 @@ export async function inspectGatewayRequest(input: {
   host?: string;
 }): Promise<{ action: 'allow' | 'block'; rule: string }> {
   const rows = await sql<CatalogRow>(
-    `SELECT status, metadata FROM public.cloud_catalog_resources
+    `SELECT id, name, status, metadata FROM public.cloud_catalog_resources
      WHERE user_id::text = $1 AND kind = 'gateway'`,
     [input.userId],
   ).catch(() => []);
@@ -64,6 +63,17 @@ export async function inspectGatewayRequest(input: {
     if (actionNote !== 'block') continue;
     const target = mode === 'http' ? input.url : host || input.url;
     if (gatewayPolicyMatches(mode, match, target)) {
+      const policyId = String(row.id || '');
+      if (policyId) {
+        await recordEnforcement({
+          userId: input.userId,
+          policyId,
+          policyName: String(row.name || ''),
+          match,
+          host,
+          url: input.url,
+        });
+      }
       return { action: 'block', rule: `gateway:${match}` };
     }
   }

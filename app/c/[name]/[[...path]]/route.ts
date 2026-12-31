@@ -76,11 +76,15 @@ async function handle(request: Request, rawName: string, pathParts: string[] | u
       request,
       path: resolvedPath,
     });
+    const headers = new Headers(proxied.headers);
+    headers.set('X-Vault-Cache-Rule', cacheRule.matched ? cacheRule.ruleName || 'matched' : 'policy-default');
+    const annotated = new Response(proxied.body, { status: proxied.status, headers });
     return applySpeedToResponse({
       userId: String(policy.user_id),
       url: request.url,
+      extraHosts: policy.domain ? [String(policy.domain)] : [],
       request,
-      response: proxied,
+      response: annotated,
     });
   } catch {
     return Response.json({ error: 'The CDN policy could not be reached.' }, { status: 503 });

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Copy, Loader2, Pause, Play, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
@@ -33,6 +33,9 @@ type WorkerRow = {
   scriptBytes: number;
   createdAt: string;
   updatedAt: string;
+  requests24h?: number | null;
+  latencyMs?: number | null;
+  errorRate?: number | null;
 };
 
 type WorkerLog = {
@@ -58,16 +61,6 @@ type PendingMutation =
   | { action: 'suspend_worker'; id: string; intentId: string }
   | { action: 'resume_worker'; id: string; intentId: string }
   | { action: 'delete_worker'; id: string; intentId: string };
-
-const LEAVES = [
-  { id: 'overview', href: '/portal/cloud/workers', label: 'Overview' },
-  { id: 'deployments', href: '/portal/cloud/workers/deployments', label: 'Deployments' },
-  { id: 'metrics', href: '/portal/cloud/workers/metrics', label: 'Metrics' },
-  { id: 'logs', href: '/portal/cloud/workers/logs', label: 'Logs' },
-  { id: 'bindings', href: '/portal/cloud/workers/bindings', label: 'Bindings' },
-  { id: 'triggers', href: '/portal/cloud/workers/triggers', label: 'Triggers' },
-  { id: 'settings', href: '/portal/cloud/workers/settings', label: 'Settings' },
-];
 
 export default function WorkersManagementPage() {
   const [workers, setWorkers] = useState<WorkerRow[]>([]);
@@ -109,16 +102,14 @@ export default function WorkersManagementPage() {
 
   const loadDesk = useCallback(async (keepId?: string | null) => {
     setLoading(true);
-    setError('');
     try {
       const res = await fetch('/api/cloud/workers', { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setWorkers([]);
-        setSelectedId(null);
-        setError(apiError(json, 'Workers could not be loaded.'));
+        setError(apiError(json, 'Workers could not be loaded. Retry on this desk.'));
         return;
       }
+      setError('');
       const data = dataOf(json);
       const list = Array.isArray(data.workers) ? (data.workers as WorkerRow[]) : [];
       setWorkers(list);
@@ -142,9 +133,7 @@ export default function WorkersManagementPage() {
         return list[0]?.id || null;
       });
     } catch {
-      setWorkers([]);
-      setSelectedId(null);
-      setError('Workers could not be loaded.');
+      setError('Workers could not be loaded. Check the connection and retry.');
     } finally {
       setLoading(false);
     }
@@ -415,8 +404,6 @@ export default function WorkersManagementPage() {
         }
       />
 
-      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === 'overview' }))} />
-
       <ProviderStatusBanner
         connected={connected}
         provider="Workerd adapter"
@@ -439,17 +426,25 @@ export default function WorkersManagementPage() {
       <ProductConnect product="workers" resource={selected?.name} />
 
       {error ? (
-        <div className="rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{error}</div>
+        <div className="space-y-2 rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+          <p>{error}</p>
+          <p className="text-text-muted-v4">The Workers desk stayed on this page. Retry the list request or switch tabs.</p>
+          <ConsoleBtn onClick={() => void loadDesk(selectedId)}>Retry</ConsoleBtn>
+        </div>
       ) : null}
       {notice ? (
         <div className="rounded border border-signal/30 bg-signal/10 px-3 py-2 text-xs text-text-primary-v4">{notice}</div>
       ) : null}
 
-      {loading ? (
+      {loading && workers.length === 0 ? (
         <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-10 justify-center">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading workers
         </div>
-      ) : (
+      ) : null}
+      {loading && workers.length > 0 ? (
+        <p className="text-xs text-text-muted-v4" role="status">Refreshing Workers…</p>
+      ) : null}
+      {!(loading && workers.length === 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="lg:col-span-4 space-y-3">
             <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search workers or routes" />
@@ -511,6 +506,11 @@ export default function WorkersManagementPage() {
                       <p className="text-[11px] text-text-muted-v4 mt-1">
                         {selected.inventoryStatusLabel} · {selected.runtimeStatusLabel}
                         {selected.updatedAt ? ` · updated ${formatWhen(selected.updatedAt)}` : ''}
+                      </p>
+                      <p className="text-[11px] text-text-secondary-v4 mt-1">
+                        Requests 24h {selected.requests24h == null ? 'Unavailable' : selected.requests24h}
+                        {' · '}Latency {selected.latencyMs == null ? 'Unavailable' : `${selected.latencyMs} ms`}
+                        {' · '}Error rate {selected.errorRate == null ? 'Unavailable' : selected.errorRate}
                       </p>
                       <p className="text-[11px] text-text-secondary-v4 mt-1">
                         {selected.scriptBytes} bytes stored. Invoke{' '}

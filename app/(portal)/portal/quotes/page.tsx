@@ -7,8 +7,10 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/C
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { formatPaiseAsInr } from '@/lib/billing/customerLedger';
+import { BillingDeskTabs } from '@/app/(portal)/portal/billing/BillingDeskTabs';
+import { Loader2 } from 'lucide-react';
 
-const DESK_WORKFLOW_ID = 'usage';
+const DESK_WORKFLOW_ID = 'billing';
 
 type QuoteLine = {
   id: string;
@@ -86,6 +88,7 @@ export default function PortalQuotesPage() {
 
   return (
     <div className="console-page space-y-4">
+      <BillingDeskTabs />
       <ConsolePageHeader
         title="Quotes"
         description="Staff quotes sent to this account. Checkout locks the quoted plan and total when you open a sent quote."
@@ -105,7 +108,11 @@ export default function PortalQuotesPage() {
         <HonestMeter label="Converted" value={loading || error ? null : quotes.filter((quote) => quote.status === 'converted').length} />
       </div>
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter quotes" />
-      {loading ? <p className="text-sm text-text-muted-v4">Loading quotes…</p> : null}
+      {loading ? (
+        <p className="text-sm text-text-muted-v4 inline-flex items-center gap-2">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading quotes…
+        </p>
+      ) : null}
       {error ? (
         <ConsoleEmpty title="Quotes could not be loaded" hint={error} action={<ConsoleBtn onClick={() => void load()}>Retry</ConsoleBtn>} />
       ) : null}
@@ -120,7 +127,9 @@ export default function PortalQuotesPage() {
               <li key={quote.id} className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-2">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-text-primary-v4">{quote.quote_number || quote.id.slice(0, 8)}</p>
+                    <Link href={`/portal/quotes/${quote.id}`} className="font-semibold text-text-primary-v4 hover:underline">
+                      {quote.quote_number || quote.id.slice(0, 8)}
+                    </Link>
                     <p className="text-xs text-text-muted-v4 uppercase">{quote.status || 'sent'} · {quote.billing_cycle || 'monthly'}</p>
                   </div>
                   <p className="text-sm font-medium">{formatPaiseAsInr(quote.total_paise) || 'Amount not stored'}</p>

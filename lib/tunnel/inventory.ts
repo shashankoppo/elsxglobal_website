@@ -224,7 +224,7 @@ export function backendCopy(configured: boolean, reachable: boolean): TunnelBack
       reachable: true,
       title: 'FRP ingress answered a status probe',
       detail:
-        'Tunnel records and hashed tokens belong to this signed-in account. A hostname carries traffic only after your frpc connector registers with this ingress. This is not Cloudflare Tunnel, and it is not a live global PoP fleet.',
+        'Tunnel records and hashed tokens belong to this signed-in account. A hostname carries traffic only after your frpc connector registers with this ingress. This is not a live global PoP fleet.',
     };
   }
   if (configured && !reachable) {

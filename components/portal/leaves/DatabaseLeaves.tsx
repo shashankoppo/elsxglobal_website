@@ -8,6 +8,7 @@ import { asList, asRecord, dataOf, getJson, matchesQuery, sendJson, text } from 
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import { DATABASE_ENGINES, DATABASE_REGIONS, UNPUBLISHED_DATABASE_METERS } from '@/lib/managed-db/inventory';
 import type { DeskContract } from '@/lib/portal/desk-contract';
+import { useLeafGatewayConfirm, withGatewayOptions } from '@/components/portal/leaves/LeafGatewayConfirm';
 
 const HONESTY =
   'Request rows stay in this deployment inventory. A host is listed only after it is recorded. Connection secrets appear on detail only when the API returns them to the owner. Connections, storage used, and query latency publish only after a live PostgreSQL probe. CPU and IOPS stay unavailable.';
@@ -40,14 +41,9 @@ function queryRunnerOf(row: Record<string, unknown> | null, fallback: Record<str
   return fallback;
 }
 
-function gatewayPending(json: unknown) {
-  const data = dataOf(json);
-  const status = text(data.status || asRecord(data.gateway).status);
-  return Boolean(status && status !== 'executed');
-}
-
 export function DatabaseLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/database', '/api/cloud/managed-db');
+  const gateway = useLeafGatewayConfirm();
   const payload = dataOf(state.payload);
   const databases = asList(payload.databases || payload.projects);
   const catalog = asRecord(payload.catalog);
@@ -106,27 +102,31 @@ export function DatabaseLeaves({ contract, leaf }: { contract: DeskContract; lea
     };
   }, [selected ? text(selected.id) : '', state.loading]);
 
-  async function createDatabase() {
+  async function createDatabase(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!name.trim()) {
       state.setError('Enter a database name.');
       return;
     }
     state.setBusy(true);
     state.setError(null);
-    const result = await sendJson('/api/cloud/managed-db', 'POST', {
-      action: 'create_database',
-      name: name.trim(),
-      engine,
-      planId: planId || text(plans[0]?.id),
-      region,
-    });
+    const result = await sendJson(
+      '/api/cloud/managed-db',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'create_database',
+          name: name.trim(),
+          engine,
+          planId: planId || text(plans[0]?.id),
+          region,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
+    if (gateway.capture(result.json, (next) => createDatabase(next))) return;
     if (!result.ok) {
       state.setError(result.error);
-      return;
-    }
-    if (gatewayPending(result.json)) {
-      state.setNotice('Create needs confirmation on the Managed SQL overview before the request row is stored.');
       return;
     }
     setName('');
@@ -134,18 +134,19 @@ export function DatabaseLeaves({ contract, leaf }: { contract: DeskContract; lea
     await state.load();
   }
 
-  async function deleteDatabase() {
+  async function deleteDatabase(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!selected) return;
-    if (!window.confirm(`Delete inventory record ${text(selected.name)}?`)) return;
+    if (!tokens && !window.confirm(`Delete inventory record ${text(selected.name)}?`)) return;
     state.setBusy(true);
-    const result = await sendJson(`/api/cloud/managed-db?id=${encodeURIComponent(text(selected.id))}`, 'DELETE');
+    const result = await sendJson(
+      `/api/cloud/managed-db?id=${encodeURIComponent(text(selected.id))}`,
+      'DELETE',
+      withGatewayOptions({}, tokens),
+    );
     state.setBusy(false);
+    if (gateway.capture(result.json, (next) => deleteDatabase(next))) return;
     if (!result.ok) {
       state.setError(result.error);
-      return;
-    }
-    if (gatewayPending(result.json)) {
-      state.setNotice('Delete needs confirmation on the Managed SQL overview.');
       return;
     }
     setSelectedId('');
@@ -188,11 +189,14 @@ export function DatabaseLeaves({ contract, leaf }: { contract: DeskContract; lea
   const secret = returnedSecret(active);
 
   return (
+    <>
     <LeafShell
       contract={contract}
       leaf={leaf}
       live={state.live}
       loading={state.loading}
+      refreshing={state.refreshing}
+      hasData={state.hasData}
       error={state.error}
       notice={state.notice}
       honesty={HONESTY}
@@ -370,6 +374,8 @@ export function DatabaseLeaves({ contract, leaf }: { contract: DeskContract; lea
         </>
       ) : null}
     </LeafShell>
+    {gateway.modal}
+    </>
   );
 }
 

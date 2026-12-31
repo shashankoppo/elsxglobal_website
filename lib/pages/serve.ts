@@ -69,6 +69,18 @@ function jsonError(status: number, error: string): Response {
   return Response.json({ error }, { status });
 }
 
+async function withPagesSpeed(project: ProjectRow, request: Request, response: Response): Promise<Response> {
+  const tenantId = String(project.user_id || '');
+  if (!tenantId) return response;
+  return applySpeedToResponse({
+    userId: tenantId,
+    url: request.url,
+    extraHosts: project.domain ? [String(project.domain)] : [],
+    request,
+    response,
+  });
+}
+
 async function loadProject(name: string): Promise<
   | { ok: true; project: ProjectRow }
   | { ok: false; status: number; error: string }
@@ -170,7 +182,7 @@ export async function servePagesRequest(
     const project = loaded.project;
 
     if (resolved.status || (wantsJson(request) && (!pathParts || pathParts.length === 0))) {
-      return Response.json(await statusPayload(project));
+      return withPagesSpeed(project, request, Response.json(await statusPayload(project)));
     }
 
     const tenantId = String(project.user_id || '');
@@ -179,17 +191,21 @@ export async function servePagesRequest(
     const assets = await inspectPagesAssets({ projectId: project.id, tenantId });
     if (!assets.stored) {
       if (jsonOnly) {
-        return Response.json(
-          {
-            error: 'No build artifacts are stored for this Pages project.',
-            project: project.name,
-            assets: { stored: false, fileCount: 0 },
-            statusUrl: `/p/${project.name}/__status`,
-          },
-          { status: 404 },
+        return withPagesSpeed(
+          project,
+          request,
+          Response.json(
+            {
+              error: 'No build artifacts are stored for this Pages project.',
+              project: project.name,
+              assets: { stored: false, fileCount: 0 },
+              statusUrl: `/p/${project.name}/__status`,
+            },
+            { status: 404 },
+          ),
         );
       }
-      return missingAssets(request, project.name);
+      return withPagesSpeed(project, request, missingAssets(request, project.name));
     }
 
     const acceptHtml = (request.headers.get('accept') || '').toLowerCase().includes('text/html');
@@ -208,19 +224,22 @@ export async function servePagesRequest(
       if (request.method === 'HEAD') {
         return new Response(null, { status: 200, headers });
       }
-      return applySpeedToResponse({
-        userId: tenantId,
-        url: request.url,
+      return withPagesSpeed(
+        project,
         request,
-        response: new Response(new Uint8Array(file.body), { status: 200, headers }),
-      });
+        new Response(new Uint8Array(file.body), { status: 200, headers }),
+      );
     }
 
-    if (jsonOnly) return jsonError(404, 'Asset not found.');
-    return htmlResponse(404, 'Asset not found', [
-      `No stored file matches /p/${project.name}/${requested}.`,
-      `JSON status remains at /p/${project.name}/__status.`,
-    ]);
+    if (jsonOnly) return withPagesSpeed(project, request, jsonError(404, 'Asset not found.'));
+    return withPagesSpeed(
+      project,
+      request,
+      htmlResponse(404, 'Asset not found', [
+        `No stored file matches /p/${project.name}/${requested}.`,
+        `JSON status remains at /p/${project.name}/__status.`,
+      ]),
+    );
   } catch {
     if (resolved.status || wantsJson(request)) return jsonError(503, 'The Pages project could not be reached.');
     return htmlResponse(503, 'Pages unavailable', ['The Pages project could not be reached.']);

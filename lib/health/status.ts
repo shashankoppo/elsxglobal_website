@@ -1,5 +1,6 @@
 import { getClaim } from '@/lib/claims';
 import { collectHealthSnapshot, type HealthSnapshot } from '@/lib/health/snapshot';
+import { payloadLeaksInternal, sanitizePublicDetail } from '@/lib/health/public';
 
 export type ProbeStatus = 'operational' | 'degraded' | 'outage' | 'unknown';
 
@@ -10,7 +11,44 @@ export type ProbeResult = {
   latencyMs: number | null;
   detail: string;
   live: true;
+  group?: string;
 };
+
+const CONTROL_PLANE = new Set(['app-health', 'auth', 'database', 'schema', 'openapi']);
+const COMMERCE = new Set(['billing', 'fulfillment', 'payments']);
+const OPTIONAL = new Set([
+  'registrar',
+  'mail',
+  'dns',
+  'nodes',
+  'compute',
+  'valkey',
+  'minio',
+  'varnish',
+  'nginx-cache',
+  'coraza',
+  'umami',
+  'uptime-kuma',
+  'prometheus',
+]);
+
+export function groupForProbe(id: string, existing?: string): string {
+  if (existing) return existing;
+  if (CONTROL_PLANE.has(id)) return 'control-plane';
+  if (COMMERCE.has(id)) return 'commerce';
+  if (OPTIONAL.has(id)) return 'optional';
+  return 'routes';
+}
+
+export function summarizeComponents(components: ProbeResult[]) {
+  return {
+    total: components.length,
+    operational: components.filter((row) => row.status === 'operational').length,
+    degraded: components.filter((row) => row.status === 'degraded').length,
+    outage: components.filter((row) => row.status === 'outage').length,
+    unknown: components.filter((row) => row.status === 'unknown').length,
+  };
+}
 
 function authProbe(status: string): ProbeStatus {
   if (status === 'connected') return 'operational';
@@ -46,6 +84,7 @@ export function buildStatusPayload(health: HealthSnapshot, httpStatus: number, o
       latencyMs: health.database.latencyMs >= 0 ? health.database.latencyMs : null,
       detail: health.status,
       live: true,
+      group: 'control-plane',
     },
     {
       id: 'auth',
@@ -54,6 +93,7 @@ export function buildStatusPayload(health: HealthSnapshot, httpStatus: number, o
       latencyMs: null,
       detail: health.auth.status,
       live: true,
+      group: 'control-plane',
     },
     {
       id: 'database',
@@ -62,6 +102,7 @@ export function buildStatusPayload(health: HealthSnapshot, httpStatus: number, o
       latencyMs: health.database.latencyMs >= 0 ? health.database.latencyMs : null,
       detail: health.database.status,
       live: true,
+      group: 'control-plane',
     },
     {
       id: 'schema',
@@ -74,6 +115,7 @@ export function buildStatusPayload(health: HealthSnapshot, httpStatus: number, o
           : 'claim function missing'
         : 'schema not ready',
       live: true,
+      group: 'control-plane',
     },
     {
       id: 'openapi',
@@ -82,6 +124,7 @@ export function buildStatusPayload(health: HealthSnapshot, httpStatus: number, o
       latencyMs: null,
       detail: openapiOk ? 'generated in-process' : 'unavailable',
       live: true,
+      group: 'control-plane',
     },
     {
       id: 'billing',
@@ -90,6 +133,7 @@ export function buildStatusPayload(health: HealthSnapshot, httpStatus: number, o
       latencyMs: null,
       detail: 'Checkout depends on app health and claim_order_for_fulfillment',
       live: true,
+      group: 'commerce',
     },
   ];
 
@@ -136,6 +180,7 @@ export function fulfillmentComponent(health?: Pick<HealthSnapshot, 'database' | 
     latencyMs: null,
     detail,
     live: true,
+    group: 'commerce',
   };
 }
 
@@ -418,7 +463,40 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
   return probes;
 }
 
-export async function collectPublicStatus(opts?: { openapiOk?: boolean }) {
+type PublicStatusPayload = ReturnType<typeof buildStatusPayload> & {
+  summary: ReturnType<typeof summarizeComponents>;
+};
+
+let cachedStatus: { at: number; key: string; value: PublicStatusPayload } | null = null;
+let inflightStatus: Promise<PublicStatusPayload> | null = null;
+
+function redactComponents(components: ProbeResult[]): ProbeResult[] {
+  return components.map((row) => ({
+    ...row,
+    group: groupForProbe(row.id, row.group),
+    detail: sanitizePublicDetail(row.detail),
+  }));
+}
+
+export async function collectPublicStatus(opts?: { openapiOk?: boolean }): Promise<PublicStatusPayload> {
+  const key = opts?.openapiOk ? 'openapi' : 'no-openapi';
+  if (cachedStatus && cachedStatus.key === key && Date.now() - cachedStatus.at < 8_000) {
+    return cachedStatus.value;
+  }
+  if (!inflightStatus) {
+    inflightStatus = buildPublicStatus(opts)
+      .then((value) => {
+        cachedStatus = { at: Date.now(), key, value };
+        return value;
+      })
+      .finally(() => {
+        inflightStatus = null;
+      });
+  }
+  return inflightStatus;
+}
+
+async function buildPublicStatus(opts?: { openapiOk?: boolean }): Promise<PublicStatusPayload> {
   const started = Date.now();
   const health = await collectHealthSnapshot();
   const payload = buildStatusPayload(health.body, health.httpStatus, opts?.openapiOk ?? false);
@@ -432,6 +510,7 @@ export async function collectPublicStatus(opts?: { openapiOk?: boolean }) {
     fulfillment.status = 'degraded';
     fulfillment.detail = 'auto requested, no healthy infrastructure nodes';
   }
+  payload.components = redactComponents(payload.components);
   const hasOutage = payload.components.some((c) => c.status === 'outage');
   const optionalUnknown = ['registrar', 'mail', 'dns', 'nodes', 'payments', 'compute', 'valkey', 'minio', 'varnish', 'nginx-cache', 'coraza', 'umami', 'uptime-kuma', 'prometheus'];
   const hasDegraded = payload.components.some((c) => c.status === 'degraded')
@@ -439,5 +518,10 @@ export async function collectPublicStatus(opts?: { openapiOk?: boolean }) {
   payload.overall = hasOutage ? 'outage' : hasDegraded ? 'degraded' : 'operational';
   const app = payload.components.find((c) => c.id === 'app-health');
   if (app) app.latencyMs = Date.now() - started;
-  return payload;
+  const next = { ...payload, summary: summarizeComponents(payload.components) };
+  if (payloadLeaksInternal(next)) {
+    next.notes = [...next.notes, 'A probe detail was redacted because it named an internal host.'];
+    next.components = next.components.map((row) => ({ ...row, detail: sanitizePublicDetail(row.detail) }));
+  }
+  return next;
 }

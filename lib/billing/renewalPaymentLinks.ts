@@ -191,7 +191,7 @@ export async function createRenewalPaymentLinks(
       description: `Renewal: ${sub.plan_name || 'VaultHost'}`,
       customerEmail: email,
       referenceId,
-      callbackUrl: `${site}/portal/billing?renewal=paid`,
+      callbackUrl: `${site}/portal/billing/return?renewal=paid`,
       notes: {
         kind: 'renewal',
         service_id: String(sub.service_id),

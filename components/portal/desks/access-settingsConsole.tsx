@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
@@ -8,9 +9,9 @@ import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { apiErrorMessage } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { createClient } from '@/lib/supabase/client';
 
 const KIND = 'access-settings';
-const inputClass = 'h-8 rounded border border-hairline bg-background px-2 text-sm';
 
 type Entity = { entityType: string; entityId: string; role: string; source: string };
 type Grant = { id: string; action: string; status: string; expires_at: string | null };
@@ -22,6 +23,8 @@ export function AccessSettingsConsole({ leaf }: { leaf?: string }) {
   const [email, setEmail] = useState('');
   const [userId, setUserId] = useState('');
   const [staffRole, setStaffRole] = useState('');
+  const [aal, setAal] = useState('');
+  const [mfaEnabled, setMfaEnabled] = useState(false);
   const [entities, setEntities] = useState<Entity[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
   const [connected, setConnected] = useState(false);
@@ -29,33 +32,60 @@ export function AccessSettingsConsole({ leaf }: { leaf?: string }) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const res = await fetch('/api/iam/whoami', { cache: 'no-store' });
-    const json = await res.json().catch(() => null);
-    if (res.ok) {
-      const payload = json?.data && typeof json.data === 'object' ? json.data : json;
-      setConnected(true);
-      setError(null);
-      setEmail(String(payload?.email || ''));
-      setUserId(String(payload?.userId || ''));
-      setStaffRole(String(payload?.staffRole || 'none'));
-      setEntities(Array.isArray(payload?.entities) ? payload.entities : []);
-      setGrants(Array.isArray(payload?.pamGrants) ? payload.pamGrants : []);
+  const loadedOnce = useRef(false);
+  const loadInFlight = useRef(false);
+
+  const load = useCallback(async (quiet = false) => {
+    if (loadInFlight.current && quiet) return;
+    loadInFlight.current = true;
+    if (!quiet || !loadedOnce.current) setLoading(true);
+    try {
+      const supabase = createClient();
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData.user) {
+        setConnected(false);
+        setError('Sign in to load access settings.');
+        return;
+      }
+
+      try {
+        const aalRes = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        setAal(`${aalRes.data?.currentLevel || 'unknown'} → ${aalRes.data?.nextLevel || 'unknown'}`);
+        const factors = await supabase.auth.mfa.listFactors();
+        setMfaEnabled(Boolean(factors.data?.totp?.some((factor) => factor.status === 'verified')));
+      } catch {
+        setAal('');
+        setMfaEnabled(false);
+      }
+
+      const res = await fetch('/api/iam/whoami', { cache: 'no-store' });
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        const payload = json?.data && typeof json.data === 'object' ? json.data : json;
+        setConnected(true);
+        setError(null);
+        setEmail(String(payload?.email || authData.user.email || ''));
+        setUserId(String(payload?.userId || authData.user.id || ''));
+        setStaffRole(String(payload?.staffRole || 'none'));
+        setEntities(Array.isArray(payload?.entities) ? payload.entities : []);
+        setGrants(Array.isArray(payload?.pamGrants) ? payload.pamGrants : []);
+        loadedOnce.current = true;
+        return;
+      }
+      setConnected(false);
+      setEmail(authData.user.email || '');
+      setUserId(authData.user.id);
+      setStaffRole('');
+      setEntities([]);
+      setGrants([]);
+      setError(apiErrorMessage(json, res.status === 401 ? 'Authenticator verification may be required.' : 'Access settings could not be loaded.'));
+    } finally {
+      loadInFlight.current = false;
       setLoading(false);
-      return;
     }
-    setConnected(false);
-    setEmail('');
-    setUserId('');
-    setStaffRole('');
-    setEntities([]);
-    setGrants([]);
-    setError(apiErrorMessage(json, 'Access settings could not be loaded.'));
-    setLoading(false);
   }, []);
 
-  const { live } = useDeskSync({ path: '/portal/access', onRemoteChange: () => void load() });
+  const { live } = useDeskSync({ path: '/portal/access', onRemoteChange: () => void load(true) });
 
   useEffect(() => {
     void load();
@@ -82,7 +112,7 @@ export function AccessSettingsConsole({ leaf }: { leaf?: string }) {
     <div className="space-y-4">
       <ConsolePageHeader
         title="Access settings"
-        description="Staff rights come from app_metadata on the server identity record."
+        description="Staff rights come from app_metadata on the server identity record. Organization roles never grant staff admin."
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { href: '/portal/access', label: 'Access' },
@@ -95,12 +125,13 @@ export function AccessSettingsConsole({ leaf }: { leaf?: string }) {
         provider="IAM identity"
         detail={connected ? 'Whoami loaded staff role, entity bindings, and PAM grants.' : 'IAM whoami is unavailable. The desk shows the whoami API error. Session revoke is not offered here.'}
       />
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-4">
         <HonestMeter label="Staff role" value={loading ? null : staffRole || 'none'} />
+        <HonestMeter label="MFA" value={loading ? null : mfaEnabled ? 'enabled' : 'off'} />
         <HonestMeter label="Entities" value={loading ? null : entities.length} />
         <HonestMeter label="PAM grants" value={loading ? null : grants.length} />
       </div>
-      <p className="text-xs text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'}. This desk is a read of the signed-in identity.</p>
+      <p className="text-xs text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'}. This desk reads the signed-in identity. Enterprise SSO is not attached.</p>
       {error ? <p className="text-sm text-bad">{error}</p> : null}
       {loading ? <p className="text-sm text-text-muted-v4">Loading access…</p> : null}
 
@@ -111,6 +142,7 @@ export function AccessSettingsConsole({ leaf }: { leaf?: string }) {
           <p className="text-sm">
             Signed in as {email || 'unknown'}
             {userId ? ` · user ${userId}` : ''}
+            {aal ? ` · AAL ${aal}` : ''}
           </p>
           {filteredEntities.length === 0 ? (
             <ConsoleEmpty title="No entity bindings" hint="Customer self-binding appears after the identity record loads." />
@@ -141,7 +173,19 @@ export function AccessSettingsConsole({ leaf }: { leaf?: string }) {
         </div>
       ) : null}
 
-      {activeLeaf === 'events' ? (
+      {activeLeaf === 'settings' && !loading ? (
+        <div className="space-y-2 rounded border border-hairline p-4 text-sm">
+          <p>Authenticator enrollment and password changes live on profile security.</p>
+          <p>
+            <Link href="/portal/profile/settings" className="underline">
+              Open profile security
+            </Link>
+          </p>
+          <p className="text-xs text-text-muted-v4">This desk does not revoke other sessions and does not attach an identity-provider fleet.</p>
+        </div>
+      ) : null}
+
+      {activeLeaf === 'events' && !loading ? (
         filteredGrants.length === 0 ? (
           <ConsoleEmpty title="No PAM grants" hint="Empty stays empty until a privileged grant is recorded." />
         ) : (

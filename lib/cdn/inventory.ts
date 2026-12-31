@@ -177,7 +177,7 @@ export function meterCopy() {
 }
 
 export function honestyCopy() {
-  return 'This desk is account policy inventory. It does not provide Cloudflare or CloudFront parity, a live global CDN, cache hit rates, or a PoP map.';
+  return 'This desk is account policy inventory. A live global CDN, cache hit rates, and a PoP map are not published here.';
 }
 
 export function mapPolicy(row: {

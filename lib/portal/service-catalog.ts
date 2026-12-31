@@ -162,7 +162,7 @@ export const CATALOG_SERVICES: readonly CatalogService[] = [
   desk('network-routes', 'Routes', 'networking', 'Published path routes for tunnels and origins.', [NAME], ['Path', 'Origin']),
 
   desk('waf', 'WAF', 'security', 'Detect or block policies inspect /c/ and /w/ on this deployment.', [NAME, HOST], ['Mode', 'Ruleset'], '/portal/cloud/waf'),
-  desk('ddos', 'DDoS', 'security', 'Availability policy records. This is not a scrubbing fleet claim.', [NAME, HOST], ['Mode', 'Status']),
+  desk('ddos', 'DDoS', 'security', 'Availability policy records for hostnames on this account.', [NAME, HOST], ['Mode', 'Status']),
   desk('bots', 'Bot management', 'security', 'Bot policy records.', [NAME, HOST], ['Mode', 'Status']),
   desk('turnstile', 'Turnstile', 'security', 'Challenge widget records.', [NAME, HOST], ['Site key', 'Status']),
   desk('ssl', 'SSL/TLS', 'security', 'Certificate records for hostnames on this account.', [HOST], ['Handshake', 'Expiry']),
@@ -189,8 +189,8 @@ export const CATALOG_SERVICES: readonly CatalogService[] = [
   desk('cache', 'Cache', 'delivery', 'Cache policy and purge records. /c/<policy>/ caches a public origin here.', [NAME, HOST], ['TTL', 'Origin'], '/portal/cloud/cdn'),
   desk('speed', 'Speed', 'delivery', 'Optimization settings recorded for a hostname.', [HOST], ['Minify', 'Compression']),
   desk('cache-rules', 'Cache rules', 'delivery', 'Per-path cache rule records.', [NAME, HOST], ['Match', 'TTL']),
-  desk('waiting-room', 'Waiting Room', 'delivery', 'Queue-at-edge waiting room records.', [NAME, HOST], ['Capacity', 'Status']),
-  desk('argo', 'Smart routing', 'delivery', 'Routing preference records. This is not a global anycast claim.', [HOST], ['Mode', 'Status']),
+  desk('waiting-room', 'Waiting Room', 'delivery', 'Waiting room hostname and capacity records.', [NAME, HOST], ['Capacity', 'Status']),
+  desk('argo', 'Smart routing', 'delivery', 'Routing preference records on this account.', [HOST], ['Mode', 'Status']),
 
   desk('snippets', 'Snippets', 'reusability', 'Reusable request snippets.', [NAME], ['Language', 'Updated']),
   desk('lists', 'Lists', 'reusability', 'Reusable hostname, IP, or ASN lists.', [NAME], ['Items', 'Kind']),

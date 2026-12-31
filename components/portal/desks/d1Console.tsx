@@ -177,6 +177,17 @@ export function D1Console({ leaf }: { leaf?: string }) {
       {error ? <p className="text-sm text-bad">{error}</p> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
 
+      {activeLeaf === 'tables' ? (
+        <div className="space-y-2 rounded border border-hairline p-3">
+          <p className="text-sm font-medium">Tables{selected ? ` · ${selected.name}` : ''}</p>
+          {!selected ? <ConsoleEmpty title="No database selected" hint="Create a database, then list tables from this account’s in-process SQLite file." /> : tables.length === 0 ? (
+            <ConsoleEmpty title="No tables yet" hint="Open Console and run CREATE TABLE. Empty stays empty until a statement succeeds." />
+          ) : (
+            <ul className="text-sm text-text-secondary-v4">{tables.map((table) => <li key={table.name}>{table.name} · {table.rows} row(s)</li>)}</ul>
+          )}
+        </div>
+      ) : null}
+
       {activeLeaf === 'overview' ? (
         <div className="space-y-3 rounded border border-hairline p-3">
           <p className="text-sm font-medium">Create SQL database</p>

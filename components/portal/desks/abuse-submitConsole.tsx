@@ -158,7 +158,7 @@ export function AbuseSubmitConsole({ leaf }: { leaf?: string }) {
     await load();
   }
 
-  const showForm = activeLeaf === 'overview' || activeLeaf === 'rules' || activeLeaf === 'records';
+  const showForm = activeLeaf === 'overview' || activeLeaf === 'rules' || activeLeaf === 'records' || activeLeaf === 'submit';
 
   return (
     <div className="space-y-4">

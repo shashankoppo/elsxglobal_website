@@ -36,6 +36,11 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
   const [bindingType, setBindingType] = useState('kv_namespace');
   const [bindingName, setBindingName] = useState('');
   const [bindingResource, setBindingResource] = useState('');
+  const [customHostname, setCustomHostname] = useState('');
+  const [variables, setVariables] = useState<Record<string, unknown>[]>([]);
+  const [varKey, setVarKey] = useState('');
+  const [varValue, setVarValue] = useState('');
+  const [varSecret, setVarSecret] = useState(true);
   const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
 
   const filtered = useMemo(
@@ -47,7 +52,15 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
 
   useEffect(() => {
     if (leaf === 'logs') void loadLogs(selected ? text(selected.id) : undefined);
-    if ((leaf === 'deployments' || leaf === 'settings' || leaf === 'overview') && selected) {
+    if (
+      (leaf === 'deployments' ||
+        leaf === 'settings' ||
+        leaf === 'overview' ||
+        leaf === 'routes' ||
+        leaf === 'domains' ||
+        leaf === 'variables') &&
+      selected
+    ) {
       void loadDetail(text(selected.id));
     }
     if (leaf === 'bindings' && selected) {
@@ -71,6 +84,8 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
       setName(text(worker.name));
       setRoute(text(worker.route));
       setScript(text(worker.script, DEFAULT_WORKER_SCRIPT));
+      setCustomHostname(text(worker.customHostname));
+      setVariables(asList(worker.variables));
     }
   }
 
@@ -216,6 +231,105 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     }
     state.setNotice(text(dataOf(result.json).message, 'Worker inventory deleted.'));
     await state.load();
+  }
+
+  async function saveRoute(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      '/api/cloud/workers',
+      'POST',
+      withGatewayOptions(
+        { action: 'save_route', id: text(selected.id), name: text(selected.name), route: route.trim() },
+        tokens,
+      ),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => saveRoute(next))) return;
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The route save is waiting for confirmation on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Route saved.'));
+    await loadDetail(text(selected.id));
+    await state.load();
+  }
+
+  async function saveHostname(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      '/api/cloud/workers',
+      'POST',
+      withGatewayOptions(
+        { action: 'save_hostname', id: text(selected.id), name: text(selected.name), hostname: customHostname.trim() || null },
+        tokens,
+      ),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => saveHostname(next))) return;
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The hostname save is waiting for confirmation on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Hostname saved.'));
+    await loadDetail(text(selected.id));
+    await state.load();
+  }
+
+  async function saveVariable(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      '/api/cloud/workers',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'save_variable',
+          id: text(selected.id),
+          name: text(selected.name),
+          key: varKey.trim(),
+          value: varValue,
+          secret: varSecret,
+        },
+        tokens,
+      ),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => saveVariable(next))) return;
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The variable save is waiting for confirmation on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    setVarValue('');
+    state.setNotice(text(dataOf(result.json).message, 'Variable saved.'));
+    await loadDetail(text(selected.id));
+  }
+
+  async function deleteVariable(key: string, tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      '/api/cloud/workers',
+      'POST',
+      withGatewayOptions({ action: 'delete_variable', id: text(selected.id), name: text(selected.name), key }, tokens),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => deleteVariable(key, next))) return;
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The variable delete is waiting for staff approval on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Variable removed.'));
+    await loadDetail(text(selected.id));
   }
 
   async function invoke(workerName: string) {
@@ -366,6 +480,156 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
                 emptyTitle="No stored bindings"
                 emptyHint="Attach a KV namespace, queue, or secret name. Secret values are not stored on the worker."
               />
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {leaf === 'routes' ? (
+        <div className="space-y-3">
+          {!selected ? (
+            <Unsupported title="No worker route to edit" hint="Create a worker, then save the path pattern stored on this record." />
+          ) : (
+            <>
+              <select
+                className={inputClass}
+                value={text(selected.id)}
+                onChange={(event) => {
+                  setSelectedId(event.target.value);
+                  void loadDetail(event.target.value);
+                }}
+              >
+                {filtered.map((row) => (
+                  <option key={text(row.id)} value={text(row.id)}>
+                    {text(row.name)}
+                  </option>
+                ))}
+              </select>
+              <LeafTable
+                columns={['Worker', 'Stored route', 'Invoke URL']}
+                rows={filtered.map((row) => ({
+                  id: text(row.id),
+                  cells: [text(row.name), text(row.route, '—'), `/w/${text(row.name)}/`],
+                }))}
+                emptyTitle="No workers"
+                emptyHint="Create a worker to store a route."
+              />
+              <Field label="Route pattern">
+                <input className={inputClass} value={route} onChange={(event) => setRoute(event.target.value)} placeholder="/office-api/*" />
+              </Field>
+              <ConsoleBtn variant="primary" disabled={state.busy || gateway.busy} onClick={() => void saveRoute()}>
+                {state.busy ? 'Saving route…' : 'Save route'}
+              </ConsoleBtn>
+              <p className="text-xs text-text-muted-v4">The stored pattern is inventory. Requests still invoke at /w/{text(selected.name)}/ on this deployment.</p>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {leaf === 'domains' ? (
+        <div className="space-y-3">
+          {!selected ? (
+            <Unsupported title="No worker hostname to store" hint="Create a worker, then record a custom hostname." />
+          ) : (
+            <>
+              <select
+                className={inputClass}
+                value={text(selected.id)}
+                onChange={(event) => {
+                  setSelectedId(event.target.value);
+                  void loadDetail(event.target.value);
+                }}
+              >
+                {filtered.map((row) => (
+                  <option key={text(row.id)} value={text(row.id)}>
+                    {text(row.name)}
+                  </option>
+                ))}
+              </select>
+              <LeafTable
+                columns={['Worker', 'Stored hostname', 'Invoke URL']}
+                rows={filtered.map((row) => ({
+                  id: text(row.id),
+                  cells: [
+                    text(row.name),
+                    text(row.id) === text(selected.id) ? customHostname || '—' : text(row.customHostname, '—'),
+                    `/w/${text(row.name)}/`,
+                  ],
+                }))}
+                emptyTitle="No workers"
+                emptyHint="Create a worker before storing a hostname."
+              />
+              <Field label="Custom hostname">
+                <input
+                  className={inputClass}
+                  value={customHostname}
+                  onChange={(event) => setCustomHostname(event.target.value)}
+                  placeholder="api.example.com"
+                />
+              </Field>
+              <ConsoleBtn variant="primary" disabled={state.busy || gateway.busy} onClick={() => void saveHostname()}>
+                {state.busy ? 'Saving hostname…' : 'Save hostname'}
+              </ConsoleBtn>
+              <p className="text-xs text-text-muted-v4">A stored hostname is inventory. Public DNS still follows nameserver delegation.</p>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {leaf === 'variables' ? (
+        <div className="space-y-3">
+          {!selected ? (
+            <Unsupported title="No worker variables" hint="Create a worker, then add environment variables for /w/ invoke." />
+          ) : (
+            <>
+              <select
+                className={inputClass}
+                value={text(selected.id)}
+                onChange={(event) => {
+                  setSelectedId(event.target.value);
+                  void loadDetail(event.target.value);
+                }}
+              >
+                {filtered.map((row) => (
+                  <option key={text(row.id)} value={text(row.id)}>
+                    {text(row.name)}
+                  </option>
+                ))}
+              </select>
+              <p className="text-sm text-text-secondary-v4">Values are write-only after save. /w/{text(selected.name)}/ invoke receives these names in env.</p>
+              <LeafTable
+                columns={['Name', 'Secret', 'Stored', '']}
+                rows={variables.map((row) => ({
+                  id: text(row.key),
+                  cells: [
+                    text(row.key),
+                    row.secret ? 'yes' : 'no',
+                    row.hasValue ? 'yes' : 'no',
+                    <ConsoleBtn key={`${text(row.key)}-del`} variant="danger" disabled={state.busy || gateway.busy} onClick={() => void deleteVariable(text(row.key))}>
+                      Delete
+                    </ConsoleBtn>,
+                  ],
+                }))}
+                emptyTitle="No variables"
+                emptyHint="Add a variable to pass it into this worker."
+              />
+              <div className="grid gap-2 md:grid-cols-3">
+                <Field label="Name">
+                  <input className={inputClass} value={varKey} onChange={(event) => setVarKey(event.target.value)} placeholder="API_TOKEN" />
+                </Field>
+                <Field label="Value">
+                  <input className={inputClass} type="password" autoComplete="new-password" value={varValue} onChange={(event) => setVarValue(event.target.value)} />
+                </Field>
+                <Field label="Secret">
+                  <select className={inputClass} value={varSecret ? 'yes' : 'no'} onChange={(event) => setVarSecret(event.target.value === 'yes')}>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                  </select>
+                </Field>
+              </div>
+              <ConsoleBtn variant="primary" disabled={!varKey.trim() || state.busy || gateway.busy} onClick={() => void saveVariable()}>
+                {state.busy ? 'Saving…' : 'Save variable'}
+              </ConsoleBtn>
             </>
           )}
         </div>

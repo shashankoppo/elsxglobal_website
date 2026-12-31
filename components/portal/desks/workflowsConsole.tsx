@@ -8,6 +8,7 @@ import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { CONTACT } from '@/lib/contact';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { parseWorkflowDefinition } from '@/lib/compute/workflow-steps';
 import {
   actionComputeCatalog,
@@ -24,7 +25,7 @@ import {
 
 const KIND = 'workflows' as const;
 const HONESTY =
-  'Stored step lists run sequentially on this deployment against account durable-object state. There is no isolate orchestrator.';
+  'Stored step lists run sequentially on this deployment against account durable-object state.';
 const DEFAULT_DEFINITION = 'echo start\necho done';
 
 export function WorkflowsConsole({ leaf = 'overview' }: { leaf?: string }) {
@@ -223,9 +224,10 @@ export function WorkflowsConsole({ leaf = 'overview' }: { leaf?: string }) {
         <HonestMeter label="Success rate" value={null} />
         <HonestMeter label="Duration" value={null} />
       </div>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading workflows…</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Workflows" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing workflows…</p> : null}
       <p className="text-[11px] text-text-muted-v4">
         Live sync {live ? 'connected' : 'reconnecting'} · Help {CONTACT.email.support}
       </p>
@@ -233,7 +235,7 @@ export function WorkflowsConsole({ leaf = 'overview' }: { leaf?: string }) {
         Step lines: echo TEXT · do.put CLASS KEY VALUE · do.get CLASS KEY · do.delete CLASS KEY · sleep MS
       </p>
 
-      {(leaf === 'overview' || leaf === 'definitions') && !loading ? (
+      {(leaf === 'overview' || leaf === 'definitions') ? (
         <section className="rounded border border-hairline p-4 space-y-3">
           <h2 className="text-sm font-semibold">Record a workflow</h2>
           <div className="grid gap-2 md:grid-cols-2">
@@ -259,7 +261,7 @@ export function WorkflowsConsole({ leaf = 'overview' }: { leaf?: string }) {
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter workflows" />
       {!loading && filtered.length === 0 ? <ConsoleEmpty title="No workflows" hint="Record a definition to store it on this account." /> : null}
 
-      {!loading && filtered.length > 0 ? (
+      {filtered.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
           <div className="overflow-x-auto rounded border border-hairline">
             <table className="w-full text-left text-sm">

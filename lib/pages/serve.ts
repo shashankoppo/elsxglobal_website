@@ -6,6 +6,14 @@ import {
   resolvePagesRequestPath,
 } from '@/lib/pages/assets';
 import { sanitizeProjectName } from '@/lib/pages/inventory';
+import {
+  findPagesFunction,
+  pagesEnvValues,
+  parsePagesEnv,
+  parsePagesFunctions,
+  sanitizePagesFunctionName,
+} from '@/lib/pages/functions';
+import { invokeWorkerScript, readInvokeBody } from '@/lib/workers/invoke';
 import { sql } from '@/lib/zerotrust/db';
 import { applySpeedToResponse } from '@/lib/catalog/deliveryRuntime';
 
@@ -16,6 +24,8 @@ type ProjectRow = {
   status: string | null;
   domain: string | null;
   branch: string | null;
+  functions?: unknown;
+  env_vars?: unknown;
 };
 
 type DeploymentRow = {
@@ -85,10 +95,18 @@ async function loadProject(name: string): Promise<
   | { ok: true; project: ProjectRow }
   | { ok: false; status: number; error: string }
 > {
-  const projects = await sql<ProjectRow>(
-    `SELECT id, user_id, name, status, domain, branch FROM public.cloud_pages_projects WHERE name = $1`,
-    [name],
-  );
+  let projects: ProjectRow[] = [];
+  try {
+    projects = await sql<ProjectRow>(
+      `SELECT id, user_id, name, status, domain, branch, functions, env_vars FROM public.cloud_pages_projects WHERE name = $1`,
+      [name],
+    );
+  } catch {
+    projects = await sql<ProjectRow>(
+      `SELECT id, user_id, name, status, domain, branch FROM public.cloud_pages_projects WHERE name = $1`,
+      [name],
+    );
+  }
   if (projects.length === 0) return { ok: false, status: 404, error: 'Pages project not found.' };
   if (projects.length > 1) {
     return { ok: false, status: 409, error: 'This Pages project name is not unique on this deployment.' };
@@ -154,6 +172,35 @@ function missingAssets(request: Request, projectName: string): Response {
   return htmlResponse(404, 'No hosted site yet', lines);
 }
 
+async function invokePagesFunction(
+  request: Request,
+  project: ProjectRow,
+  rest: string[],
+): Promise<Response> {
+  const functionName = sanitizePagesFunctionName(rest[0] || '');
+  if (!functionName) return jsonError(404, 'Pages function not found.');
+  const fn = findPagesFunction(parsePagesFunctions(project.functions), functionName);
+  if (!fn) return jsonError(404, 'Pages function not found.');
+  try {
+    const inbound = await readInvokeBody(request);
+    const response = await invokeWorkerScript(fn.script, inbound, pagesEnvValues(parsePagesEnv(project.env_vars)));
+    const headers = new Headers(response.headers);
+    headers.set('x-vaulthost-pages-function', fn.name);
+    headers.set('x-vaulthost-pages-runtime', 'in-process-vm');
+    headers.set('x-vaulthost-pages-fleet', 'false');
+    return new Response(request.method === 'HEAD' ? null : response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'BODY_TOO_LARGE') return jsonError(413, 'Request body is too large.');
+    if (code === 'WORKER_TIMEOUT') return jsonError(504, 'The Pages function timed out.');
+    return jsonError(503, 'The Pages function could not be invoked.');
+  }
+}
+
 export async function servePagesRequest(
   request: Request,
   rawName: string,
@@ -180,6 +227,11 @@ export async function servePagesRequest(
       return missingProject(request, loaded.status, loaded.error);
     }
     const project = loaded.project;
+    const parts = (pathParts || []).map((part) => decodeURIComponent(part)).filter(Boolean);
+
+    if (parts[0] === 'functions') {
+      return withPagesSpeed(project, request, await invokePagesFunction(request, project, parts.slice(1)));
+    }
 
     if (resolved.status || (wantsJson(request) && (!pathParts || pathParts.length === 0))) {
       return withPagesSpeed(project, request, Response.json(await statusPayload(project)));

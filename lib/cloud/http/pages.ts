@@ -47,6 +47,18 @@ import {
   type DeploymentStatus,
   type ProjectStatus,
 } from '@/lib/pages/inventory';
+import {
+  findPagesFunction,
+  pagesEnvValues,
+  parsePagesEnv,
+  parsePagesFunctions,
+  publicPagesEnv,
+  removePagesEnv,
+  removePagesFunction,
+  upsertPagesEnv,
+  upsertPagesFunction,
+} from '@/lib/pages/functions';
+import { invokeWorkerScript } from '@/lib/workers/invoke';
 
 export interface DeploymentInfo {
   id: string;
@@ -88,6 +100,8 @@ type ProjectRow = {
   status?: string | null;
   last_deploy_at?: string | null;
   created_at?: string | null;
+  functions?: unknown;
+  env_vars?: unknown;
 };
 
 type DeploymentRow = {
@@ -108,6 +122,7 @@ type GatewayOptions = {
 
 const PROJECT_SELECT =
   'id, user_id, name, git_repo, branch, build_command, output_dir, domain, status, last_deploy_at, created_at';
+const PROJECT_SELECT_RUNTIME = `${PROJECT_SELECT}, functions, env_vars`;
 const DEPLOYMENT_SELECT = 'id, project_id, status, commit_sha, logs, created_at, completed_at';
 
 async function sessionUser(req?: NextRequest) {
@@ -161,12 +176,20 @@ async function ownedProject(
   supabase: ReturnType<typeof createServerClient>,
   userIds: string | string[],
   key: string,
+  runtime = false,
 ) {
   const ids = Array.isArray(userIds) ? userIds : [userIds];
-  let query = supabase.from('cloud_pages_projects').select(PROJECT_SELECT).in('user_id', ids);
+  let query = supabase
+    .from('cloud_pages_projects')
+    .select(runtime ? PROJECT_SELECT_RUNTIME : PROJECT_SELECT)
+    .in('user_id', ids);
   query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
-  const { data, error } = await query.maybeSingle();
-  return { data: (data as ProjectRow | null) || null, error };
+  const first = await query.maybeSingle();
+  if (!runtime || !first.error) return { data: (first.data as ProjectRow | null) || null, error: first.error };
+  let fallback = supabase.from('cloud_pages_projects').select(PROJECT_SELECT).in('user_id', ids);
+  fallback = isUuid(key) ? fallback.eq('id', key) : fallback.eq('name', key);
+  const second = await fallback.maybeSingle();
+  return { data: (second.data as ProjectRow | null) || null, error: second.error };
 }
 
 async function ownedDeployments(
@@ -300,12 +323,17 @@ export async function GET(req: NextRequest) {
         .filter((row) => row.project_id === match.id)
         .map((row) => mapDeployment(row, probe));
       const logs = splitStoredLogs(deploymentRows.find((row) => row.project_id === match.id)?.logs);
+      const { data: runtimeRow } = await ownedProject(supabase, ownerIds, match.id, true);
+      const functions = parsePagesFunctions(runtimeRow?.functions);
+      const env = publicPagesEnv(parsePagesEnv(runtimeRow?.env_vars));
       return ok({
         project: match,
         deployments,
         deploymentsMeta: deploymentsCopy(deployments.length),
         logs,
         logsMeta: logsCopy(logs.length > 0),
+        functions,
+        env,
         backend,
         meters: meterCopy(),
         assets: await inspectPagesAssets({
@@ -494,6 +522,16 @@ export async function POST(req: NextRequest) {
       if (!key) return err('BAD_REQUEST', 'Project ID is required for deletion.', { status: 400 });
       const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
       return deleteOwnedProject(supabase, user.id, ownerIds, key, options);
+    }
+
+    if (
+      action === 'save_function' ||
+      action === 'delete_function' ||
+      action === 'invoke_function' ||
+      action === 'save_env' ||
+      action === 'delete_env'
+    ) {
+      return mutatePagesRuntime(supabase, user.id, body, action, options);
     }
 
     return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
@@ -693,6 +731,112 @@ async function recordDeploy(
     assets: { stored: false, fileCount: 0, preview: `/p/${project.name}/` },
     message: note,
     backend: backendCopy(probe),
+    gateway: gate.result,
+  });
+}
+
+async function mutatePagesRuntime(
+  supabase: ReturnType<typeof createServerClient>,
+  userId: string,
+  body: Record<string, unknown>,
+  action: string,
+  options: GatewayOptions,
+) {
+  const key = String(body.projectId || body.id || '');
+  if (!key) return err('BAD_REQUEST', 'Project ID is required.', { status: 400 });
+  const ownerIds = await listCloudDeskOwnerIds(supabase, userId);
+  const { data: existing, error: readError } = await ownedProject(supabase, ownerIds, key, true);
+  if (readError) return err('PERSIST_FAILED', 'The project could not be read.', { status: 503 });
+  if (!existing) return err('NOT_FOUND', 'Pages project not found.', { status: 404 });
+  const blockedOp = await refuseUnlessCloudOperator(supabase, userId, String(existing.user_id || userId));
+  if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+  const projectOwnerId = String(existing.user_id || userId);
+  const functions = parsePagesFunctions(existing.functions);
+  const env = parsePagesEnv(existing.env_vars);
+
+  if (action === 'invoke_function') {
+    const fn = findPagesFunction(functions, body.name || body.functionName);
+    if (!fn) return err('NOT_FOUND', 'That Pages function is not stored on this project.', { status: 404 });
+    const method = String(body.method || 'GET').toUpperCase();
+    const suffix = String(body.path || '').replace(/^\/+/, '');
+    const url = `https://pages.local/p/${existing.name}/functions/${fn.name}${suffix ? `/${suffix}` : ''}`;
+    const request = new Request(url, {
+      method: method === 'GET' || method === 'HEAD' ? method : method,
+      headers: { 'content-type': String(body.contentType || 'text/plain') },
+      body: method === 'GET' || method === 'HEAD' ? undefined : String(body.body || ''),
+    });
+    try {
+      const response = await invokeWorkerScript(fn.script, request, pagesEnvValues(env));
+      const text = await response.text();
+      return ok({
+        status: response.status,
+        body: text.slice(0, 4000),
+        invokePath: `/p/${existing.name}/functions/${fn.name}${suffix ? `/${suffix}` : ''}`,
+        runtime: 'in-process-vm',
+        fleet: false,
+        message: 'The function ran in-process on this deployment.',
+      });
+    } catch {
+      return err('INVOKE_FAILED', 'The Pages function could not be invoked.', { status: 503 });
+    }
+  }
+
+  const verb = action === 'delete_function' || action === 'delete_env' ? 'delete' : 'update';
+  const gate = await gatewayOrContinue(
+    userId,
+    verb,
+    `compute://pages/projects/${existing.id}/${action}`,
+    { projectId: existing.id, action },
+    options,
+  );
+  if (gate.pending) return gate.pending;
+
+  let nextFunctions = functions;
+  let nextEnv = env;
+  let message = 'Pages runtime settings saved.';
+  if (action === 'save_function') {
+    const saved = upsertPagesFunction(functions, {
+      name: body.name || body.functionName,
+      route: body.route,
+      script: body.script,
+    });
+    if (!saved.ok) return err('BAD_REQUEST', saved.error, { status: 400 });
+    nextFunctions = saved.functions;
+    message = `Function ${saved.saved.name} stored. Invoke it at /p/${existing.name}/functions/${saved.saved.name}.`;
+  } else if (action === 'delete_function') {
+    const removed = removePagesFunction(functions, body.name || body.functionName);
+    if (!removed.ok) return err('BAD_REQUEST', removed.error, { status: 400 });
+    nextFunctions = removed.functions;
+    message = 'Function removed from this project.';
+  } else if (action === 'save_env') {
+    const saved = upsertPagesEnv(env, { key: body.key, value: body.value, secret: body.secret });
+    if (!saved.ok) return err('BAD_REQUEST', saved.error, { status: 400 });
+    nextEnv = saved.env;
+    message = 'Environment variable saved. Secret values are not listed after save.';
+  } else if (action === 'delete_env') {
+    const removed = removePagesEnv(env, body.key);
+    if (!removed.ok) return err('BAD_REQUEST', removed.error, { status: 400 });
+    nextEnv = removed.env;
+    message = 'Environment variable removed.';
+  }
+
+  const { error: updateError } = await supabase
+    .from('cloud_pages_projects')
+    .update({ functions: nextFunctions, env_vars: nextEnv })
+    .eq('id', existing.id)
+    .eq('user_id', projectOwnerId);
+  if (updateError) {
+    return err(
+      'PERSIST_FAILED',
+      'Pages functions and environment variables need the additive runtime columns on this deployment.',
+      { status: 503 },
+    );
+  }
+  return ok({
+    status: 'executed',
+    functions: nextFunctions,
+    env: publicPagesEnv(nextEnv),
+    message,
     gateway: gate.result,
   });
 }

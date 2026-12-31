@@ -567,6 +567,7 @@ export default function TunnelsManagementPage() {
                 protocol={selected.protocol}
                 token={revealed?.tunnelName === selected.name ? revealed.token : undefined}
                 onChanged={() => void loadDetail(selected.id)}
+                hideTabs
               />
 
               {frpcConfig && !backend.relay ? (

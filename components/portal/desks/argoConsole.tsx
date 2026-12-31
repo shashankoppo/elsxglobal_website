@@ -1,78 +1,46 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
-import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
-import { apiErrorMessage, extractDeskRows, type DeskRow } from '@/lib/portal/desk-contract';
-import { catalogServiceById } from '@/lib/portal/service-catalog';
-import { leavesForService } from '@/lib/portal/catalog-leaves';
+import { ConsoleEmpty } from '@/components/console/ConsoleKit';
+import { Unsupported } from '@/components/portal/leaves/LeafShell';
+import {
+  CatalogDeskFrame,
+  CatalogRecordTable,
+  ConsoleBtn,
+  ConsoleToolbar,
+  activeCatalogLeaf,
+  catalogInputClass as inputClass,
+} from '@/components/portal/desks/CatalogDeskFrame';
+import { catalogMeta as meta, useCatalogDesk } from '@/hooks/use-catalog-desk';
 import { sanitizeCatalogName, sanitizeHostname } from '@/lib/catalog/names';
-import { useDeskSync } from '@/hooks/use-desk-sync';
 
 const KIND = 'argo';
 const PATH = '/portal/desk/argo';
-const inputClass = 'h-8 w-full rounded border border-hairline bg-background px-2 text-sm text-text-primary-v4';
-
-function meta(row: DeskRow | null, key: string) {
-  if (!row) return '';
-  const value = row.metadata?.[key];
-  return value == null ? '' : String(value);
-}
 
 export function ArgoConsole({ leaf }: { leaf?: string } = {}) {
   const pathname = usePathname() || PATH;
-  const service = catalogServiceById(KIND);
-  const leaves = service ? leavesForService(service) : [];
-  const tail = pathname.replace(/\/+$/, '').split('/').pop() || KIND;
-  const activeLeaf = leaf || (tail === KIND ? 'overview' : tail);
-
-  const [rows, setRows] = useState<DeskRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const activeLeaf = activeCatalogLeaf(KIND, leaf, pathname);
+  const desk = useCatalogDesk({
+    kind: KIND,
+    path: PATH,
+    loadError: 'Routing preferences could not be loaded.',
+    saveError: 'The routing preference request was not saved.',
+  });
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [createHostname, setCreateHostname] = useState('');
+  const [createMode, setCreateMode] = useState('recorded');
   const [hostname, setHostname] = useState('');
   const [mode, setMode] = useState('recorded');
   const [statusNote, setStatusNote] = useState('recorded');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/portal/catalog?kind=${encodeURIComponent(KIND)}`, { cache: 'no-store', credentials: 'include' });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) {
-        setRows([]);
-        setError(apiErrorMessage(json, 'Routing preferences could not be loaded.'));
-        return;
-      }
-      const next = extractDeskRows(json);
-      setRows(next);
-      setSelectedId((prev) => (prev && next.some((row) => row.id === prev) ? prev : next[0]?.id || null));
-    } catch {
-      setRows([]);
-      setError('Routing preferences could not be loaded.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const { live } = useDeskSync({ path: PATH, onRemoteChange: () => void load() });
-  useEffect(() => {
-    void load();
-  }, [load]);
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((row) => `${row.name} ${row.status} ${meta(row, 'hostname')} ${meta(row, 'mode')}`.toLowerCase().includes(q));
-  }, [rows, search]);
-  const selected = filtered.find((row) => row.id === selectedId) || filtered[0] || null;
+    if (!q) return desk.rows;
+    return desk.rows.filter((row) => `${row.name} ${row.status} ${meta(row, 'hostname')} ${meta(row, 'mode')}`.toLowerCase().includes(q));
+  }, [desk.rows, search]);
+  const selected = filtered.find((row) => row.id === desk.selectedId) || filtered[0] || null;
 
   useEffect(() => {
     if (!selected) return;
@@ -81,107 +49,71 @@ export function ArgoConsole({ leaf }: { leaf?: string } = {}) {
     setStatusNote(meta(selected, 'statusNote') || 'recorded');
   }, [selected]);
 
-  async function post(body: Record<string, unknown>) {
-    setBusy(true);
-    setError(null);
-    const res = await fetch('/api/portal/catalog', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: KIND, ...body }),
-    });
-    const json = await res.json().catch(() => null);
-    setBusy(false);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'The routing preference request was not saved.'));
-      return false;
-    }
-    await load();
-    return true;
-  }
-
   async function create() {
     const safeName = sanitizeCatalogName(name);
     if (!safeName) {
-      setError('Name must be 2–63 characters of letters, numbers, or hyphens.');
+      desk.setError('Name must be 2–63 characters of letters, numbers, or hyphens.');
       return;
     }
-    const host = hostname.trim() ? sanitizeHostname(hostname) : null;
-    if (hostname.trim() && !host) {
-      setError('Hostname must be a public name such as app.example.com.');
+    const host = createHostname.trim() ? sanitizeHostname(createHostname) : null;
+    if (createHostname.trim() && !host) {
+      desk.setError('Hostname must be a public name such as app.example.com.');
       return;
     }
-    const ok = await post({ name: safeName, metadata: { hostname: host || '', mode, statusNote } });
-    if (!ok) return;
+    if (!(await desk.create(safeName, { hostname: host || '', mode: createMode, statusNote: 'recorded' }))) return;
     setName('');
-    setNotice('Routing preference stored. This is not anycast and not a global smart-routing network.');
+    setCreateHostname('');
+    setCreateMode('recorded');
+    desk.setNotice('Routing preference stored. This deployment serves from the stored origin.');
   }
 
   async function saveFields() {
     if (!selected) return;
-    for (const [key, value] of Object.entries({ hostname, mode, statusNote })) {
-      const ok = await post({ id: selected.id, action: 'settings', payload: { key, value } });
-      if (!ok) return;
-    }
-    setNotice('Routing preference notes saved. Anycast routes were not changed.');
+    if (!(await desk.saveFields(selected.id, { hostname, mode, statusNote }))) return;
+    desk.setNotice('Routing preference notes saved. Public path selection was not changed.');
   }
 
   async function toggle() {
     if (!selected) return;
-    const action = selected.status === 'disabled' ? 'enable' : 'disable';
-    if (await post({ id: selected.id, action })) setNotice(`Preference ${action}d in inventory.`);
+    const action = await desk.toggle(selected);
+    if (action) desk.setNotice(`Preference ${action}d in inventory.`);
   }
 
   async function remove() {
     if (!selected) return;
-    setBusy(true);
-    const res = await fetch(`/api/portal/catalog?id=${encodeURIComponent(selected.id)}`, { method: 'DELETE', credentials: 'include' });
-    const json = await res.json().catch(() => null);
-    setBusy(false);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'The routing preference was not deleted.'));
-      return;
+    if (!window.confirm(`Delete routing preference ${selected.name}?`)) return;
+    if (await desk.remove(selected.id, 'The routing preference was not deleted.')) {
+      desk.setNotice('Routing preference deleted. Empty stays empty.');
     }
-    setNotice('Routing preference deleted. Empty stays empty.');
-    await load();
   }
 
   return (
-    <div className="space-y-4">
-      <ConsolePageHeader
-        title="Smart routing"
-        description="Routing preference records. This is not a global anycast claim. Route-change actions are not available on this deployment."
-        breadcrumbs={[
-          { href: '/portal', label: 'Portal' },
-          { href: '/portal/hub/delivery', label: 'delivery' },
-          { label: 'Smart routing' },
-        ]}
-        actions={
-          <ConsoleBtn onClick={() => void load()} disabled={loading || busy}>
-            Refresh
-          </ConsoleBtn>
-        }
-      />
-      <ProviderStatusBanner
-        connected={false}
-        provider="anycast-routing"
-        detail="No anycast network is attached. This desk stores routing preference records on this account. Route-change actions are not available."
-      />
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <HonestMeter label="Preferences" value={loading ? null : rows.length} />
-        <HonestMeter label="PoPs" value={null} />
-        <HonestMeter label="Path latency" value={null} />
-        <HonestMeter label="Anycast routes" value={null} />
-      </div>
-      <p className="text-xs text-text-muted-v4">
-        Single-deployment origin note: this deployment serves from the stored origin. Inventory pops is null. A global PoP map is not published.
-      </p>
-      <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
-      <p className="text-xs text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'} · GET /api/portal/catalog?kind=argo</p>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
-      {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-
-      {activeLeaf === 'overview' ? (
+    <CatalogDeskFrame
+      kind={KIND}
+      leaf={activeLeaf}
+      title="Smart routing"
+      description="Routing preference records. Route-change actions are not available on this deployment."
+      groupHref="/portal/hub/delivery"
+      groupLabel="delivery"
+      honesty="This deployment serves from the stored origin. Inventory pops is null. A global PoP map is not published."
+      provider="routing-preference"
+      providerDetail="No global routing adapter is attached. This desk stores routing preference records on this account. Route-change actions are not available."
+      meters={[
+        { label: 'Preferences', value: desk.hasData ? desk.rows.length : null },
+        { label: 'PoPs', value: null },
+        { label: 'Path latency', value: null },
+        { label: 'Live routes', value: null },
+      ]}
+      live={desk.live}
+      loading={desk.loading}
+      refreshing={desk.refreshing}
+      hasData={desk.hasData}
+      error={desk.error}
+      notice={desk.notice}
+      busy={desk.busy}
+      onRefresh={() => void desk.load()}
+    >
+      {activeLeaf === 'overview' || activeLeaf === 'routing' ? (
         <div className="grid gap-2 rounded border border-hairline p-3 md:grid-cols-4">
           <label className="text-xs text-text-muted-v4">
             Name
@@ -189,105 +121,93 @@ export function ArgoConsole({ leaf }: { leaf?: string } = {}) {
           </label>
           <label className="text-xs text-text-muted-v4">
             Hostname
-            <input className={inputClass} value={hostname} onChange={(event) => setHostname(event.target.value)} />
+            <input className={inputClass} value={createHostname} onChange={(event) => setCreateHostname(event.target.value)} placeholder="app.example.com" />
           </label>
           <label className="text-xs text-text-muted-v4">
             Mode note
-            <select className={inputClass} value={mode} onChange={(event) => setMode(event.target.value)}>
+            <select className={inputClass} value={createMode} onChange={(event) => setCreateMode(event.target.value)}>
               <option value="recorded">recorded</option>
               <option value="prefer-origin">prefer-origin</option>
             </select>
           </label>
           <div className="flex items-end">
-            <ConsoleBtn variant="primary" disabled={busy || !name.trim()} onClick={() => void create()}>
+            <ConsoleBtn variant="primary" disabled={desk.busy || !name.trim()} onClick={() => void create()}>
               Record preference
             </ConsoleBtn>
           </div>
         </div>
       ) : null}
 
-      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter routing preferences" />
-      {loading ? <p className="text-sm text-text-muted-v4">Loading routing preferences…</p> : null}
-      {!loading && filtered.length === 0 ? (
-        <ConsoleEmpty title="No routing preferences" hint="Record a hostname preference. Empty is not a live anycast network." />
-      ) : null}
-
-      {!loading && filtered.length > 0 ? (
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
-          <div className="overflow-x-auto rounded border border-hairline">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs text-text-muted-v4">
-                <tr>
-                  <th className="p-2">Name</th>
-                  <th className="p-2">Hostname</th>
-                  <th className="p-2">Mode note</th>
-                  <th className="p-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((row) => (
-                  <tr key={row.id} className="border-t border-hairline">
-                    <td className="p-2">
-                      <button type="button" className="font-medium" onClick={() => setSelectedId(row.id)}>
-                        {row.name}
-                      </button>
-                    </td>
-                    <td className="p-2 text-text-muted-v4">{meta(row, 'hostname') || '—'}</td>
-                    <td className="p-2 text-text-muted-v4">{meta(row, 'mode') || 'recorded'}</td>
-                    <td className="p-2">{row.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {selected ? (
-            <div className="space-y-2 rounded border border-hairline p-3">
-              <p className="text-sm font-medium">{selected.name}</p>
-              <p className="text-xs text-text-muted-v4">Inventory notes. Anycast path selection is not attached.</p>
-              {(activeLeaf === 'rules' || activeLeaf === 'overview' || activeLeaf === 'settings' || activeLeaf === 'purge') && (
-                <>
-                  <label className="block text-xs text-text-muted-v4">
-                    Hostname
-                    <input className={inputClass} value={hostname} onChange={(event) => setHostname(event.target.value)} />
-                  </label>
-                  <label className="block text-xs text-text-muted-v4">
-                    Mode note
-                    <select className={inputClass} value={mode} onChange={(event) => setMode(event.target.value)}>
-                      <option value="recorded">recorded</option>
-                      <option value="prefer-origin">prefer-origin</option>
-                    </select>
-                  </label>
-                  <label className="block text-xs text-text-muted-v4">
-                    Status note
-                    <input className={inputClass} value={statusNote} onChange={(event) => setStatusNote(event.target.value)} />
-                  </label>
+      {activeLeaf === 'overview' || activeLeaf === 'routing' || activeLeaf === 'settings' ? (
+        <>
+          <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter routing preferences" />
+          {filtered.length === 0 ? (
+            <ConsoleEmpty title="No routing preferences" hint="Record a hostname preference. Empty is not a live routing map." />
+          ) : (
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
+              <CatalogRecordTable
+                columns={['Name', 'Hostname', 'Mode note', 'Status']}
+                rows={filtered.map((row) => ({
+                  id: row.id,
+                  selected: row.id === selected?.id,
+                  cells: [
+                    <button key={`${row.id}-name`} type="button" className="font-medium" onClick={() => desk.setSelectedId(row.id)}>
+                      {row.name}
+                    </button>,
+                    meta(row, 'hostname') || '—',
+                    meta(row, 'mode') || 'recorded',
+                    row.status,
+                  ],
+                }))}
+              />
+              {selected ? (
+                <div className="space-y-2 rounded border border-hairline p-3">
+                  <p className="text-sm font-medium">{selected.name}</p>
+                  <p className="text-xs text-text-muted-v4">Inventory notes. Live path selection is not attached.</p>
+                  {activeLeaf === 'routing' || activeLeaf === 'settings' ? (
+                    <>
+                      <label className="block text-xs text-text-muted-v4">
+                        Hostname
+                        <input className={inputClass} value={hostname} onChange={(event) => setHostname(event.target.value)} />
+                      </label>
+                      <label className="block text-xs text-text-muted-v4">
+                        Mode note
+                        <select className={inputClass} value={mode} onChange={(event) => setMode(event.target.value)}>
+                          <option value="recorded">recorded</option>
+                          <option value="prefer-origin">prefer-origin</option>
+                        </select>
+                      </label>
+                      <label className="block text-xs text-text-muted-v4">
+                        Status note
+                        <input className={inputClass} value={statusNote} onChange={(event) => setStatusNote(event.target.value)} />
+                      </label>
+                      <ConsoleBtn variant="primary" disabled={desk.busy} onClick={() => void saveFields()}>
+                        Save preference notes
+                      </ConsoleBtn>
+                    </>
+                  ) : null}
                   <div className="flex flex-wrap gap-2">
-                    <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveFields()}>
-                      Save preference notes
+                    <ConsoleBtn disabled={desk.busy} onClick={() => void toggle()}>
+                      {selected.status === 'disabled' ? 'Enable' : 'Disable'}
+                    </ConsoleBtn>
+                    <ConsoleBtn variant="danger" disabled={desk.busy} onClick={() => void remove()}>
+                      Delete
                     </ConsoleBtn>
                   </div>
-                </>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <ConsoleBtn disabled={busy} onClick={() => void toggle()}>
-                  {selected.status === 'disabled' ? 'Enable' : 'Disable'}
-                </ConsoleBtn>
-                <ConsoleBtn variant="danger" disabled={busy} onClick={() => void remove()}>
-                  Delete
-                </ConsoleBtn>
-              </div>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </div>
+          )}
+        </>
       ) : null}
 
-      {activeLeaf === 'purge' ? (
-        <ConsoleEmpty
-          title="Route reset is not available"
-          hint="No anycast network is attached. This desk keeps preference notes. Live route-change and reset actions are not offered."
+      {activeLeaf === 'analytics' ? (
+        <Unsupported
+          title="Routing analytics stay unpublished"
+          hint="No global routing adapter is attached. Path latency and live route maps are not published. Preference notes remain on Routing and Settings."
         />
       ) : null}
-    </div>
+    </CatalogDeskFrame>
   );
 }
 

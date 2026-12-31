@@ -15,6 +15,12 @@ import {
   sanitizeRuleset,
   sanitizeTargetDomain,
 } from '@/lib/waf/inventory';
+import {
+  customRulesFromMetadata,
+  removeCustomRule,
+  upsertCustomRule,
+  type WafCustomRule,
+} from '@/lib/waf/customRules';
 
 const POLICY_SELECT =
   'id, user_id, name, mode, ruleset, target_domain, status, provider, metadata, created_at, updated_at';
@@ -202,6 +208,9 @@ export async function updateWafPolicy(
     ruleset?: unknown;
     targetDomain?: unknown;
     status?: unknown;
+    customRules?: unknown;
+    saveCustomRule?: unknown;
+    deleteCustomRuleId?: unknown;
   },
 ) {
   const existing = await getWafPolicy(client, userId, policyId);
@@ -266,6 +275,33 @@ export async function updateWafPolicy(
     if (!status) throw new WafPolicyError('BAD_REQUEST', 'Status can be active, draft, or disabled on this desk.');
     next.status = status;
     nextStatus = status;
+  }
+  if (patch.customRules !== undefined || patch.saveCustomRule !== undefined || patch.deleteCustomRuleId !== undefined) {
+    const meta =
+      next.metadata && typeof next.metadata === 'object' && !Array.isArray(next.metadata)
+        ? { ...(next.metadata as Record<string, unknown>) }
+        : existing.metadata && typeof existing.metadata === 'object' && !Array.isArray(existing.metadata)
+          ? { ...(existing.metadata as Record<string, unknown>) }
+          : {};
+    let rules = customRulesFromMetadata(meta);
+    if (patch.customRules !== undefined) {
+      if (!Array.isArray(patch.customRules)) {
+        throw new WafPolicyError('BAD_REQUEST', 'Custom rules must be a list.');
+      }
+      rules = customRulesFromMetadata({ customRules: patch.customRules });
+    }
+    if (patch.saveCustomRule !== undefined) {
+      const saved = upsertCustomRule(rules, patch.saveCustomRule);
+      if (!saved.ok) throw new WafPolicyError('BAD_REQUEST', saved.error);
+      rules = saved.rules;
+    }
+    if (patch.deleteCustomRuleId !== undefined) {
+      const id = String(patch.deleteCustomRuleId || '').trim();
+      if (!id) throw new WafPolicyError('BAD_REQUEST', 'Custom rule id is required.');
+      rules = removeCustomRule(rules, id);
+    }
+    meta.customRules = rules as WafCustomRule[];
+    next.metadata = meta;
   }
 
   let updated = await client

@@ -35,7 +35,7 @@ describe('mail, email desks, and lead conversion', () => {
 
   it('keeps mailbox desks adapter-ready and secret-safe', () => {
     const portal = read('app/api/portal/email/route.ts')
-    const desk = read('app/(portal)/portal/email/page.tsx')
+    const desk = read('app/(portal)/portal/email/email-desk.tsx')
     const action = read('app/api/portal/server-action/route.ts')
     const admin = read('app/admin/components/mail-desk.tsx')
     const log = read('lib/admin/actions/reportingReads.ts')

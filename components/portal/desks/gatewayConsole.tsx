@@ -129,13 +129,22 @@ export function GatewayConsole({ leaf }: { leaf?: string } = {}) {
     void load();
   }, [load]);
 
+  const modeLeaf = GATEWAY_MODES.includes(activeLeaf as (typeof GATEWAY_MODES)[number])
+    ? (activeLeaf as (typeof GATEWAY_MODES)[number])
+    : null;
+
+  useEffect(() => {
+    if (modeLeaf) setPolicyMode(modeLeaf);
+  }, [modeLeaf]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((row) =>
-      `${row.name} ${row.status} ${meta(row, 'policyMode')} ${meta(row, 'match')} ${meta(row, 'actionNote')}`.toLowerCase().includes(q),
-    );
-  }, [rows, search]);
+    return rows.filter((row) => {
+      const mode = meta(row, 'policyMode') || 'dns';
+      if (modeLeaf && mode !== modeLeaf) return false;
+      if (!q) return true;
+      return `${row.name} ${row.status} ${mode} ${meta(row, 'match')} ${meta(row, 'actionNote')}`.toLowerCase().includes(q);
+    });
+  }, [rows, search, modeLeaf]);
   const selected = filtered.find((row) => row.id === selectedId) || filtered[0] || null;
 
   useEffect(() => {
@@ -327,8 +336,8 @@ export function GatewayConsole({ leaf }: { leaf?: string } = {}) {
     await load();
   }
 
-  const showCreate = known && (activeLeaf === 'overview' || activeLeaf === 'policies');
-  const showEditor = known && (activeLeaf === 'overview' || activeLeaf === 'policies' || activeLeaf === 'settings');
+  const showCreate = known && (activeLeaf === 'overview' || activeLeaf === 'policies' || activeLeaf === 'dns' || activeLeaf === 'http' || activeLeaf === 'network');
+  const showEditor = known && (activeLeaf === 'overview' || activeLeaf === 'policies' || activeLeaf === 'dns' || activeLeaf === 'http' || activeLeaf === 'network' || activeLeaf === 'settings');
   const showList = known && activeLeaf !== 'logs';
   const initialLoading = loading && !ready;
 

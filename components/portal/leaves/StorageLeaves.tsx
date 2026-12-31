@@ -151,7 +151,7 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
       {leaf === 'overview' ? (
         <div className="space-y-2 text-xs text-text-secondary-v4">
           <p>{copy.title}. {HONESTY}</p>
-          <p>Create a bucket on Settings. Turn on public-read only when objects should answer at /s/&lt;bucket&gt;/&lt;key&gt;.</p>
+          <p>Create a bucket on Buckets or Settings. Turn on public-read only when objects should answer at /s/&lt;bucket&gt;/&lt;key&gt;.</p>
           <LeafTable
             columns={['Bucket', 'Objects', 'Public read', 'Status']}
             rows={filtered.map((row) => ({
@@ -161,6 +161,47 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
             emptyTitle="No buckets"
             emptyHint="Create a bucket on Settings after an object storage plan is on the account."
           />
+        </div>
+      ) : null}
+
+      {leaf === 'buckets' ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <LeafTable
+            columns={['Bucket', 'Objects', 'Public read', 'Region', 'Status']}
+            rows={filtered.map((row) => ({
+              id: text(row.id, text(row.name)),
+              cells: [
+                text(row.name),
+                text(row.objects, '0'),
+                row.publicAccess ? 'yes' : 'no',
+                text(row.regionLabel, text(row.region, '—')),
+                text(row.status, 'active'),
+              ],
+            }))}
+            emptyTitle="No buckets"
+            emptyHint="Create a bucket to store objects on this deployment."
+          />
+          <div className="space-y-2 rounded border border-hairline p-3">
+            <Field label="Bucket name">
+              <input className={inputClass} value={bucketName} onChange={(event) => setBucketName(event.target.value)} />
+            </Field>
+            <Field label="Inventory region">
+              <select className={inputClass} value={region} onChange={(event) => setRegion(event.target.value)}>
+                {STORAGE_REGIONS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <label className="flex items-center gap-2 text-xs text-text-muted-v4">
+              <input type="checkbox" checked={publicAccess} onChange={(event) => setPublicAccess(event.target.checked)} />
+              Public-read. Objects then answer at /s/&lt;bucket&gt;/&lt;key&gt;.
+            </label>
+            <ConsoleBtn variant="primary" disabled={state.busy || !bucketName.trim()} onClick={() => void createBucket()}>
+              Create bucket
+            </ConsoleBtn>
+          </div>
         </div>
       ) : null}
 

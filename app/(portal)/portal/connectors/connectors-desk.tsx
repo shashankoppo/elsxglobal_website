@@ -12,6 +12,7 @@ import { CONTACT } from '@/lib/contact';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { useLeafGatewayConfirm, withGatewayOptions, type GatewayTokens } from '@/components/portal/leaves/LeafGatewayConfirm';
 
 const DESK_WORKFLOW_ID = 'connectors';
 
@@ -82,6 +83,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
   const [protocol, setProtocol] = useState('http');
   const [target, setTarget] = useState('http://127.0.0.1:8080');
   const [revealed, setRevealed] = useState('');
+  const gateway = useLeafGatewayConfirm({ onSettled: () => void load({ silent: true }) });
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true);
@@ -147,19 +149,22 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
     });
   }, [connectors, namedById, search]);
 
-  async function createConnector(event: React.FormEvent) {
-    event.preventDefault();
+  async function createConnector(tokens?: GatewayTokens, event?: React.FormEvent) {
+    event?.preventDefault();
     setBusy(true);
     setNotice('');
     const res = await fetch('/api/cloud/tunnel', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'create_tunnel', name, protocol, target }),
+      body: JSON.stringify(withGatewayOptions({ action: 'create_tunnel', name, protocol, target }, tokens)),
     });
     const json = await res.json().catch(() => null);
     setBusy(false);
+    if (gateway.capture(json, (next) => createConnector(next))) return;
     if (!res.ok) {
-      setError(apiErrorMessage(json, 'The connector tunnel was not saved.'));
+      const message = apiErrorMessage(json, 'The connector tunnel was not saved.');
+      setError(message);
+      if (tokens) throw new Error(message);
       return;
     }
     const token = typeof json?.data?.token === 'string' ? json.data.token : '';
@@ -169,13 +174,20 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
     await load({ silent: true });
   }
 
-  async function revoke(id: string) {
+  async function revoke(id: string, tokens?: GatewayTokens) {
     setBusy(true);
-    const res = await fetch(`/api/cloud/tunnel?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const res = await fetch(`/api/cloud/tunnel?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(withGatewayOptions({}, tokens)),
+    });
     const json = await res.json().catch(() => null);
     setBusy(false);
+    if (gateway.capture(json, (next) => revoke(id, next))) return;
     if (!res.ok) {
-      setError(apiErrorMessage(json, 'The connector tunnel was not revoked.'));
+      const message = apiErrorMessage(json, 'The connector tunnel was not revoked.');
+      setError(message);
+      if (tokens) throw new Error(message);
       return;
     }
     await load({ silent: true });
@@ -186,6 +198,16 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
   }
 
   const online = connectors.filter((row) => row.live?.online || row.health === 'Healthy').length;
+  const replicaRows = deskRows.flatMap((row) =>
+    (row.replicas || []).map((replica, index) => ({
+      key: `${row.id}-${replica.hostname || replica.platform || index}`,
+      tunnelName: row.name || namedById.get(row.id)?.name || row.id,
+      hostname: replica.hostname || 'not reported',
+      platform: replica.platform || connectorOs(row) || 'not reported',
+      version: replica.version || 'not reported',
+      connectedAt: replica.connectedAt || '',
+    })),
+  );
 
   return (
     <div className="space-y-4">
@@ -224,6 +246,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
           { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
         ]}
       />
+      {gateway.modal}
       <p className="text-xs text-text-muted-v4">{backend.detail || HONESTY} Help: {CONTACT.email.support}.</p>
       {error ? <p className="text-sm text-red-400">{error}</p> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
@@ -236,8 +259,8 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
       ) : null}
       {loading ? <p className="text-sm text-text-muted-v4">Loading connectors…</p> : null}
 
-      {(leaf === 'overview' || leaf === 'settings') && !loading ? (
-        <form className="grid gap-3 md:grid-cols-3 rounded border border-hairline p-4" onSubmit={(event) => void createConnector(event)}>
+      {(leaf === 'overview' || leaf === 'settings' || leaf === 'install') && !loading ? (
+        <form className="grid gap-3 md:grid-cols-3 rounded border border-hairline p-4" onSubmit={(event) => void createConnector(undefined, event)}>
           <label className="space-y-1 text-sm">
             <span>Name</span>
             <input className="w-full rounded border border-hairline bg-background px-3 py-2" value={name} onChange={(e) => setName(e.target.value)} placeholder="office-api" />
@@ -261,14 +284,52 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
         </form>
       ) : null}
 
-      {leaf === 'settings' ? (
+      {leaf === 'settings' || leaf === 'install' ? (
         <div className="rounded border border-hairline p-4 text-sm text-text-secondary-v4 space-y-2">
           <p>Install the VaultHost connector on the origin machine. Token rotation and public hostnames stay on the tunnels desk.</p>
           {connector ? <p className="font-mono text-xs">Connector target: {connector.host}:{connector.port}</p> : null}
           <ol className="list-decimal pl-4 space-y-1 text-xs">
             {(connector?.steps || []).map((step) => <li key={step}>{step}</li>)}
           </ol>
+          <Link href="/portal/cloud/tunnels/install" className="inline-flex text-xs underline">Open tunnel install runbook</Link>
         </div>
+      ) : null}
+
+      {leaf === 'replicas' && !loading ? (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold">Connector replicas</h2>
+          <p className="text-xs text-text-muted-v4">Each replica is a vh-connect process that checked in for a named tunnel. Empty stays empty until a replica reports.</p>
+          {replicaRows.length === 0 ? (
+            <ConsoleEmpty title="No replicas" hint="Create a tunnel, install the connector, and wait for a replica check-in." />
+          ) : (
+            <div className="console-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tunnel</th>
+                    <th>Hostname</th>
+                    <th>Platform</th>
+                    <th>Version</th>
+                    <th>Connected</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {replicaRows.map((row) => (
+                    <tr key={row.key}>
+                      <td>
+                        <Link href="/portal/cloud/tunnels/connectors" className="row-link">{row.tunnelName}</Link>
+                      </td>
+                      <td className="font-mono text-xs">{row.hostname}</td>
+                      <td>{row.platform}</td>
+                      <td>{row.version}</td>
+                      <td>{row.connectedAt || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       ) : null}
 
       {(leaf === 'health' || leaf === 'check-in') && !loading ? (
@@ -280,7 +341,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
         </div>
       ) : null}
 
-      {!loading ? (
+      {!loading && leaf !== 'replicas' && leaf !== 'install' ? (
         <section className="space-y-2">
           <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter connectors" />
           {filtered.length === 0 ? (

@@ -23,7 +23,7 @@ export function DedicatedProductLeaf({ deskId, leaf }: { deskId: string; leaf: s
   if (!service || !contract) {
     return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
   }
-  if (!contract.leaves.some((item) => item.id === leaf) && leaf !== 'overview') {
+  if (!contract.leaves.some((item) => item.id === leaf) && leaf !== 'overview' && !(deskId === 'domain-list' && leaf === 'records')) {
     return (
       <ConsoleEmpty
         title="Unknown leaf"

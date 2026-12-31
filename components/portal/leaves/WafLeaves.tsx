@@ -20,7 +20,9 @@ import {
 const HONESTY =
   'Detect or block policies inspect /c/ and /w/ on this deployment. The edge-waf adapter is STATUS later. Hits stay unpublished.';
 
-const KNOWN_LEAVES = new Set(['overview', 'rules', 'events', 'settings']);
+const KNOWN_LEAVES = new Set(['overview', 'rules', 'custom-rules', 'managed', 'tools', 'events', 'settings']);
+const CUSTOM_FIELDS = ['url', 'path', 'query', 'user-agent', 'body'] as const;
+const CUSTOM_OPERATORS = ['contains', 'equals', 'starts_with'] as const;
 
 type Tokens = { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string };
 
@@ -67,6 +69,10 @@ export function WafLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
   const [detailLoading, setDetailLoading] = useState(false);
   const [inspectBusy, setInspectBusy] = useState(false);
   const [events, setEvents] = useState<InspectEvent[]>([]);
+  const [ruleName, setRuleName] = useState('');
+  const [ruleField, setRuleField] = useState<(typeof CUSTOM_FIELDS)[number]>('path');
+  const [ruleOperator, setRuleOperator] = useState<(typeof CUSTOM_OPERATORS)[number]>('contains');
+  const [ruleValue, setRuleValue] = useState('');
 
   const filtered = useMemo(
     () =>
@@ -256,6 +262,69 @@ export function WafLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
       { name: parsed.name, mode: parsed.mode, ruleset: parsed.ruleset, targetDomain: parsed.targetDomain, status: parsed.status },
       tokens,
     );
+  }
+
+  const customRules = asList((detail || selected)?.customRules);
+
+  async function saveCustomRule(tokens?: Tokens) {
+    if (!selected) return;
+    if (!ruleName.trim() || !ruleValue.trim()) {
+      setFormError('Custom rule needs a name and a value.');
+      return;
+    }
+    setFormError('');
+    state.setBusy(true);
+    state.setError(null);
+    const result = await sendJson(
+      '/api/cloud/waf',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'save_custom_rule',
+          id: text(selected.id),
+          rule: {
+            id: crypto.randomUUID(),
+            name: ruleName.trim(),
+            field: ruleField,
+            operator: ruleOperator,
+            value: ruleValue.trim(),
+            enabled: true,
+          },
+        },
+        tokens,
+      ),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => saveCustomRule(next))) return;
+    if (!result.ok) {
+      state.setError(result.error);
+      return;
+    }
+    setRuleName('');
+    setRuleValue('');
+    state.setNotice(`Custom rule stored on ${text(selected.name)}. Active policies inspect /c/ and /w/ on this deployment.`);
+    await state.load();
+    await loadDetail(text(selected.id));
+  }
+
+  async function deleteCustomRule(ruleId: string, tokens?: Tokens) {
+    if (!selected) return;
+    state.setBusy(true);
+    state.setError(null);
+    const result = await sendJson(
+      '/api/cloud/waf',
+      'POST',
+      withGatewayOptions({ action: 'delete_custom_rule', id: text(selected.id), ruleId }, tokens),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => deleteCustomRule(ruleId, next))) return;
+    if (!result.ok) {
+      state.setError(result.error);
+      return;
+    }
+    state.setNotice('Custom rule removed.');
+    await state.load();
+    await loadDetail(text(selected.id));
   }
 
   async function saveSettings(tokens?: Tokens) {
@@ -574,6 +643,110 @@ export function WafLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
               </div>
             )}
             {policies.length === 0 ? createForm : null}
+          </div>
+        ) : null}
+
+        {leaf === 'custom-rules' ? (
+          <div className="space-y-3">
+            {policyPicker}
+            {!selected ? (
+              <ConsoleEmpty title="Select a policy" hint="Choose a policy, then save a custom expression. Empty stays empty." />
+            ) : (
+              <>
+                <LeafTable
+                  columns={['Name', 'Expression', 'Enabled', '']}
+                  rows={customRules.map((row) => ({
+                    id: text(row.id),
+                    cells: [
+                      text(row.name),
+                      `${text(row.field)} ${text(row.operator)} ${text(row.value)}`,
+                      row.enabled === false ? 'no' : 'yes',
+                      <ConsoleBtn key={`${text(row.id)}-del`} variant="danger" disabled={state.busy} onClick={() => void deleteCustomRule(text(row.id))}>
+                        Delete
+                      </ConsoleBtn>,
+                    ],
+                  }))}
+                  emptyTitle="No custom rules"
+                  emptyHint="Save a field, operator, and value. Matching requests use this policy mode on /c/ and /w/."
+                />
+                {formError ? <p className="text-xs text-bad">{formError}</p> : null}
+                <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
+                  <Field label="Name">
+                    <input className={inputClass} value={ruleName} onChange={(event) => setRuleName(event.target.value)} placeholder="block-admin" />
+                  </Field>
+                  <Field label="Field">
+                    <select className={inputClass} value={ruleField} onChange={(event) => setRuleField(event.target.value as (typeof CUSTOM_FIELDS)[number])}>
+                      {CUSTOM_FIELDS.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Operator">
+                    <select className={inputClass} value={ruleOperator} onChange={(event) => setRuleOperator(event.target.value as (typeof CUSTOM_OPERATORS)[number])}>
+                      {CUSTOM_OPERATORS.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Value">
+                    <input className={inputClass} value={ruleValue} onChange={(event) => setRuleValue(event.target.value)} placeholder="/admin" />
+                  </Field>
+                </div>
+                <ConsoleBtn variant="primary" disabled={state.busy || gateway.busy} onClick={() => void saveCustomRule()}>
+                  {state.busy ? 'Saving…' : 'Save custom rule'}
+                </ConsoleBtn>
+              </>
+            )}
+          </div>
+        ) : null}
+
+        {leaf === 'managed' ? (
+          <div className="space-y-3">
+            {policyPicker}
+            <LeafTable
+              columns={['Policy', 'Managed ruleset', 'Mode', 'Status']}
+              rows={filtered.map((row) => ({
+                id: text(row.id),
+                cells: [text(row.name), text(row.rulesetLabel, 'OWASP Core ruleset metadata'), text(row.mode), text(row.inventoryStatusLabel)],
+              }))}
+              emptyTitle="No managed rulesets"
+              emptyHint="Create a policy to attach the stored OWASP Core ruleset metadata. Hits stay unpublished."
+            />
+            <p className="text-xs text-text-muted-v4">
+              The stored ruleset is metadata for this deployment. Active policies still inspect /c/ and /w/ with the in-process matcher.
+            </p>
+          </div>
+        ) : null}
+
+        {leaf === 'tools' ? (
+          <div className="space-y-3">
+            {policyPicker}
+            {!selected ? (
+              <ConsoleEmpty title="Select a policy" hint="Inspect a sample request against the selected policy." />
+            ) : (
+              <p className="text-xs text-text-muted-v4">
+                Tools inspect {text(selected.name)} in {text(selected.mode)} mode, including stored custom rules.
+              </p>
+            )}
+            {formError ? <p className="text-xs text-bad">{formError}</p> : null}
+            <Field label="Sample URL">
+              <input className={inputClass} value={sampleUrl} onChange={(event) => setSampleUrl(event.target.value)} placeholder="https://app.example.com/admin" />
+            </Field>
+            <Field label="User agent">
+              <input className={inputClass} value={userAgent} onChange={(event) => setUserAgent(event.target.value)} />
+            </Field>
+            <Field label="Body">
+              <textarea className={areaClass} value={body} onChange={(event) => setBody(event.target.value)} />
+            </Field>
+            <ConsoleBtn variant="primary" disabled={!selected || !sampleUrl.trim() || state.busy} onClick={() => void inspect()}>
+              {inspectBusy ? 'Inspecting…' : 'Inspect sample request'}
+            </ConsoleBtn>
+            {events[0] ? (
+              <p className="text-xs text-text-secondary-v4">
+                Latest decision {events[0].action}
+                {events[0].rule ? ` · ${events[0].rule}` : ''}
+              </p>
+            ) : null}
           </div>
         ) : null}
 

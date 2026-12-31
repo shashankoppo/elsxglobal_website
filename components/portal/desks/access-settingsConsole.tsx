@@ -104,7 +104,7 @@ export function AccessSettingsConsole({ leaf }: { leaf?: string }) {
   }, [grants, search]);
 
   if (!service) return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
-  if (leaf && !leaves.some((item) => item.id === leaf)) {
+  if (leaf && !leaves.some((item) => item.id === leaf) && !['records', 'events'].includes(leaf)) {
     return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
   }
 
@@ -137,7 +137,7 @@ export function AccessSettingsConsole({ leaf }: { leaf?: string }) {
 
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter access" />
 
-      {(activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'settings') && !loading ? (
+      {(activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'identity') && !loading ? (
         <div className="space-y-3">
           <p className="text-sm">
             Signed in as {email || 'unknown'}
@@ -174,18 +174,35 @@ export function AccessSettingsConsole({ leaf }: { leaf?: string }) {
       ) : null}
 
       {activeLeaf === 'settings' && !loading ? (
-        <div className="space-y-2 rounded border border-hairline p-4 text-sm">
+        <div className="space-y-3 rounded border border-hairline p-4 text-sm">
+          <p>
+            Signed in as {email || 'unknown'}
+            {aal ? ` · AAL ${aal}` : ''}
+            {mfaEnabled ? ' · authenticator TOTP enabled' : ' · authenticator TOTP off'}
+          </p>
+          <p>Staff role {staffRole || 'none'} is read from app_metadata on the server identity record.</p>
           <p>Authenticator enrollment and password changes live on profile security.</p>
           <p>
             <Link href="/portal/profile/settings" className="underline">
               Open profile security
             </Link>
           </p>
-          <p className="text-xs text-text-muted-v4">This desk does not revoke other sessions and does not attach an identity-provider fleet.</p>
+          <ConsoleBtn
+            disabled={loading}
+            onClick={() => {
+              const supabase = createClient();
+              void supabase.auth.signOut().then(() => {
+                window.location.href = '/portal/login';
+              });
+            }}
+          >
+            Sign out this session
+          </ConsoleBtn>
+          <p className="text-xs text-text-muted-v4">This desk signs out the current browser session only. A list of other device sessions is not attached. Enterprise SSO is not attached.</p>
         </div>
       ) : null}
 
-      {activeLeaf === 'events' && !loading ? (
+      {(activeLeaf === 'events' || activeLeaf === 'grants') && !loading ? (
         filteredGrants.length === 0 ? (
           <ConsoleEmpty title="No PAM grants" hint="Empty stays empty until a privileged grant is recorded." />
         ) : (

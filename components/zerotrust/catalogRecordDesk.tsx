@@ -556,7 +556,7 @@ export function CatalogRecordDesk({ spec, leaf = 'overview' }: { spec: CatalogDe
         </section>
       ) : null}
 
-      {known && selected && (leaf === 'settings' || leaf === 'policies' || leaf === 'routes' || leaf === 'overview') ? (
+      {known && selected && (leaf === 'settings' || leaf === 'policies' || leaf === 'routes') ? (
         <div className="space-y-3 rounded border border-hairline p-4">
           <p className="text-sm font-medium">Edit {selected.name}</p>
           <div className="grid gap-3 md:grid-cols-2">

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { apiErrorMessage, extractDeskRows, type DeskRow } from '@/lib/portal/desk-contract';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { leavesForService } from '@/lib/portal/catalog-leaves';
@@ -58,6 +59,8 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
   const [panelServices, setPanelServices] = useState<PanelService[]>([]);
   const [events, setEvents] = useState<EventRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [hasData, setHasData] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -70,24 +73,25 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
   const [note, setNote] = useState('');
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (hasData) setRefreshing(true);
+    else setLoading(true);
     setError(null);
     try {
       const catalogRes = await fetch(`/api/portal/catalog?kind=${encodeURIComponent(KIND)}`, { cache: 'no-store', credentials: 'include' });
       const json = await catalogRes.json().catch(() => null);
       if (!catalogRes.ok) {
-        setRows([]);
         setError(apiErrorMessage(json, 'Certificate records could not be loaded.'));
         return;
       }
       const next = extractDeskRows(json);
       setRows(next);
       setSelectedId((prev) => (prev && next.some((row) => row.id === prev) ? prev : next[0]?.id || null));
+      setHasData(true);
     } catch {
-      setRows([]);
       setError('Certificate records could not be loaded.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
     try {
       const purchaseRes = await fetch('/api/portal/purchases', { cache: 'no-store', credentials: 'include' });
@@ -110,7 +114,7 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
     } catch {
       setPanelServices([]);
     }
-  }, []);
+  }, [hasData]);
 
   const { live } = useDeskSync({ path: PATH, onRemoteChange: () => void load() });
   useEffect(() => {
@@ -332,7 +336,7 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
       <ProviderStatusBanner
         connected={false}
         provider="tls-handshake"
-        detail="Probe runs DNS lookup and a TLS handshake on port 443. Issuer and expiry are copied from the presented certificate. Enable and disable change this catalog record only. No certificate authority fleet or ACME adapter issues certificates from this desk."
+        detail="Probe runs DNS lookup and a TLS handshake on port 443. Issuer and expiry are copied from the presented certificate. Enable and disable change this catalog record only. No ACME adapter issues certificates from this desk."
       />
       <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
         <HonestMeter label="Certificates" value={loading ? null : rows.length} />
@@ -343,11 +347,16 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
       </div>
       <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
       <p className="text-xs text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'} · GET /api/portal/catalog?kind=ssl</p>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading certificates…</p> : null}
+      {loading && !hasData ? <LeafLoadingPanel label="SSL/TLS" /> : null}
+      {loading && !hasData ? <p className="text-sm text-text-muted-v4">Loading certificates…</p> : null}
+      {refreshing ? <p className="text-xs text-text-muted-v4">Refreshing certificates…</p> : null}
+      {!['overview', 'certificates', 'hosts', 'settings'].includes(activeLeaf) ? (
+        <ConsoleEmpty title="Unknown leaf" hint="That SSL/TLS sub-page is not on this desk. Use the tabs to open a listed leaf." />
+      ) : null}
 
-      {activeLeaf === 'overview' ? (
+      {(activeLeaf === 'overview' || activeLeaf === 'certificates' || (activeLeaf === 'hosts' && rows.length === 0)) && hasData ? (
         <div className="grid gap-2 rounded border border-hairline p-3 md:grid-cols-4">
           <label className="text-xs text-text-muted-v4">
             Name
@@ -369,11 +378,11 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
         </div>
       ) : null}
 
-      {activeLeaf !== 'settings' ? (
+      {hasData && activeLeaf !== 'settings' ? (
         <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter certificates" />
       ) : null}
 
-      {!loading && !error && filtered.length === 0 ? (
+      {hasData && !error && filtered.length === 0 ? (
         <ConsoleEmpty
           title={activeLeaf === 'hosts' ? 'No hostnames attached' : 'No certificate records'}
           hint={
@@ -384,7 +393,7 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
         />
       ) : null}
 
-      {!loading && filtered.length > 0 && activeLeaf === 'overview' ? (
+      {hasData && filtered.length > 0 && activeLeaf === 'overview' ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,22rem)]">
           <CertificateTable rows={filtered} selectedId={selected?.id || null} onSelect={setSelectedId} compact />
           {selected ? (
@@ -399,7 +408,7 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
         </div>
       ) : null}
 
-      {!loading && filtered.length > 0 && activeLeaf === 'certificates' ? (
+      {hasData && filtered.length > 0 && activeLeaf === 'certificates' ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,22rem)]">
           <CertificateTable rows={filtered} selectedId={selected?.id || null} onSelect={setSelectedId} />
           {selected ? (
@@ -419,7 +428,7 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
         </div>
       ) : null}
 
-      {!loading && filtered.length > 0 && activeLeaf === 'hosts' ? (
+      {hasData && filtered.length > 0 && activeLeaf === 'hosts' ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
           <div className="overflow-x-auto rounded border border-hairline">
             <table className="w-full text-left text-sm">
@@ -481,10 +490,10 @@ export function SslConsole({ leaf }: { leaf?: string } = {}) {
         </div>
       ) : null}
 
-      {activeLeaf === 'settings' ? (
-        !loading && !selected ? (
+      {activeLeaf === 'settings' && hasData ? (
+        !selected ? (
           error ? null : (
-            <ConsoleEmpty title="No certificate settings" hint="Record a certificate first. Settings stay on that record." />
+            <ConsoleEmpty title="No certificate settings" hint="Record a certificate on Certificates first. Settings stay on that record." />
           )
         ) : selected ? (
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,22rem)]">

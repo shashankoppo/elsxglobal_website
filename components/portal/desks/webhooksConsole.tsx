@@ -4,16 +4,25 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
-import { catalogProductById, metaText } from '@/lib/portal/catalog-products';
 import { leavesForService } from '@/lib/portal/catalog-leaves';
-import { apiErrorMessage, extractDeskRows, type DeskRow } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import {
+  catalogAction,
+  createCatalog,
+  deleteCatalog,
+  listCatalog,
+  matchesQuery,
+  metaText,
+  type CatalogEvent,
+  type CatalogResource,
+} from '@/lib/portal/desks/ai-storage-http';
 
 const KIND = 'webhooks';
-const inputClass = 'h-8 rounded border border-hairline bg-background px-2 text-sm';
+const inputClass = 'h-8 w-full rounded border border-hairline bg-background px-2 text-sm';
 
-function lastDelivery(row: DeskRow): string {
+function lastDelivery(row: CatalogResource): string {
   const at = metaText(row.metadata, 'lastDeliveryAt') || metaText(row.metadata, 'lastDelivery');
   const status = metaText(row.metadata, 'lastDeliveryStatus');
   if (!at && !status) return '';
@@ -23,17 +32,18 @@ function lastDelivery(row: DeskRow): string {
 
 export function WebhooksConsole({ leaf }: { leaf?: string }) {
   const service = catalogServiceById(KIND);
-  const product = catalogProductById(KIND);
   const leaves = service ? leavesForService(service) : [];
   const activeLeaf = leaf || 'overview';
-  const [rows, setRows] = useState<DeskRow[]>([]);
+  const knownLeaf = activeLeaf === 'overview' || leaves.some((item) => item.id === activeLeaf);
+  const [rows, setRows] = useState<CatalogResource[]>([]);
+  const [events, setEvents] = useState<CatalogEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
-  const [events, setEvents] = useState('create,delete');
+  const [hookEvents, setHookEvents] = useState('create,delete');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editUrl, setEditUrl] = useState('');
   const [editEvents, setEditEvents] = useState('');
@@ -41,14 +51,12 @@ export function WebhooksConsole({ leaf }: { leaf?: string }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await fetch(`/api/portal/catalog?kind=${encodeURIComponent(KIND)}`, { cache: 'no-store' });
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'Webhooks could not be loaded.'));
-      setRows([]);
-    } else {
+    const catalog = await listCatalog(KIND);
+    if (catalog.error) setError(catalog.error);
+    else {
       setError(null);
-      setRows(extractDeskRows(json));
+      setRows(catalog.rows);
+      setSelectedId((prev) => (prev && catalog.rows.some((row) => row.id === prev) ? prev : catalog.rows[0]?.id || null));
     }
     setLoading(false);
   }, []);
@@ -59,15 +67,13 @@ export function WebhooksConsole({ leaf }: { leaf?: string }) {
     void load();
   }, [load]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (statusFilter && row.status !== statusFilter) return false;
-      if (!q) return true;
-      return `${row.name} ${row.status} ${metaText(row.metadata, 'url')} ${metaText(row.metadata, 'events')}`.toLowerCase().includes(q);
-    });
-  }, [rows, search, statusFilter]);
-
+  const filtered = useMemo(
+    () =>
+      rows.filter((row) =>
+        matchesQuery(`${row.name} ${row.status} ${metaText(row.metadata, 'url')} ${metaText(row.metadata, 'events')}`, search),
+      ),
+    [rows, search],
+  );
   const selected = filtered.find((row) => row.id === selectedId) || filtered[0] || null;
 
   useEffect(() => {
@@ -80,29 +86,43 @@ export function WebhooksConsole({ leaf }: { leaf?: string }) {
     setEditEvents(metaText(selected.metadata, 'events'));
   }, [selected]);
 
-  if (!service || !product) {
+  const loadEvents = useCallback(async () => {
+    if (!selected) {
+      setEvents([]);
+      return;
+    }
+    const result = await catalogAction(KIND, selected.id, 'logs');
+    if (result.error) setError(result.error);
+    setEvents(result.events);
+  }, [selected]);
+
+  useEffect(() => {
+    if (activeLeaf === 'events' || activeLeaf === 'deliveries' || activeLeaf === 'overview') void loadEvents();
+  }, [activeLeaf, loadEvents]);
+
+  if (!service) {
     return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
   }
-  if (leaf && !leaves.some((item) => item.id === leaf)) {
-    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
+  if (!knownLeaf) {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on Webhooks. Use the desk tabs to open a listed leaf." />;
   }
 
   async function create() {
     if (!name.trim() || !url.trim()) return;
     setBusy(true);
-    const res = await fetch('/api/portal/catalog', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: KIND, name: name.trim(), metadata: { url: url.trim(), events: events.trim() } }),
+    const created = await createCatalog({
+      kind: KIND,
+      name: name.trim(),
+      metadata: { url: url.trim(), events: hookEvents.trim() },
     });
-    const json = await res.json().catch(() => null);
     setBusy(false);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'The webhook was not saved.'));
+    if (created.error) {
+      setError(created.error);
       return;
     }
     setName('');
     setUrl('');
+    setNotice('Webhook saved.');
     await load();
   }
 
@@ -113,183 +133,220 @@ export function WebhooksConsole({ leaf }: { leaf?: string }) {
       ['url', editUrl.trim()],
       ['events', editEvents.trim()],
     ] as const) {
-      const res = await fetch('/api/portal/catalog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: KIND, id: selected.id, action: 'settings', payload: { key, value } }),
-      });
-      if (!res.ok) {
-        const json = await res.json().catch(() => null);
-        setError(apiErrorMessage(json, 'The webhook was not updated.'));
+      const result = await catalogAction(KIND, selected.id, 'settings', { key, value });
+      if (result.error) {
+        setError(result.error);
         setBusy(false);
         await load();
         return;
       }
     }
     setBusy(false);
+    setNotice('Webhook target saved.');
     await load();
   }
 
   async function testSelected() {
     if (!selected) return;
     setBusy(true);
-    const res = await fetch('/api/portal/catalog', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        kind: KIND,
-        id: selected.id,
-        action: 'test_webhook',
-        payload: { url: editUrl.trim() || metaText(selected.metadata, 'url') },
-      }),
+    const result = await catalogAction(KIND, selected.id, 'test_webhook', {
+      url: editUrl.trim() || metaText(selected.metadata, 'url'),
     });
-    const json = await res.json().catch(() => null);
     setBusy(false);
-    if (!res.ok) setError(apiErrorMessage(json, 'The webhook test was not recorded.'));
+    if (result.error) setError(result.error);
+    else setNotice('Delivery test recorded. Last delivery stays empty only if the writer did not store a result.');
+    await load();
+    await loadEvents();
+  }
+
+  async function run(row: CatalogResource, action: string) {
+    setBusy(true);
+    const result = await catalogAction(KIND, row.id, action);
+    setBusy(false);
+    if (result.error) setError(result.error);
     await load();
   }
 
-  async function run(row: DeskRow, action: string) {
+  async function remove(row: CatalogResource) {
+    if (!window.confirm(`Revoke webhook ${row.name}?`)) return;
     setBusy(true);
-    const res = await fetch('/api/portal/catalog', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: KIND, id: row.id, action }),
-    });
-    const json = await res.json().catch(() => null);
+    const result = await deleteCatalog(row.id);
     setBusy(false);
-    if (!res.ok) setError(apiErrorMessage(json, 'The webhook action was not saved.'));
-    await load();
-  }
-
-  async function remove(row: DeskRow) {
-    setBusy(true);
-    const res = await fetch(`/api/portal/catalog?id=${encodeURIComponent(row.id)}`, { method: 'DELETE' });
-    const json = await res.json().catch(() => null);
-    setBusy(false);
-    if (!res.ok) setError(apiErrorMessage(json, 'The webhook was not revoked.'));
+    if (result.error) setError(result.error);
+    else setNotice('Webhook revoked.');
     await load();
   }
 
   const delivered = rows.filter((row) => Boolean(lastDelivery(row))).length;
+  const initialLoading = loading && rows.length === 0 && !error;
+  const showCreate = activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'endpoints';
 
   return (
     <div className="space-y-4">
       <ConsolePageHeader
         title={service.label}
-        description={service.summary}
+        description="Outbound webhook endpoints. Last delivery stays empty until a test or writer records it."
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { href: '/portal/hub/integrations', label: 'Integrations' },
           { label: service.label },
         ]}
-        actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>}
+        actions={
+          <ConsoleBtn onClick={() => void load()} disabled={loading}>
+            Refresh
+          </ConsoleBtn>
+        }
       />
       <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
       <ProviderStatusBanner
         connected={false}
         provider="Webhook delivery"
-        detail="Endpoints persist on the in-process catalog. Last delivery stays empty until a test or writer records it."
+        detail="Endpoints persist on this account. Test delivery POSTs the stored https URL and records the HTTP status."
       />
       <div className="grid gap-2 sm:grid-cols-3">
-        <HonestMeter label="Webhooks" value={loading ? null : rows.length} />
-        <HonestMeter label="Recorded delivery" value={loading ? null : delivered} />
-        <HonestMeter label="Disabled" value={loading ? null : rows.filter((row) => row.status === 'disabled').length} />
+        <HonestMeter label="Webhooks" value={loading && rows.length === 0 ? null : rows.length} />
+        <HonestMeter label="Recorded delivery" value={loading && rows.length === 0 ? null : delivered} />
+        <HonestMeter label="Disabled" value={loading && rows.length === 0 ? null : rows.filter((row) => row.status === 'disabled').length} />
       </div>
-      <p className="text-xs text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'}. {product.honesty}</p>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading webhooks…</p> : null}
+      <p className="text-xs text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'}. Empty stays empty until a write or test succeeds.</p>
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
+      {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
+      {initialLoading ? <LeafLoadingPanel label={`Webhooks · ${leaves.find((item) => item.id === activeLeaf)?.label || activeLeaf}`} /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing webhooks…</p> : null}
 
-      {activeLeaf === 'overview' || activeLeaf === 'records' ? (
-        <div className="space-y-2 rounded border border-hairline p-3">
-          <p className="text-sm font-medium">Record webhook</p>
-          <div className="grid gap-2 md:grid-cols-3">
-            <label className="grid gap-1 text-xs text-text-muted-v4">
-              Name
-              <input value={name} onChange={(event) => setName(event.target.value)} placeholder="billing-hook" className={inputClass} />
-            </label>
-            <label className="grid gap-1 text-xs text-text-muted-v4">
-              URL
-              <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/hook" className={inputClass} />
-            </label>
-            <label className="grid gap-1 text-xs text-text-muted-v4">
-              Events
-              <input value={events} onChange={(event) => setEvents(event.target.value)} placeholder="create,delete" className={inputClass} />
-            </label>
-          </div>
-          <ConsoleBtn variant="primary" onClick={() => void create()} disabled={busy || !name.trim() || !url.trim()}>
-            Save webhook
-          </ConsoleBtn>
-        </div>
-      ) : null}
-
-      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search webhooks">
-        <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={inputClass} aria-label="Filter status">
-          <option value="">All statuses</option>
-          <option value="recorded">recorded</option>
-          <option value="disabled">disabled</option>
-        </select>
-      </ConsoleToolbar>
-
-      {!loading && filtered.length === 0 ? <ConsoleEmpty title="No webhooks" hint={product.emptyHint} /> : null}
-
-      {!loading && filtered.length > 0 ? (
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,22rem)]">
-          <div className="overflow-x-auto rounded border border-hairline">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs text-text-muted-v4">
-                <tr>
-                  <th className="p-2">Name</th>
-                  <th className="p-2">URL</th>
-                  <th className="p-2">Last delivery</th>
-                  <th className="p-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((row) => (
-                  <tr key={row.id} className="border-t border-hairline">
-                    <td className="p-2">
-                      <button type="button" className="font-medium underline" onClick={() => setSelectedId(row.id)}>
-                        {row.name}
-                      </button>
-                    </td>
-                    <td className="p-2 text-text-muted-v4">{metaText(row.metadata, 'url') || '—'}</td>
-                    <td className="p-2 text-text-muted-v4">{lastDelivery(row) || '—'}</td>
-                    <td className="p-2">{row.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {selected ? (
-            <div className="space-y-3 rounded border border-hairline p-3">
-              <p className="text-sm font-medium">{selected.name}</p>
-              <p className="text-xs text-text-muted-v4">Last delivery: {lastDelivery(selected) || 'Unavailable'}</p>
-              <label className="grid gap-1 text-xs text-text-muted-v4">
-                URL
-                <input value={editUrl} onChange={(event) => setEditUrl(event.target.value)} className={inputClass} />
-              </label>
-              <label className="grid gap-1 text-xs text-text-muted-v4">
-                Events
-                <input value={editEvents} onChange={(event) => setEditEvents(event.target.value)} className={inputClass} />
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <ConsoleBtn variant="primary" onClick={() => void saveSelected()} disabled={busy || !editUrl.trim()}>
-                  Save URL
-                </ConsoleBtn>
-                <ConsoleBtn onClick={() => void testSelected()} disabled={busy}>
-                  Test delivery
-                </ConsoleBtn>
-                <ConsoleBtn onClick={() => void run(selected, selected.status === 'disabled' ? 'enable' : 'disable')} disabled={busy}>
-                  {selected.status === 'disabled' ? 'Enable' : 'Disable'}
-                </ConsoleBtn>
-                <ConsoleBtn variant="danger" onClick={() => void remove(selected)} disabled={busy}>
-                  Revoke
-                </ConsoleBtn>
+      {!initialLoading ? (
+        <>
+          {showCreate ? (
+            <div className="space-y-2 rounded border border-hairline p-3">
+              <p className="text-sm font-medium">Record webhook</p>
+              <div className="grid gap-2 md:grid-cols-3">
+                <label className="grid gap-1 text-xs text-text-muted-v4">
+                  Name
+                  <input value={name} onChange={(event) => setName(event.target.value)} placeholder="billing-hook" className={inputClass} />
+                </label>
+                <label className="grid gap-1 text-xs text-text-muted-v4">
+                  URL
+                  <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/hook" className={inputClass} />
+                </label>
+                <label className="grid gap-1 text-xs text-text-muted-v4">
+                  Events
+                  <input value={hookEvents} onChange={(event) => setHookEvents(event.target.value)} placeholder="create,delete" className={inputClass} />
+                </label>
               </div>
+              <ConsoleBtn variant="primary" onClick={() => void create()} disabled={busy || !name.trim() || !url.trim()}>
+                Save webhook
+              </ConsoleBtn>
             </div>
           ) : null}
-        </div>
+
+          {activeLeaf !== 'events' && activeLeaf !== 'deliveries' ? (
+            <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search webhooks" />
+          ) : null}
+
+          {activeLeaf !== 'events' && activeLeaf !== 'deliveries' && !loading && filtered.length === 0 ? (
+            <ConsoleEmpty title="No webhooks" hint="Save an https URL. Empty stays empty until a write succeeds." />
+          ) : null}
+
+          {activeLeaf !== 'events' && activeLeaf !== 'deliveries' && filtered.length > 0 ? (
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,22rem)]">
+              <div className="overflow-x-auto rounded border border-hairline">
+                <table className="w-full text-left text-sm">
+                  <thead className="text-xs text-text-muted-v4">
+                    <tr>
+                      <th className="p-2">Name</th>
+                      <th className="p-2">URL</th>
+                      <th className="p-2">Last delivery</th>
+                      <th className="p-2">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((row) => (
+                      <tr key={row.id} className="border-t border-hairline cursor-pointer" onClick={() => setSelectedId(row.id)}>
+                        <td className="p-2 font-medium">{row.name}</td>
+                        <td className="p-2 text-text-muted-v4">{metaText(row.metadata, 'url') || '—'}</td>
+                        <td className="p-2 text-text-muted-v4">{lastDelivery(row) || '—'}</td>
+                        <td className="p-2">{row.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {selected ? (
+                <div className="space-y-3 rounded border border-hairline p-3">
+                  <p className="text-sm font-medium">{selected.name}</p>
+                  <p className="text-xs text-text-muted-v4">Last delivery: {lastDelivery(selected) || 'Unavailable'}</p>
+                  {activeLeaf === 'records' || activeLeaf === 'endpoints' || activeLeaf === 'overview' ? (
+                    <>
+                      <label className="grid gap-1 text-xs text-text-muted-v4">
+                        URL
+                        <input value={editUrl} onChange={(event) => setEditUrl(event.target.value)} className={inputClass} />
+                      </label>
+                      <label className="grid gap-1 text-xs text-text-muted-v4">
+                        Events
+                        <input value={editEvents} onChange={(event) => setEditEvents(event.target.value)} className={inputClass} />
+                      </label>
+                      <ConsoleBtn variant="primary" onClick={() => void saveSelected()} disabled={busy || !editUrl.trim()}>
+                        Save URL
+                      </ConsoleBtn>
+                    </>
+                  ) : null}
+                  {activeLeaf === 'settings' ? (
+                    <>
+                      <label className="grid gap-1 text-xs text-text-muted-v4">
+                        Events
+                        <input value={editEvents} onChange={(event) => setEditEvents(event.target.value)} className={inputClass} />
+                      </label>
+                      <ConsoleBtn variant="primary" onClick={() => void saveSelected()} disabled={busy || !editUrl.trim()}>
+                        Save settings
+                      </ConsoleBtn>
+                    </>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    <ConsoleBtn onClick={() => void testSelected()} disabled={busy}>
+                      Test delivery
+                    </ConsoleBtn>
+                    <ConsoleBtn onClick={() => void run(selected, selected.status === 'disabled' ? 'enable' : 'disable')} disabled={busy}>
+                      {selected.status === 'disabled' ? 'Enable' : 'Disable'}
+                    </ConsoleBtn>
+                    <ConsoleBtn variant="danger" onClick={() => void remove(selected)} disabled={busy}>
+                      Revoke
+                    </ConsoleBtn>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {activeLeaf === 'events' || activeLeaf === 'deliveries' ? (
+            <div className="space-y-3">
+              {selected ? (
+                <div className="space-y-2 rounded border border-hairline p-3">
+                  <p className="text-sm font-medium">Test {selected.name}</p>
+                  <p className="text-xs text-text-muted-v4">
+                    Test POSTs {metaText(selected.metadata, 'url', 'the stored URL')} and records the HTTP status. Last delivery:{' '}
+                    {lastDelivery(selected) || 'Unavailable'}
+                  </p>
+                  <ConsoleBtn variant="primary" onClick={() => void testSelected()} disabled={busy}>
+                    Test delivery
+                  </ConsoleBtn>
+                </div>
+              ) : (
+                <ConsoleEmpty title="No webhook selected" hint="Save a webhook, then test delivery from this leaf." />
+              )}
+              <p className="text-sm font-medium">Delivery events</p>
+              {events.length === 0 ? (
+                <ConsoleEmpty title="No events yet" hint="Empty stays empty until this desk writes a change or a test runs." />
+              ) : (
+                events.map((event, index) => (
+                  <div key={event.id || String(index)} className="rounded border border-hairline p-3 text-sm">
+                    {(event.action || 'event') + ' · ' + (event.outcome || event.detail || '')}
+                    <span className="block text-xs text-text-muted-v4">{event.created_at}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : null}
+        </>
       ) : null}
     </div>
   );

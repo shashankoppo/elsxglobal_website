@@ -11,7 +11,7 @@ import { isHostname } from '@/lib/domains/portfolio';
 import type { RegistrarActionCapability, RegistrarCapabilities } from '@/lib/domains/registrarCapabilities';
 import type { RegistrarProvider } from '@/lib/domains/registrarSelect';
 
-export const DOMAIN_DESK_LEAVES = ['overview', 'records', 'events', 'settings'] as const;
+export const DOMAIN_DESK_LEAVES = ['overview', 'records', 'domains', 'lock', 'nameservers', 'transfer', 'events', 'settings'] as const;
 export type DomainDeskLeaf = (typeof DOMAIN_DESK_LEAVES)[number];
 
 export const TRANSFER_STATUS_LABEL: Record<string, string> = {

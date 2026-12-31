@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { deskContractById } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
@@ -147,6 +148,8 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [environment, setEnvironment] = useState('production');
+  const [binding, setBinding] = useState('');
+  const [triggerNote, setTriggerNote] = useState('');
   const [transformReady, setTransformReady] = useState(false);
   const [runtimeReason, setRuntimeReason] = useState('The image transform runtime has not answered.');
   const [file, setFile] = useState<File | null>(null);
@@ -218,6 +221,8 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
       return;
     }
     setEnvironment(selected.environment || 'production');
+    setBinding(metaText(selected.metadata, 'binding'));
+    setTriggerNote(metaText(selected.metadata, 'triggerNote'));
     void loadSelected(selected.id);
   }, [selected, loadSelected]);
 
@@ -247,7 +252,7 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
   }, [localPreview, original?.preview, transformReady, width, height, fit, cropLeft, cropTop, cropWidth, cropHeight, format, quality]);
 
   useEffect(() => {
-    if ((activeLeaf !== 'metrics' && activeLeaf !== 'logs') || !selected) return;
+    if ((activeLeaf !== 'events' && activeLeaf !== 'metrics' && activeLeaf !== 'logs') || !selected) return;
     void catalogAction(KIND, selected.id, activeLeaf === 'metrics' ? 'metrics' : 'logs').then((result) => {
       if (result.error) setError(result.error);
       setEvents(result.events);
@@ -355,6 +360,26 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
     await load();
   }
 
+  async function saveBinding() {
+    if (!selected) return;
+    setBusy(true);
+    const saved = await saveCatalogFields(KIND, selected.id, { binding });
+    setBusy(false);
+    if (saved.error) setError(saved.error);
+    else setNotice('Binding saved. This desk stores the name. It does not attach a live image adapter.');
+    await load();
+  }
+
+  async function saveTriggerNote() {
+    if (!selected) return;
+    setBusy(true);
+    const saved = await saveCatalogFields(KIND, selected.id, { triggerNote });
+    setBusy(false);
+    if (saved.error) setError(saved.error);
+    else setNotice('Trigger note saved. This desk does not start a transform from that note.');
+    await load();
+  }
+
   async function remove(row: CatalogResource) {
     if (!window.confirm(`Delete image ${row.name}?`)) return;
     await aiStorageRuntimePost({ product: 'images', action: 'delete-bytes', id: row.id }, 'Stored image bytes were not deleted.');
@@ -365,6 +390,9 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
   }
 
   if (!contract) return <ConsoleEmpty title="Unknown desk" hint="Images is not on this portal." />;
+  if (!contract.leaves.some((item) => item.id === activeLeaf) && activeLeaf !== 'overview') {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on Images. Use the desk tabs to open a listed leaf." />;
+  }
 
   const beforeSrc = localPreview || original?.preview || null;
   const storedCount = rows.filter((row) => Boolean(row.metadata?.stored)).length;
@@ -373,14 +401,14 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
     <div className="space-y-4">
       <ConsolePageHeader
         title={contract.label}
-        description="Upload an image, preview a transform, and store variants on this deployment. This is not a global Images CDN."
+        description="Upload an image, preview a transform, and store variants on this deployment."
         breadcrumbs={[{ href: '/portal', label: 'Portal' }, { href: `/portal/hub/${contract.group}`, label: contract.group }, { label: contract.label }]}
         actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>}
       />
       <ProviderStatusBanner
         connected={transformReady}
         provider="In-process image transforms"
-        detail={runtimeReason}
+        detail={transformReady ? 'In-process transforms run on this deployment and record measured latency.' : runtimeReason.replace(/\s*This is not a global Images CDN\.?/i, '').trim() || 'The image transform runtime has not answered.'}
       />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         <HonestMeter label="Images" value={loading ? null : rows.length} />
@@ -390,10 +418,12 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
         <HonestMeter label="Last transform ms" value={lastTransformMs} unavailable="Unavailable until a transform runs" />
       </div>
       <ConsoleTabs items={contract.leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Images" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing images…</p> : null}
 
-      {activeLeaf === 'overview' ? (
+      {activeLeaf === 'overview' || activeLeaf === 'library' || activeLeaf === 'deployments' || activeLeaf === 'bindings' ? (
         <div className="space-y-3 rounded border border-hairline p-3">
           <p className="text-sm font-medium">Record image</p>
           <div className="grid gap-2 md:grid-cols-2">
@@ -428,7 +458,7 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
             <div className="space-y-3 rounded border border-hairline p-3">
               <p className="text-sm font-medium">{selected.name}</p>
 
-              {(activeLeaf === 'overview' || activeLeaf === 'deployments' || activeLeaf === 'bindings') ? (
+              {(activeLeaf === 'overview' || activeLeaf === 'library' || activeLeaf === 'deployments') ? (
                 <div className="space-y-2">
                   <label className="grid gap-1 text-xs text-text-muted-v4">
                     Upload image
@@ -438,7 +468,7 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
                 </div>
               ) : null}
 
-              {transformReady && (activeLeaf === 'overview' || activeLeaf === 'deployments' || activeLeaf === 'bindings') ? (
+              {transformReady && (activeLeaf === 'overview' || activeLeaf === 'transforms' || activeLeaf === 'library' || activeLeaf === 'deployments') ? (
                 <div className="space-y-2">
                   <p className="text-xs text-text-muted-v4">Live preview uses the browser canvas. Store variant runs sharp on this deployment and records the measured latency.</p>
                   <div className="grid gap-2 md:grid-cols-2">
@@ -483,7 +513,7 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
 
               {!transformReady ? <ConsoleEmpty title="Transform unavailable" hint={runtimeReason} /> : null}
 
-              {(activeLeaf === 'deployments' || activeLeaf === 'overview') ? (
+              {(activeLeaf === 'variants' || activeLeaf === 'deployments' || activeLeaf === 'overview') ? (
                 <div className="space-y-2">
                   <p className="text-xs font-medium">Stored variants</p>
                   {variants.length === 0 ? <ConsoleEmpty title="No variants stored" hint="Store a transform to create a named variant." /> : (
@@ -508,8 +538,19 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
                   <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveSettings()}>Save settings</ConsoleBtn>
                 </div>
               ) : null}
+              {activeLeaf === 'bindings' ? (
+                <div className="space-y-2">
+                  <label className="grid gap-1 text-xs text-text-muted-v4">Binding<input className={inputClass} value={binding} onChange={(e) => setBinding(e.target.value)} /></label>
+                  <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveBinding()}>Save binding</ConsoleBtn>
+                  <p className="text-xs text-text-muted-v4">The binding stays a stored name. Upload stays on Library. Transform stays on Transforms.</p>
+                </div>
+              ) : null}
               {activeLeaf === 'triggers' ? (
-                <ConsoleEmpty title="Triggers unavailable" hint="This desk stores images and variants. No image event trigger runtime is attached." />
+                <div className="space-y-2">
+                  <label className="grid gap-1 text-xs text-text-muted-v4">Trigger<input className={inputClass} value={triggerNote} onChange={(e) => setTriggerNote(e.target.value)} /></label>
+                  <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveTriggerNote()}>Record trigger</ConsoleBtn>
+                  <ConsoleEmpty title="Trigger runtime unavailable" hint="This desk stores the trigger note. No image event trigger runtime is attached." />
+                </div>
               ) : null}
               <ConsoleBtn variant="danger" onClick={() => void remove(selected)}>Delete image</ConsoleBtn>
             </div>
@@ -517,7 +558,7 @@ export function ImagesConsole({ leaf }: { leaf?: string }) {
         </div>
       ) : null}
 
-      {activeLeaf === 'metrics' || activeLeaf === 'logs' ? (
+      {activeLeaf === 'events' || activeLeaf === 'metrics' || activeLeaf === 'logs' ? (
         <div className="space-y-2">
           {events.length === 0 ? <ConsoleEmpty title="No events yet" hint="Empty stays empty until this desk writes a change." /> : events.map((event, index) => (
             <div key={event.id || String(index)} className="rounded border border-hairline p-3 text-sm">

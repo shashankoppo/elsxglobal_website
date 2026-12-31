@@ -136,7 +136,7 @@ export function ProfileConsole({ leaf }: { leaf?: string }) {
   }, [load]);
 
   if (!service) return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
-  if (leaf && !leaves.some((item) => item.id === leaf)) {
+  if (leaf && !leaves.some((item) => item.id === leaf) && !['records', 'events', 'settings'].includes(leaf)) {
     return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
   }
 
@@ -334,7 +334,30 @@ export function ProfileConsole({ leaf }: { leaf?: string }) {
       {notice ? <p className="text-sm text-good">{notice}</p> : null}
       {loading ? <p className="text-sm text-text-muted-v4">Loading profile and security…</p> : null}
 
-      {(activeLeaf === 'overview' || activeLeaf === 'records') && !loading ? (
+      {activeLeaf === 'overview' && !loading ? (
+        <div className="max-w-lg space-y-2 rounded border border-hairline p-3">
+          <p className="text-sm">
+            Signed in as {email || 'unknown'}
+            {emailConfirmed ? ' · email confirmed' : ' · email not confirmed'}
+            {userId ? ` · user ${userId}` : ''}
+          </p>
+          <p className="text-sm">Display name: {profile.display_name || 'not set'}</p>
+          <p className="text-sm">Authenticator TOTP: {mfaEnabled ? 'enabled' : 'off'}</p>
+          <p className="text-sm">
+            Edit profile fields on{' '}
+            <Link href="/portal/profile/details" className="underline">
+              details
+            </Link>
+            . Enroll TOTP, passkeys, and password on{' '}
+            <Link href="/portal/profile/security" className="underline">
+              security
+            </Link>
+            .
+          </p>
+        </div>
+      ) : null}
+
+      {(activeLeaf === 'records' || activeLeaf === 'details') && !loading ? (
         <div className="max-w-lg space-y-2 rounded border border-hairline p-3">
           <p className="text-sm">
             Signed in as {email || 'unknown'}
@@ -365,7 +388,7 @@ export function ProfileConsole({ leaf }: { leaf?: string }) {
         </div>
       ) : null}
 
-      {activeLeaf === 'events' && !loading ? (
+      {(activeLeaf === 'events' || activeLeaf === 'keys') && !loading ? (
         keys.length === 0 ? (
           <ConsoleEmpty
             title="No API keys"
@@ -396,7 +419,7 @@ export function ProfileConsole({ leaf }: { leaf?: string }) {
         )
       ) : null}
 
-      {(activeLeaf === 'settings' || activeLeaf === 'overview') && !loading ? (
+      {(activeLeaf === 'settings' || activeLeaf === 'security') && !loading ? (
         <div className="space-y-4">
           <section className="space-y-3 rounded border border-hairline p-4">
             <h2 className="text-sm font-semibold">Authenticator TOTP</h2>
@@ -471,25 +494,15 @@ export function ProfileConsole({ leaf }: { leaf?: string }) {
             )}
           </section>
 
-          {activeLeaf === 'settings' ? (
-            <form className="max-w-lg space-y-2 rounded border border-hairline p-4" onSubmit={(event) => void changePassword(event)}>
-              <h2 className="text-sm font-semibold">Change password</h2>
-              <input className={inputClass} type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} placeholder="Current password" required />
-              <input className={inputClass} type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="New password" required minLength={6} />
-              <input className={inputClass} type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Confirm new password" required minLength={6} />
-              <ConsoleBtn variant="primary" type="submit" disabled={busy}>
-                Update password
-              </ConsoleBtn>
-            </form>
-          ) : (
-            <p className="text-sm">
-              Password changes live on{' '}
-              <Link href="/portal/profile/settings" className="underline">
-                profile settings
-              </Link>
-              .
-            </p>
-          )}
+          <form className="max-w-lg space-y-2 rounded border border-hairline p-4" onSubmit={(event) => void changePassword(event)}>
+            <h2 className="text-sm font-semibold">Change password</h2>
+            <input className={inputClass} type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} placeholder="Current password" required />
+            <input className={inputClass} type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="New password" required minLength={6} />
+            <input className={inputClass} type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Confirm new password" required minLength={6} />
+            <ConsoleBtn variant="primary" type="submit" disabled={busy}>
+              Update password
+            </ConsoleBtn>
+          </form>
         </div>
       ) : null}
     </div>

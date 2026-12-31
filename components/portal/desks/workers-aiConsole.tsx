@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { deskContractById } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
@@ -156,6 +157,9 @@ export function WorkersAiConsole({ leaf }: { leaf?: string }) {
   }
 
   if (!contract) return <ConsoleEmpty title="Unknown desk" hint="Workers AI is not on this portal." />;
+  if (!contract.leaves.some((item) => item.id === activeLeaf) && activeLeaf !== 'overview') {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on Workers AI. Use the desk tabs to open a listed leaf." />;
+  }
 
   return (
     <div className="space-y-4">
@@ -181,11 +185,12 @@ export function WorkersAiConsole({ leaf }: { leaf?: string }) {
         <HonestMeter label="Live sync" value={live ? 'connected' : 'reconnecting'} />
       </div>
       <ConsoleTabs items={contract.leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading Workers AI…</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Workers AI" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing Workers AI…</p> : null}
 
-      {activeLeaf === 'overview' ? (
+      {activeLeaf === 'overview' || activeLeaf === 'models' ? (
         <div className="space-y-3 rounded border border-hairline p-3">
           <p className="text-sm font-medium">Record model binding</p>
           <p className="text-xs text-text-muted-v4">Bindings are stored on this account. Completions stay closed until the AI gateway probe succeeds.</p>

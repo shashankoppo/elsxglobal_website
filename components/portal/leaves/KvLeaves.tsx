@@ -156,7 +156,7 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
         </div>
       ) : null}
 
-      {leaf === 'objects' ? (
+      {leaf === 'objects' || leaf === 'keys' ? (
         <div className="space-y-3">
           <div className="grid gap-2 md:grid-cols-2">
             <Field label="Prefix">

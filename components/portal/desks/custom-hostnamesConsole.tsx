@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { CONTACT } from '@/lib/contact';
+import { catalogServiceById } from '@/lib/portal/service-catalog';
+import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 
 type HostnameRow = {
@@ -56,6 +59,12 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
   const [selectedId, setSelectedId] = useState('');
   const [cnameTarget, setCnameTarget] = useState('www.elsxglobal.com');
   const [platformAddresses, setPlatformAddresses] = useState<string[]>([]);
+  const [editOrigin, setEditOrigin] = useState('');
+  const [editEnvironment, setEditEnvironment] = useState('production');
+  const service = catalogServiceById('custom-hostnames');
+  const leaves = service ? leavesForService(service) : [];
+  const activeLeaf = leaf || 'overview';
+  const knownLeaf = activeLeaf === 'overview' || leaves.some((item) => item.id === activeLeaf);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,8 +73,6 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
     const data = json.data || json;
     if (!res.ok) {
       setError(apiError(json, 'Custom hostnames could not be loaded.'));
-      setRows([]);
-      setEvents([]);
     } else {
       setError('');
       setRows(asRows(data.resources));
@@ -83,6 +90,12 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
   }, [load]);
 
   const selected = rows.find((row) => row.id === selectedId) || rows[0] || null;
+
+  useEffect(() => {
+    if (!selected) return;
+    setEditOrigin(selected.origin || '');
+    setEditEnvironment(selected.environment || 'production');
+  }, [selected]);
   const visible = useMemo(() => {
     const needle = search.trim().toLowerCase();
     if (!needle) return rows;
@@ -188,6 +201,12 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
     await load();
   }
 
+  if (!knownLeaf) {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on Custom hostnames. Use the desk tabs to open a listed leaf." />;
+  }
+
+  const initialLoading = loading && rows.length === 0 && !error;
+
   return (
     <div className="space-y-4">
       <ConsolePageHeader
@@ -199,6 +218,7 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
         ]}
         actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>}
       />
+      <ConsoleTabs items={(leaves.length ? leaves : [{ id: 'overview', href: '/portal/desk/custom-hostnames', label: 'Overview' }]).map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
       <ProviderStatusBanner
         connected
         provider="DNS and TLS observation"
@@ -214,10 +234,12 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
         Live sync {live ? 'connected' : 'reconnecting'}. Help:{' '}
         <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>{CONTACT.email.support}</a>
       </p>
-      {error ? <p className="text-sm text-red-500">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
+      {initialLoading ? <LeafLoadingPanel label="Custom hostnames" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing hostnames…</p> : null}
 
-      {(leaf === 'overview' || leaf === 'records') ? (
+      {(activeLeaf === 'overview' || activeLeaf === 'hostnames' || activeLeaf === 'records') ? (
         <form
           className="grid gap-2 rounded-2xl border border-hairline p-4 md:grid-cols-2"
           onSubmit={(event) => {
@@ -243,7 +265,42 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
         </form>
       ) : null}
 
-      {leaf === 'events' ? (
+      {activeLeaf === 'certificates' ? (
+        visible.length === 0 ? (
+          <ConsoleEmpty title="No certificates recorded" hint="Save a hostname, then check DNS and TLS. This desk does not mint a certificate." />
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-hairline">
+            <table className="w-full text-sm">
+              <thead className="bg-ink-surface text-xs text-text-muted-v4">
+                <tr>
+                  <th className="px-3 py-2 text-left">Hostname</th>
+                  <th className="px-3 py-2 text-left">Certificate</th>
+                  <th className="px-3 py-2 text-left">Issuer</th>
+                  <th className="px-3 py-2 text-left">Expires</th>
+                  <th className="px-3 py-2 text-left">Last check</th>
+                  <th className="px-3 py-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((row) => (
+                  <tr key={row.id} className="border-t border-hairline">
+                    <td className="px-3 py-2 font-medium">{row.hostname}</td>
+                    <td className="px-3 py-2">{row.certificate || 'pending'}</td>
+                    <td className="px-3 py-2">{row.certIssuer || '—'}</td>
+                    <td className="px-3 py-2">{row.certNotAfter || '—'}</td>
+                    <td className="px-3 py-2">{row.lastCheckedAt || '—'}</td>
+                    <td className="px-3 py-2 text-right">
+                      <button type="button" className="text-signal" disabled={busy} onClick={() => void check(row)}>Check DNS and TLS</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : null}
+
+      {activeLeaf === 'events' ? (
         events.length === 0 ? (
           <ConsoleEmpty title="No hostname events" hint="Empty stays empty until a hostname is saved or checked." />
         ) : (
@@ -258,10 +315,9 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
         )
       ) : null}
 
-      {leaf !== 'events' ? (
+      {activeLeaf !== 'events' && activeLeaf !== 'certificates' && !initialLoading ? (
         <>
           <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter hostnames" />
-          {loading ? <p className="text-sm text-text-muted-v4">Loading hostnames…</p> : null}
           {!loading && visible.length === 0 ? (
             <ConsoleEmpty title="No custom hostnames" hint={`Save a hostname, then CNAME it to ${cnameTarget}.`} />
           ) : (
@@ -305,24 +361,21 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
         </>
       ) : null}
 
-      {leaf === 'settings' && selected ? (
+      {activeLeaf === 'settings' && selected ? (
         <div className="grid gap-3 rounded-2xl border border-hairline p-4 md:grid-cols-2">
+          <p className="md:col-span-2 text-sm font-medium">{selected.hostname}</p>
           <label className="text-sm">Origin
             <input
               className="mt-1 w-full rounded-btn border border-hairline bg-ink px-3 py-2 text-sm"
-              defaultValue={selected.origin}
-              onBlur={(e) => {
-                if (e.target.value !== selected.origin) void saveSettings(selected, e.target.value, selected.environment || '');
-              }}
+              value={editOrigin}
+              onChange={(e) => setEditOrigin(e.target.value)}
             />
           </label>
           <label className="text-sm">Environment
             <input
               className="mt-1 w-full rounded-btn border border-hairline bg-ink px-3 py-2 text-sm"
-              defaultValue={selected.environment || ''}
-              onBlur={(e) => {
-                if (e.target.value !== (selected.environment || '')) void saveSettings(selected, selected.origin, e.target.value);
-              }}
+              value={editEnvironment}
+              onChange={(e) => setEditEnvironment(e.target.value)}
             />
           </label>
           <p className="md:col-span-2 text-xs text-text-muted-v4">
@@ -331,10 +384,16 @@ export function CustomHostnamesConsole({ leaf = 'overview' }: { leaf?: string })
             {selected.certNotAfter ? ` Expires ${selected.certNotAfter}.` : ''}
             {selected.lastCheckedAt ? ` Last check ${selected.lastCheckedAt}.` : ''}
           </p>
-          <div>
+          <div className="flex flex-wrap gap-2">
+            <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveSettings(selected, editOrigin, editEnvironment)}>
+              Save settings
+            </ConsoleBtn>
             <ConsoleBtn disabled={busy} onClick={() => void check(selected)}>Check DNS and TLS</ConsoleBtn>
           </div>
         </div>
+      ) : null}
+      {activeLeaf === 'settings' && !selected && !loading ? (
+        <ConsoleEmpty title="No hostname selected" hint="Save a hostname, then edit origin and environment on this leaf." />
       ) : null}
     </div>
   );

@@ -62,7 +62,7 @@ export function ProfileLeaves({ contract, leaf }: { contract: DeskContract; leaf
     >
       <ProviderStatusBanner connected={!state.error} provider="Profile" detail="Profile writes stay on the signed-in user." />
       <HonestMeter label="Display name" value={displayName || null} />
-      {leaf === 'records' || leaf === 'settings' || leaf === 'overview' ? (
+      {leaf === 'records' || leaf === 'details' || leaf === 'settings' || leaf === 'security' || leaf === 'overview' ? (
         <div className="max-w-lg space-y-2 rounded border border-hairline p-3">
           <Field label="Display name">
             <input className={inputClass} value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
@@ -84,7 +84,7 @@ export function ProfileLeaves({ contract, leaf }: { contract: DeskContract; leaf
           </ConsoleBtn>
         </div>
       ) : null}
-      {leaf === 'events' ? (
+      {leaf === 'events' || leaf === 'keys' ? (
         <div className="space-y-3">
           <ConsoleBtn onClick={() => void loadKeys()}>Load API keys</ConsoleBtn>
           <LeafTable
@@ -191,7 +191,7 @@ export function MembersLeaves({ contract, leaf }: { contract: DeskContract; leaf
           })}
         </select>
       </ConsoleToolbar>
-      {leaf === 'records' || leaf === 'overview' ? (
+      {leaf === 'records' || leaf === 'roster' || leaf === 'overview' ? (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
             <input className={inputClass} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="teammate@example.com" />
@@ -218,7 +218,7 @@ export function MembersLeaves({ contract, leaf }: { contract: DeskContract; leaf
           />
         </div>
       ) : null}
-      {leaf === 'events' ? (
+      {leaf === 'events' || leaf === 'invites' ? (
         <LeafTable
           columns={['Invite', 'Status']}
           rows={invites.map((row, index) => ({
@@ -251,7 +251,7 @@ export function MarketplaceLeaves({ contract, leaf }: { contract: DeskContract; 
   const [slug, setSlug] = useState('');
 
   useEffect(() => {
-    if (leaf === 'settings') void loadListings();
+    if (leaf === 'settings' || leaf === 'catalog') void loadListings();
     // Load published listings when the settings leaf opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaf]);
@@ -295,7 +295,7 @@ export function MarketplaceLeaves({ contract, leaf }: { contract: DeskContract; 
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter modules">
         <ConsoleBtn onClick={() => void loadListings()}>Load catalog</ConsoleBtn>
       </ConsoleToolbar>
-      {leaf === 'records' || leaf === 'overview' ? (
+      {leaf === 'records' || leaf === 'installs' || leaf === 'overview' ? (
         <LeafTable
           columns={['Module', 'Status', '']}
           rows={installs
@@ -324,7 +324,7 @@ export function MarketplaceLeaves({ contract, leaf }: { contract: DeskContract; 
       {leaf === 'events' ? (
         <Unsupported title="Install events are not a separate feed" hint="Enabled modules are listed on Records. Catalog search uses /api/marketplace/listings." />
       ) : null}
-      {leaf === 'settings' ? (
+      {leaf === 'settings' || leaf === 'catalog' ? (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
             <input className={inputClass} value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="module-slug" />
@@ -444,7 +444,7 @@ export function AccessSettingsLeaves({ contract, leaf }: { contract: DeskContrac
       <ProviderStatusBanner connected={!state.error} provider="IAM identity" detail="Staff rights come from app_metadata on the server identity record." />
       <HonestMeter label="Staff role" value={text(payload.staffRole, 'none')} />
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter access" />
-      {leaf === 'records' || leaf === 'settings' || leaf === 'overview' ? (
+      {leaf === 'records' || leaf === 'identity' || leaf === 'settings' || leaf === 'overview' ? (
         <div className="space-y-3">
           <p className="text-sm">
             Signed in as {text(payload.email, 'unknown')} · user {text(payload.userId)}
@@ -462,7 +462,7 @@ export function AccessSettingsLeaves({ contract, leaf }: { contract: DeskContrac
           />
         </div>
       ) : null}
-      {leaf === 'events' ? (
+      {leaf === 'events' || leaf === 'grants' ? (
         <LeafTable
           columns={['Grant', 'Action', 'Status', 'Expires']}
           rows={grants.map((row) => ({

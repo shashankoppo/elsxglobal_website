@@ -3,15 +3,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
-import { Field, LeafShell, LeafTable, inputClass } from '@/components/portal/leaves/LeafShell';
+import { Field, LeafShell, LeafTable, areaClass, inputClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
 import { adapterConnected, asRecord } from '@/lib/portal/desks/compute-http';
 import { useLeafGatewayConfirm, withGatewayOptions } from '@/components/portal/leaves/LeafGatewayConfirm';
+import { DEFAULT_PAGES_FUNCTION_SCRIPT } from '@/lib/pages/functions';
 
-const HONESTY = 'Projects store a git remote. Deployment state answers at /p/<name>/ on this deployment.';
+const HONESTY =
+  'Projects store a git remote. Deployment state answers at /p/<name>/. Functions invoke at /p/<name>/functions/<fn> on this deployment.';
 
 export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/pages', '/api/cloud/pages');
@@ -30,6 +32,15 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
   const [domain, setDomain] = useState('');
   const [deployments, setDeployments] = useState<Record<string, unknown>[]>([]);
   const [logs, setLogs] = useState<string[]>([]);
+  const [functions, setFunctions] = useState<Record<string, unknown>[]>([]);
+  const [envRows, setEnvRows] = useState<Record<string, unknown>[]>([]);
+  const [functionName, setFunctionName] = useState('');
+  const [functionRoute, setFunctionRoute] = useState('');
+  const [functionScript, setFunctionScript] = useState(DEFAULT_PAGES_FUNCTION_SCRIPT);
+  const [invokeResult, setInvokeResult] = useState('');
+  const [envKey, setEnvKey] = useState('');
+  const [envValue, setEnvValue] = useState('');
+  const [envSecret, setEnvSecret] = useState(true);
   const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
   const [pendingFiles, setPendingFiles] = useState<Array<{ path: string; content: string; encoding: 'base64' }>>([]);
 
@@ -55,6 +66,8 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     const project = next.project && typeof next.project === 'object' ? (next.project as Record<string, unknown>) : null;
     setDeployments(asList(next.deployments));
     setLogs(Array.isArray(next.logs) ? next.logs.map((item) => String(item)) : []);
+    setFunctions(asList(next.functions));
+    setEnvRows(asList(next.env));
     if (project) {
       setName(text(project.name));
       setGitRepo(text(project.gitRepo));
@@ -225,6 +238,143 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     await state.load();
   }
 
+  async function saveFunction(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      '/api/cloud/pages',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'save_function',
+          id: text(selected.id),
+          projectId: text(selected.id),
+          name: functionName.trim(),
+          route: functionRoute.trim() || undefined,
+          script: functionScript,
+        },
+        tokens,
+      ),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => saveFunction(next))) return;
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The function save is waiting for confirmation on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Function stored.'));
+    await loadProject(text(selected.id));
+  }
+
+  async function deleteFunction(nameToDelete: string, tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      '/api/cloud/pages',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'delete_function',
+          id: text(selected.id),
+          projectId: text(selected.id),
+          name: nameToDelete,
+        },
+        tokens,
+      ),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => deleteFunction(nameToDelete, next))) return;
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The function delete is waiting for staff approval on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Function removed.'));
+    await loadProject(text(selected.id));
+  }
+
+  async function invokeFunction() {
+    if (!selected || !functionName.trim()) return;
+    state.setBusy(true);
+    const result = await sendJson('/api/cloud/pages', 'POST', {
+      action: 'invoke_function',
+      id: text(selected.id),
+      projectId: text(selected.id),
+      name: functionName.trim(),
+    });
+    state.setBusy(false);
+    if (!result.ok) {
+      state.setError(result.error);
+      setInvokeResult('');
+      return;
+    }
+    const next = dataOf(result.json);
+    setInvokeResult(`${text(next.status)} ${text(next.body)}`);
+    state.setNotice(text(next.message, 'Function invoked on this deployment.'));
+  }
+
+  async function saveEnv(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      '/api/cloud/pages',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'save_env',
+          id: text(selected.id),
+          projectId: text(selected.id),
+          key: envKey.trim(),
+          value: envValue,
+          secret: envSecret,
+        },
+        tokens,
+      ),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => saveEnv(next))) return;
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The environment save is waiting for confirmation on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    setEnvValue('');
+    state.setNotice(text(dataOf(result.json).message, 'Environment variable saved.'));
+    await loadProject(text(selected.id));
+  }
+
+  async function deleteEnv(key: string, tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      '/api/cloud/pages',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'delete_env',
+          id: text(selected.id),
+          projectId: text(selected.id),
+          key,
+        },
+        tokens,
+      ),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => deleteEnv(key, next))) return;
+    if (!result.ok || result.status === 202) {
+      const message = result.error || 'The environment delete is waiting for staff approval on this leaf.';
+      state.setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    state.setNotice(text(dataOf(result.json).message, 'Environment variable removed.'));
+    await loadProject(text(selected.id));
+  }
+
   return (
     <>
     {gateway.modal}
@@ -301,6 +451,139 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
           ) : (
             <p className="text-sm text-text-muted-v4">No stored build logs for this project.</p>
           )}
+        </div>
+      ) : null}
+
+      {(leaf === 'functions' || leaf === 'environment') && !selected ? (
+        <p className="text-sm text-text-muted-v4">Create a Pages project first. Functions and environment variables attach to a stored project.</p>
+      ) : null}
+
+      {leaf === 'functions' && selected ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <select
+              className={inputClass}
+              value={text(selected.id)}
+              onChange={(event) => {
+                setSelectedId(event.target.value);
+                void loadProject(event.target.value);
+              }}
+            >
+              {filtered.map((row) => (
+                <option key={text(row.id)} value={text(row.id)}>
+                  {text(row.name)}
+                </option>
+              ))}
+            </select>
+            {functionName.trim() ? (
+              <Link className="console-btn" href={`/p/${text(selected.name)}/functions/${functionName.trim()}`} target="_blank">
+                Open /p/{text(selected.name)}/functions/{functionName.trim()}
+              </Link>
+            ) : null}
+          </div>
+          <p className="text-sm text-text-secondary-v4">
+            Functions run in-process at /p/{text(selected.name)}/functions/&lt;name&gt;. Environment variables from the Environment leaf are passed as env.
+          </p>
+          <LeafTable
+            columns={['Function', 'Route', 'Updated', '']}
+            rows={functions.map((row) => ({
+              id: text(row.name),
+              cells: [
+                <button
+                  key={text(row.name)}
+                  type="button"
+                  className="font-medium"
+                  onClick={() => {
+                    setFunctionName(text(row.name));
+                    setFunctionRoute(text(row.route));
+                    setFunctionScript(text(row.script, DEFAULT_PAGES_FUNCTION_SCRIPT));
+                  }}
+                >
+                  {text(row.name)}
+                </button>,
+                text(row.route),
+                text(row.updatedAt, '—'),
+                <ConsoleBtn key={`${text(row.name)}-del`} variant="danger" disabled={state.busy || gateway.busy} onClick={() => void deleteFunction(text(row.name))}>
+                  Delete
+                </ConsoleBtn>,
+              ],
+            }))}
+            emptyTitle="No Pages functions"
+            emptyHint="Save a function to invoke it on this deployment."
+          />
+          <div className="grid gap-2 md:grid-cols-2">
+            <Field label="Function name">
+              <input className={inputClass} value={functionName} onChange={(event) => setFunctionName(event.target.value)} placeholder="hello" />
+            </Field>
+            <Field label="Route">
+              <input className={inputClass} value={functionRoute} onChange={(event) => setFunctionRoute(event.target.value)} placeholder="/functions/hello" />
+            </Field>
+          </div>
+          <Field label="Script">
+            <textarea className={areaClass} value={functionScript} onChange={(event) => setFunctionScript(event.target.value)} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <ConsoleBtn variant="primary" disabled={!functionName.trim() || state.busy || gateway.busy} onClick={() => void saveFunction()}>
+              {state.busy ? 'Saving…' : 'Save function'}
+            </ConsoleBtn>
+            <ConsoleBtn disabled={!functionName.trim() || state.busy} onClick={() => void invokeFunction()}>
+              Invoke
+            </ConsoleBtn>
+          </div>
+          {invokeResult ? <pre className="overflow-x-auto rounded border border-hairline p-3 text-xs">{invokeResult}</pre> : null}
+        </div>
+      ) : null}
+
+      {leaf === 'environment' && selected ? (
+        <div className="space-y-3">
+          <select
+            className={inputClass}
+            value={text(selected.id)}
+            onChange={(event) => {
+              setSelectedId(event.target.value);
+              void loadProject(event.target.value);
+            }}
+          >
+            {filtered.map((row) => (
+              <option key={text(row.id)} value={text(row.id)}>
+                {text(row.name)}
+              </option>
+            ))}
+          </select>
+          <p className="text-sm text-text-secondary-v4">Values are write-only after save. Secret rows stay secret in this list.</p>
+          <LeafTable
+            columns={['Name', 'Secret', 'Stored', '']}
+            rows={envRows.map((row) => ({
+              id: text(row.key),
+              cells: [
+                text(row.key),
+                row.secret ? 'yes' : 'no',
+                row.hasValue ? 'yes' : 'no',
+                <ConsoleBtn key={`${text(row.key)}-del`} variant="danger" disabled={state.busy || gateway.busy} onClick={() => void deleteEnv(text(row.key))}>
+                  Delete
+                </ConsoleBtn>,
+              ],
+            }))}
+            emptyTitle="No environment variables"
+            emptyHint="Add a variable to pass it into Pages Functions."
+          />
+          <div className="grid gap-2 md:grid-cols-3">
+            <Field label="Name">
+              <input className={inputClass} value={envKey} onChange={(event) => setEnvKey(event.target.value)} placeholder="API_TOKEN" />
+            </Field>
+            <Field label="Value">
+              <input className={inputClass} type="password" autoComplete="new-password" value={envValue} onChange={(event) => setEnvValue(event.target.value)} />
+            </Field>
+            <Field label="Secret">
+              <select className={inputClass} value={envSecret ? 'yes' : 'no'} onChange={(event) => setEnvSecret(event.target.value === 'yes')}>
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
+            </Field>
+          </div>
+          <ConsoleBtn variant="primary" disabled={!envKey.trim() || state.busy || gateway.busy} onClick={() => void saveEnv()}>
+            {state.busy ? 'Saving…' : 'Save variable'}
+          </ConsoleBtn>
         </div>
       ) : null}
 

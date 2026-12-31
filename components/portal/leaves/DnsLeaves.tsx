@@ -215,6 +215,31 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
         </div>
       ) : null}
 
+      {leaf === 'dnssec' ? (
+        <div className="space-y-3">
+          <LeafTable
+            columns={['Zone', 'DNSSEC', 'Status', 'Nameservers']}
+            rows={zones
+              .filter((row) => matchesQuery(text(row.domain), search))
+              .map((row) => ({
+                id: text(row.id),
+                cells: [
+                  text(row.domain),
+                  text(row.dnssec, 'disabled'),
+                  text(row.status),
+                  Array.isArray(row.nameservers) ? row.nameservers.map(String).join(', ') : '—',
+                ],
+              }))}
+            emptyTitle="No DNS zones"
+            emptyHint="Create a zone, then read the stored DNSSEC status. Signing stays off until the DNS adapter records it."
+          />
+          <Unsupported
+            title="DNSSEC signing is not changed from this desk"
+            hint="This leaf shows the stored DNSSEC field. Public answers still follow nameserver delegation."
+          />
+        </div>
+      ) : null}
+
       {leaf === 'events' ? (
         <Unsupported
           title="DNS query logs are not published"

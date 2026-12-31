@@ -38,7 +38,24 @@ function withInvokeHonesty(response: Response, runtime: InvokeRuntime, note: str
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-export type WorkerEnv = Record<string, { type: string; resource: string }>;
+export type WorkerEnvValue = string | { type: string; resource: string };
+export type WorkerEnv = Record<string, WorkerEnvValue>;
+
+function adapterEnv(env: WorkerEnv): Record<string, { type: string; resource: string }> {
+  const out: Record<string, { type: string; resource: string }> = {};
+  for (const [key, value] of Object.entries(env)) {
+    out[key] = typeof value === 'string' ? { type: 'plain_text', resource: value } : value;
+  }
+  return out;
+}
+
+function scriptEnv(env: WorkerEnv): WorkerEnv {
+  const out: WorkerEnv = {};
+  for (const [key, value] of Object.entries(env)) {
+    out[key] = typeof value === 'string' ? value : value.type === 'plain_text' ? value.resource : value;
+  }
+  return out;
+}
 
 export async function invokeWorkerRequest(
   script: string,
@@ -48,12 +65,14 @@ export async function invokeWorkerRequest(
 ): Promise<Response> {
   const client = new WorkerdClient();
   const adapter = await client.probeAdapter();
+  const runtimeEnv = scriptEnv(env);
+  const boundEnv = adapterEnv(env);
 
   if (!adapter) {
     console.info(
       `[workers] /w/${workerName}/ has no configured workerd adapter; running in-process vm. Default localhost:8787 is not treated as a fleet.`,
     );
-    const fallback = await invokeWorkerScript(script, request, env);
+    const fallback = await invokeWorkerScript(script, request, runtimeEnv);
     return withInvokeHonesty(
       fallback,
       'in-process-vm',
@@ -65,7 +84,7 @@ export async function invokeWorkerRequest(
     console.warn(
       `[workers] configured workerd adapter did not answer for /w/${workerName}/; falling back to in-process vm. workerd did not run.`,
     );
-    const fallback = await invokeWorkerScript(script, request, env);
+    const fallback = await invokeWorkerScript(script, request, runtimeEnv);
     return withInvokeHonesty(
       fallback,
       'in-process-vm',
@@ -74,7 +93,7 @@ export async function invokeWorkerRequest(
   }
 
   try {
-    const dispatched = await client.invokeOnAdapter(adapter.url, workerName, script, request, env);
+    const dispatched = await client.invokeOnAdapter(adapter.url, workerName, script, request, boundEnv);
     if (dispatched) {
       const loopbackNote = adapter.loopback || isLoopbackRuntimeUrl(adapter.url)
         ? ' This is a loopback adapter, not a fleet.'
@@ -89,7 +108,7 @@ export async function invokeWorkerRequest(
     console.warn(
       `[workers] workerd adapter answered health for /w/${workerName}/ but did not execute the request; falling back to in-process vm.`,
     );
-    const fallback = await invokeWorkerScript(script, request, env);
+    const fallback = await invokeWorkerScript(script, request, runtimeEnv);
     return withInvokeHonesty(
       fallback,
       'in-process-vm',
@@ -104,7 +123,7 @@ export async function invokeWorkerRequest(
     console.warn(
       `[workers] workerd invoke failed for /w/${workerName}/; falling back to in-process vm. workerd did not complete the request.`,
     );
-    const fallback = await invokeWorkerScript(script, request, env);
+    const fallback = await invokeWorkerScript(script, request, runtimeEnv);
     return withInvokeHonesty(
       fallback,
       'in-process-vm',

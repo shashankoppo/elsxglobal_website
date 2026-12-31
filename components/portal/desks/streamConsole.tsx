@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { deskContractById } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
@@ -84,7 +85,7 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
   }, [selected]);
 
   useEffect(() => {
-    if ((activeLeaf !== 'metrics' && activeLeaf !== 'logs') || !selected) return;
+    if ((activeLeaf !== 'events' && activeLeaf !== 'metrics' && activeLeaf !== 'logs') || !selected) return;
     void catalogAction(KIND, selected.id, activeLeaf === 'metrics' ? 'metrics' : 'logs').then((result) => {
       if (result.error) setError(result.error);
       setEvents(result.events);
@@ -154,11 +155,14 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
   }
 
   if (!contract) return <ConsoleEmpty title="Unknown desk" hint="Stream is not on this portal." />;
+  if (!contract.leaves.some((item) => item.id === activeLeaf) && activeLeaf !== 'overview') {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on Stream. Use the desk tabs to open a listed leaf." />;
+  }
 
   return (
     <div className="space-y-4">
-      <ConsolePageHeader title={contract.label} description="Upload MP4, WebM, or audio for this account and play it in the browser. This is not a global Stream CDN." breadcrumbs={[{ href: '/portal', label: 'Portal' }, { href: `/portal/hub/${contract.group}`, label: contract.group }, { label: contract.label }]} actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>} />
-      <ProviderStatusBanner connected={Boolean(playbackUrl)} provider="Local stream playback" detail="Playback uses the uploaded file on this deployment. A transcoding fleet is not attached." />
+      <ConsolePageHeader title={contract.label} description="Upload MP4, WebM, or audio for this account and play it in the browser." breadcrumbs={[{ href: '/portal', label: 'Portal' }, { href: `/portal/hub/${contract.group}`, label: contract.group }, { label: contract.label }]} actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>} />
+      <ProviderStatusBanner connected={Boolean(playbackUrl)} provider="Local stream playback" detail="Playback uses the uploaded file on this deployment. Transcoding is unavailable on this desk." />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <HonestMeter label="Assets" value={loading ? null : rows.length} />
         <HonestMeter label="Duration" value={selected ? metaText(selected.metadata, 'duration') || null : null} />
@@ -166,10 +170,12 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
         <HonestMeter label="Live sync" value={live ? 'connected' : 'reconnecting'} />
       </div>
       <ConsoleTabs items={contract.leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Stream" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing stream assets…</p> : null}
 
-      {activeLeaf === 'overview' ? (
+      {activeLeaf === 'overview' || activeLeaf === 'videos' || activeLeaf === 'deployments' ? (
         <div className="space-y-3 rounded border border-hairline p-3">
           <p className="text-sm font-medium">Record video asset</p>
           <div className="grid gap-2 md:grid-cols-2">
@@ -205,7 +211,7 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
           {selected ? (
             <div className="space-y-3 rounded border border-hairline p-3">
               <p className="text-sm font-medium">{selected.name}</p>
-              {(activeLeaf === 'deployments' || activeLeaf === 'overview') ? (
+              {(activeLeaf === 'uploads' || activeLeaf === 'videos' || activeLeaf === 'deployments' || activeLeaf === 'overview') ? (
                 <div className="space-y-2">
                   <label className="grid gap-1 text-xs text-text-muted-v4">Source URL<input className={inputClass} value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} /></label>
                   <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveFields({ sourceUrl }, 'Source saved.')}>Save source</ConsoleBtn>
@@ -235,18 +241,20 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
                   <ConsoleBtn variant="primary" disabled={busy} onClick={() => void recordTrigger()}>Record trigger</ConsoleBtn>
                 </div>
               ) : null}
-              {playbackUrl ? (
-                <video className="w-full rounded border border-hairline" controls src={playbackUrl} />
-              ) : (
-                <ConsoleEmpty title="Playback unavailable" hint="Upload an MP4, WebM, or audio file for this asset." />
-              )}
+              {activeLeaf === 'playback' || activeLeaf === 'overview' || activeLeaf === 'uploads' || activeLeaf === 'videos' ? (
+                playbackUrl ? (
+                  <video className="w-full rounded border border-hairline" controls src={playbackUrl} />
+                ) : (
+                  <ConsoleEmpty title="Playback unavailable" hint="Upload an MP4, WebM, or audio file for this asset." />
+                )
+              ) : null}
               <ConsoleBtn variant="danger" onClick={() => void remove(selected)}>Delete asset</ConsoleBtn>
             </div>
           ) : null}
         </div>
       ) : null}
 
-      {activeLeaf === 'metrics' || activeLeaf === 'logs' ? (
+      {activeLeaf === 'events' || activeLeaf === 'metrics' || activeLeaf === 'logs' ? (
         <div className="space-y-2">
           {events.length === 0 ? <ConsoleEmpty title="No events yet" hint="Empty stays empty until this desk writes a change." /> : events.map((event, index) => (
             <div key={event.id || String(index)} className="rounded border border-hairline p-3 text-sm">

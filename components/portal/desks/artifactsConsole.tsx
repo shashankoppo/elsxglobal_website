@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { deskContractById } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
@@ -74,7 +75,7 @@ export function ArtifactsConsole({ leaf }: { leaf?: string }) {
   }, [selected]);
 
   useEffect(() => {
-    if (activeLeaf !== 'metrics' || !selected) return;
+    if ((activeLeaf !== 'events' && activeLeaf !== 'metrics') || !selected) return;
     void catalogAction(KIND, selected.id, 'logs').then((result) => {
       if (result.error) setError(result.error);
       setEvents(result.events);
@@ -136,6 +137,9 @@ export function ArtifactsConsole({ leaf }: { leaf?: string }) {
   }
 
   if (!contract) return <ConsoleEmpty title="Unknown desk" hint="Artifacts is not on this portal." />;
+  if (!contract.leaves.some((item) => item.id === activeLeaf) && activeLeaf !== 'overview') {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on Artifacts. Use the desk tabs to open a listed leaf." />;
+  }
 
   const storedKey = selected ? metaText(selected.metadata, 'objectKey') : '';
   const storedBucket = selected ? metaText(selected.metadata, 'storageBucketId') : '';
@@ -154,10 +158,12 @@ export function ArtifactsConsole({ leaf }: { leaf?: string }) {
         <HonestMeter label="Blob store" value={storageReady ? 'object storage' : 'catalog-only'} />
       </div>
       <ConsoleTabs items={contract.leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Artifacts" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing artifacts…</p> : null}
 
-      {activeLeaf === 'overview' ? (
+      {activeLeaf === 'overview' || activeLeaf === 'packages' || activeLeaf === 'objects' ? (
         <div className="space-y-3 rounded border border-hairline p-3">
           <p className="text-sm font-medium">Record artifact</p>
           <div className="grid gap-2 md:grid-cols-2">
@@ -193,7 +199,7 @@ export function ArtifactsConsole({ leaf }: { leaf?: string }) {
           {selected ? (
             <div className="space-y-3 rounded border border-hairline p-3">
               <p className="text-sm font-medium">{selected.name}</p>
-              {(activeLeaf === 'objects' || activeLeaf === 'settings' || activeLeaf === 'overview') ? (
+              {(activeLeaf === 'versions' || activeLeaf === 'packages' || activeLeaf === 'objects' || activeLeaf === 'settings' || activeLeaf === 'overview') ? (
                 <div className="space-y-2">
                   <label className="grid gap-1 text-xs text-text-muted-v4">Revision<input className={inputClass} value={revisionLabel} onChange={(e) => setRevisionLabel(e.target.value)} /></label>
                   <label className="grid gap-1 text-xs text-text-muted-v4">Content type<input className={inputClass} value={contentType} onChange={(e) => setContentType(e.target.value)} /></label>
@@ -217,7 +223,7 @@ export function ArtifactsConsole({ leaf }: { leaf?: string }) {
         </div>
       ) : null}
 
-      {activeLeaf === 'metrics' ? (
+      {activeLeaf === 'events' || activeLeaf === 'metrics' ? (
         <div className="space-y-2">
           {events.length === 0 ? <ConsoleEmpty title="No events yet" hint="Empty stays empty until this desk writes a change." /> : events.map((event, index) => (
             <div key={event.id || String(index)} className="rounded border border-hairline p-3 text-sm">

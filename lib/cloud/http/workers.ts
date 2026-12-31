@@ -29,6 +29,13 @@ import {
   type InventoryStatus,
   type RuntimeProbe,
 } from '@/lib/workers/inventory';
+import {
+  parseWorkerEnv,
+  publicWorkerEnv,
+  removeWorkerEnv,
+  sanitizeWorkerHostname,
+  upsertWorkerEnv,
+} from '@/lib/workers/vars';
 
 export interface WorkerBinding {
   type: string;
@@ -53,6 +60,8 @@ export interface Worker {
   requests24h: number | null;
   latencyMs: number | null;
   errorRate: number | null;
+  customHostname: string | null;
+  variables: ReturnType<typeof publicWorkerEnv>;
 }
 
 type WorkerRow = {
@@ -67,6 +76,8 @@ type WorkerRow = {
   status?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+  env_vars?: unknown;
+  custom_hostname?: string | null;
 };
 
 type GatewayOptions = {
@@ -77,6 +88,7 @@ type GatewayOptions = {
 
 const WORKER_SELECT =
   'id, tenant_id, name, route_pattern, script_code, runtime, memory_limit_mb, cpu_limit_ms, status, created_at, updated_at';
+const WORKER_SELECT_RUNTIME = `${WORKER_SELECT}, env_vars, custom_hostname`;
 
 async function sessionUser(req?: NextRequest) {
   const supabase = createServerClient();
@@ -110,6 +122,8 @@ function mapWorker(row: WorkerRow, probe: RuntimeProbe, includeScript: boolean):
     requests24h: null,
     latencyMs: null,
     errorRate: null,
+    customHostname: row.custom_hostname ? String(row.custom_hostname) : null,
+    variables: publicWorkerEnv(parseWorkerEnv(row.env_vars)),
   };
 }
 
@@ -119,10 +133,14 @@ async function ownedWorker(
   key: string,
 ) {
   const ids = Array.isArray(userIds) ? userIds : [userIds];
-  let query = supabase.from('cloud_workers').select(WORKER_SELECT).in('tenant_id', ids);
+  let query = supabase.from('cloud_workers').select(WORKER_SELECT_RUNTIME).in('tenant_id', ids);
   query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
-  const { data, error } = await query.maybeSingle();
-  return { data: (data as WorkerRow | null) || null, error };
+  const first = await query.maybeSingle();
+  if (!first.error) return { data: (first.data as WorkerRow | null) || null, error: first.error };
+  let fallback = supabase.from('cloud_workers').select(WORKER_SELECT).in('tenant_id', ids);
+  fallback = isUuid(key) ? fallback.eq('id', key) : fallback.eq('name', key);
+  const second = await fallback.maybeSingle();
+  return { data: (second.data as WorkerRow | null) || null, error: second.error };
 }
 
 function intentFor(
@@ -437,6 +455,77 @@ export async function POST(req: NextRequest) {
           action === 'resume_worker'
             ? 'Inventory marked recorded. Isolate runtime is still not confirmed.'
             : 'Inventory marked suspended. Runtime stop is pending until an isolate process is attached.',
+        gateway: gate.result,
+      });
+    }
+
+    if (action === 'save_variable' || action === 'delete_variable' || action === 'save_hostname' || action === 'save_route') {
+      const key = String(nested.id || nested.name || body.id || body.name || '');
+      if (!key) return err('BAD_REQUEST', 'Worker id or name is required.', { status: 400 });
+      const { data: existing, error: readError } = await ownedWorker(supabase, ownerIds, key);
+      if (readError) return err('PERSIST_FAILED', 'The worker could not be read.', { status: 503 });
+      if (!existing) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, String(existing.tenant_id || user.id)))) {
+        return err('FORBIDDEN', 'Operator seat required to change this worker.', { status: 403 });
+      }
+
+      const verb = action === 'delete_variable' ? 'delete' : 'update';
+      const gate = await gatewayOrContinue(
+        user.id,
+        verb,
+        `compute://workers/${existing.name}/${action}`,
+        { id: existing.id, action },
+        options,
+      );
+      if (gate.pending) return gate.pending;
+
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (action === 'save_route') {
+        const route = sanitizeRoutePattern(body.route || nested.route, existing.name);
+        if (!route) return err('BAD_REQUEST', 'Route must be 240 characters or fewer and cannot contain spaces.', { status: 400 });
+        patch.route_pattern = route;
+      }
+      if (action === 'save_hostname') {
+        const hostname = sanitizeWorkerHostname(body.hostname ?? nested.hostname);
+        if (hostname === undefined) return err('BAD_REQUEST', 'Custom hostname must be a domain name without a path.', { status: 400 });
+        patch.custom_hostname = hostname;
+      }
+      if (action === 'save_variable' || action === 'delete_variable') {
+        const current = parseWorkerEnv(existing.env_vars);
+        const next =
+          action === 'save_variable'
+            ? upsertWorkerEnv(current, { key: body.key, value: body.value, secret: body.secret })
+            : removeWorkerEnv(current, body.key);
+        if (!next.ok) return err('BAD_REQUEST', next.error, { status: 400 });
+        patch.env_vars = next.env;
+      }
+
+      const { data: updated, error: updateError } = await supabase
+        .from('cloud_workers')
+        .update(patch)
+        .eq('id', existing.id)
+        .eq('tenant_id', String(existing.tenant_id || user.id))
+        .select(WORKER_SELECT_RUNTIME)
+        .single();
+      if (updateError || !updated) {
+        return err(
+          'PERSIST_FAILED',
+          'Worker routes, hostnames, and variables need the additive runtime columns on this deployment.',
+          { status: 503 },
+        );
+      }
+      return ok({
+        status: 'executed',
+        worker: mapWorker(updated as WorkerRow, probe, true),
+        backend,
+        message:
+          action === 'save_route'
+            ? 'Route saved on this worker record. Invoke still answers at /w/<name>/ on this deployment.'
+            : action === 'save_hostname'
+              ? 'Hostname stored as inventory. Public DNS still follows nameserver delegation.'
+              : action === 'delete_variable'
+                ? 'Variable removed.'
+                : 'Variable saved. Secret values are not listed after save.',
         gateway: gate.result,
       });
     }

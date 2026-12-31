@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ConsoleEmpty } from '@/components/console/ConsoleKit';
 import { DeskConsole } from '@/components/portal/DeskConsole';
+import { AccessSettingsConsole } from '@/components/portal/desks/access-settingsConsole';
+import { ApiTokensConsole } from '@/components/portal/desks/api-tokensConsole';
+import { MembersConsole } from '@/components/portal/desks/membersConsole';
+import { ProfileConsole } from '@/components/portal/desks/profileConsole';
 import { AccountProductLeaf } from '@/components/portal/leaves/AccountProductLeaf';
+import { ZeroTrustDeskLeaf } from '@/components/zerotrust/ZeroTrustDeskLeaf';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { apiErrorMessage, deskContract, extractDeskRows, type DeskRow } from '@/lib/portal/desk-contract';
 import { deskActionBody, deskComms, deskCreateBody } from '@/lib/portal/desk-comms';
@@ -15,13 +20,8 @@ const PRODUCT_DESKS = new Set([
   'analytics',
   'usage',
   'alerts',
-  'profile',
-  'members',
   'integration-apps',
   'oss-stack',
-  'access-settings',
-  'zt-overview',
-  'access',
 ]);
 
 function fallbackRows(payload: unknown): DeskRow[] {
@@ -158,6 +158,12 @@ function GenericBoundLeaf({ deskId, leaf }: { deskId: string; leaf: string }) {
 }
 
 export function BoundDeskLeaf({ deskId, leaf }: { deskId: string; leaf: string }) {
+  if (deskId === 'profile') return <ProfileConsole leaf={leaf} />;
+  if (deskId === 'members') return <MembersConsole leaf={leaf} />;
+  if (deskId === 'api-tokens') return <ApiTokensConsole leaf={leaf} />;
+  if (deskId === 'access-settings') return <AccessSettingsConsole leaf={leaf} />;
+  if (deskId === 'access') return <ZeroTrustDeskLeaf deskId="access" leaf={leaf} />;
+  if (deskId === 'zt-overview') return <ZeroTrustDeskLeaf deskId="zt-overview" leaf={leaf} />;
   if (PRODUCT_DESKS.has(deskId)) {
     return <AccountProductLeaf deskId={deskId} leaf={leaf} />;
   }

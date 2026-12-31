@@ -203,7 +203,7 @@ export function SecretsConsole({ leaf }: { leaf?: string }) {
             <div className="space-y-3 rounded border border-hairline p-3">
               <p className="text-sm font-medium">{selected.name}</p>
               <p className="text-xs text-text-muted-v4">Secret value is write-only after save.</p>
-              {(activeLeaf === 'objects' || activeLeaf === 'settings' || activeLeaf === 'overview') ? (
+              {(activeLeaf === 'objects' || activeLeaf === 'versions' || activeLeaf === 'settings' || activeLeaf === 'overview') ? (
                 <div className="space-y-2">
                   <label className="grid gap-1 text-xs text-text-muted-v4">Environment<input className={inputClass} value={environment} onChange={(e) => setEnvironment(e.target.value)} /></label>
                   <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveSettings()}>Save settings</ConsoleBtn>

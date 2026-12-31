@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { deskContractById } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
@@ -109,7 +110,7 @@ export function PipelinesConsole({ leaf }: { leaf?: string }) {
   }, [selectedIdForForm, selectedSourceType, selectedSource, selectedSinkType, selectedSink]);
 
   useEffect(() => {
-    if (activeLeaf !== 'metrics' || !selectedIdForForm) return;
+    if ((activeLeaf !== 'runs' && activeLeaf !== 'metrics') || !selectedIdForForm) return;
     void load(selectedIdForForm);
   }, [activeLeaf, selectedIdForForm, load]);
 
@@ -186,6 +187,9 @@ export function PipelinesConsole({ leaf }: { leaf?: string }) {
   }
 
   if (!contract) return <ConsoleEmpty title="Unknown desk" hint="Pipelines is not on this portal." />;
+  if (!contract.leaves.some((item) => item.id === activeLeaf) && activeLeaf !== 'overview') {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on Pipelines. Use the desk tabs to open a listed leaf." />;
+  }
 
   const sourceChoices = storeOptions(sourceType, kvStores, buckets);
   const sinkChoices = storeOptions(sinkType, kvStores, buckets);
@@ -225,10 +229,12 @@ export function PipelinesConsole({ leaf }: { leaf?: string }) {
         before a run can copy data.
       </p>
       <ConsoleTabs items={contract.leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load(selectedId)} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Pipelines" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing pipelines…</p> : null}
 
-      {activeLeaf === 'overview' ? (
+      {activeLeaf === 'overview' || activeLeaf === 'pipelines' || activeLeaf === 'objects' ? (
         <div className="space-y-3 rounded border border-hairline p-3">
           <p className="text-sm font-medium">Create pipeline</p>
           <p className="text-xs text-text-muted-v4">
@@ -337,7 +343,7 @@ export function PipelinesConsole({ leaf }: { leaf?: string }) {
               </p>
               <p className="text-xs text-text-muted-v4">Last run: {formatWhen(selected.lastRunAt)}</p>
               {selected.lastError ? <p className="text-xs text-bad">{selected.lastError}</p> : null}
-              {(activeLeaf === 'objects' || activeLeaf === 'settings' || activeLeaf === 'overview') ? (
+              {(activeLeaf === 'sources' || activeLeaf === 'sinks' || activeLeaf === 'pipelines' || activeLeaf === 'objects' || activeLeaf === 'settings' || activeLeaf === 'overview') ? (
                 <div className="space-y-2">
                   <label className="grid gap-1 text-xs text-text-muted-v4">
                     Source type
@@ -392,9 +398,11 @@ export function PipelinesConsole({ leaf }: { leaf?: string }) {
                   </ConsoleBtn>
                 </div>
               ) : null}
-              <ConsoleBtn variant="primary" disabled={busy} onClick={() => void runSelected()}>
-                Run copy
-              </ConsoleBtn>
+              {activeLeaf === 'overview' || activeLeaf === 'runs' || activeLeaf === 'pipelines' || activeLeaf === 'objects' ? (
+                <ConsoleBtn variant="primary" disabled={busy} onClick={() => void runSelected()}>
+                  Run copy
+                </ConsoleBtn>
+              ) : null}
               <ConsoleBtn variant="danger" onClick={() => void remove(selected)}>
                 Delete pipeline
               </ConsoleBtn>
@@ -403,7 +411,7 @@ export function PipelinesConsole({ leaf }: { leaf?: string }) {
         </div>
       ) : null}
 
-      {activeLeaf === 'metrics' ? (
+      {activeLeaf === 'runs' || activeLeaf === 'metrics' ? (
         <div className="space-y-2">
           {events.length === 0 ? (
             <ConsoleEmpty title="No events yet" hint="Empty stays empty until this desk writes a change or a run finishes." />

@@ -11,7 +11,7 @@ function read(rel: string) {
 
 describe('portal desk leaf navigation', () => {
   it('keeps dedicated desk leaves on in-place hrefs', () => {
-    for (const id of ['waf', 'pages', 'workers'] as const) {
+    for (const id of ['waf', 'pages', 'workers', 'tunnels', 'connectors'] as const) {
       const service = catalogServiceById(id);
       expect(service, id).toBeTruthy();
       const leaves = leavesForService(service!);
@@ -33,7 +33,10 @@ describe('portal desk leaf navigation', () => {
     expect(deskLeavesForPath('/portal/cloud/waf')).toBeTruthy();
     expect(deskLeavesForPath('/portal/cloud/pages/deployments')).toBeTruthy();
     expect(deskLeavesForPath('/portal/cloud/workers/bindings')).toBeTruthy();
-    expect(deskLeavesForPath('/portal/marketplace/records')).toBeTruthy();
+    expect(deskLeavesForPath('/portal/cloud/tunnels/hostnames')).toBeTruthy();
+    expect(deskLeavesForPath('/portal/connectors/replicas')).toBeTruthy();
+    expect(activeDeskLeafId('/portal/cloud/tunnels/install', leavesForService(catalogServiceById('tunnels')!), null)).toBe('install');
+    expect(deskLeavesForPath('/portal/marketplace/installs')).toBeTruthy();
     expect(deskLeavesForPath('/portal/desk/gateway')).toBeNull();
     expect(deskLeavesForPath('/portal/domains')).toBeNull();
     expect(deskLeavesForPath('/portal/cloud/ai')).toBeNull();

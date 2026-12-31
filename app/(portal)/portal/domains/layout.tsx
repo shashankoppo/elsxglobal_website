@@ -6,7 +6,10 @@ import { ZONE_LEAVES } from '@/lib/portal/catalog-leaves';
 
 const DOMAIN_LEAVES = [
   { href: '/portal/domains', label: 'List' },
-  { href: '/portal/domains/records', label: 'Records' },
+  { href: '/portal/domains/domains', label: 'Domains' },
+  { href: '/portal/domains/lock', label: 'Lock and privacy' },
+  { href: '/portal/domains/nameservers', label: 'Nameservers' },
+  { href: '/portal/domains/transfer', label: 'Transfer' },
   { href: '/portal/domains/events', label: 'Events' },
   { href: '/portal/domains/settings', label: 'Settings' },
   { href: '/portal/domains/zone/overview', label: 'Zone' },

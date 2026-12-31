@@ -131,7 +131,7 @@ export function MembersConsole({ leaf }: { leaf?: string }) {
   }, [members, search]);
 
   if (!service) return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
-  if (leaf && !leaves.some((item) => item.id === leaf)) {
+  if (leaf && !leaves.some((item) => item.id === leaf) && !['records', 'events'].includes(leaf)) {
     return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
   }
 
@@ -312,7 +312,7 @@ export function MembersConsole({ leaf }: { leaf?: string }) {
         </ConsoleToolbar>
       ) : null}
 
-      {(activeLeaf === 'overview' || activeLeaf === 'records') && !loading ? (
+      {(activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'roster') && !loading ? (
         <div className="space-y-3">
           <form className="flex flex-wrap gap-2" onSubmit={(event) => void invite(event)}>
             <input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="teammate@example.com" disabled={!canInvite} />
@@ -407,7 +407,7 @@ export function MembersConsole({ leaf }: { leaf?: string }) {
         </div>
       ) : null}
 
-      {activeLeaf === 'events' && !loading ? (
+      {(activeLeaf === 'events' || activeLeaf === 'invites') && !loading ? (
         invites.length === 0 && members.filter((row) => row.status === 'pending').length === 0 ? (
           <ConsoleEmpty title="No pending invites" hint="Empty stays empty until an organization invite is waiting." />
         ) : (

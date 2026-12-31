@@ -230,7 +230,7 @@ export function AbuseNotificationsConsole({ leaf }: { leaf?: string }) {
     await load();
   }
 
-  const showCreate = activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'rules';
+  const showCreate = activeLeaf !== 'events' && activeLeaf !== 'logs' && activeLeaf !== 'settings';
   const showEvents = activeLeaf === 'events' || activeLeaf === 'logs' || Boolean(product.leafCopy[activeLeaf]?.fields.length === 0 && activeLeaf === 'events');
 
   return (

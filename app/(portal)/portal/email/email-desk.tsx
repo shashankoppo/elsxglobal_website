@@ -113,7 +113,9 @@ export function EmailRoutingDesk({ leaf = 'overview' }: { leaf?: string }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.18em] text-signal">Email routing</p>
-          <h1 className="text-2xl font-semibold text-text-primary-v4">{leaf === 'overview' ? 'Mailbox desk' : `Mailbox ${leaf}`}</h1>
+          <h1 className="text-2xl font-semibold text-text-primary-v4">
+            {leaf === 'overview' ? 'Mailbox desk' : leaf === 'mailboxes' || leaf === 'records' ? 'Mailboxes' : leaf === 'forwards' ? 'Forwards' : `Mailbox ${leaf}`}
+          </h1>
           <p className="mt-2 max-w-2xl text-sm text-text-secondary-v4">
             Create mailboxes and optional forwards after credentials and a domain exist. Passwords are not listed back.
             Help: <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>{CONTACT.email.support}</a>
@@ -148,6 +150,10 @@ export function EmailRoutingDesk({ leaf = 'overview' }: { leaf?: string }) {
       {message ? <p className="text-sm text-text-secondary-v4">{message}</p> : null}
       {loading ? <p className="text-sm text-text-muted-v4">Loading the email desk…</p> : null}
       {honesty ? <p className="rounded-xl border border-hairline bg-ink-surface p-4 text-sm text-text-secondary-v4">{honesty}</p> : null}
+
+      {!['overview', 'mailboxes', 'forwards', 'settings', 'records', 'events'].includes(leaf) ? (
+        <p className="text-sm text-text-secondary-v4">That email leaf is not on this desk. Use Overview, Mailboxes, Forwards, or Settings.</p>
+      ) : null}
 
       {leaf === 'events' ? (
         <section className="rounded-2xl border border-hairline overflow-hidden">
@@ -193,7 +199,7 @@ export function EmailRoutingDesk({ leaf = 'overview' }: { leaf?: string }) {
         </section>
       ) : null}
 
-      {(leaf === 'overview' || leaf === 'records' || leaf === 'settings') ? (
+      {(leaf === 'overview' || leaf === 'mailboxes' || leaf === 'records' || leaf === 'settings') ? (
         <section className="grid gap-3 md:grid-cols-4">
           {workflow.map((step, index) => (
             <article key={step} className="rounded-2xl border border-hairline p-4">
@@ -204,7 +210,7 @@ export function EmailRoutingDesk({ leaf = 'overview' }: { leaf?: string }) {
         </section>
       ) : null}
 
-      {(leaf === 'overview' || leaf === 'records') ? (
+      {(leaf === 'overview' || leaf === 'mailboxes' || leaf === 'records') ? (
         <section className="rounded-2xl border border-hairline p-5 space-y-4">
           <h2 className="text-lg font-semibold">Create a mailbox</h2>
           {loading ? null : services.length === 0 ? (
@@ -267,7 +273,7 @@ export function EmailRoutingDesk({ leaf = 'overview' }: { leaf?: string }) {
         </section>
       ) : null}
 
-      {(leaf === 'overview' || leaf === 'settings') ? (
+      {(leaf === 'overview' || leaf === 'forwards' || leaf === 'settings') ? (
         <section className="rounded-2xl border border-hairline p-5 space-y-4">
           <h2 className="text-lg font-semibold">Create a forward-only mailbox</h2>
           <p className="text-sm text-text-secondary-v4">
@@ -307,7 +313,7 @@ export function EmailRoutingDesk({ leaf = 'overview' }: { leaf?: string }) {
         </section>
       ) : null}
 
-      {leaf !== 'events' ? (
+      {leaf !== 'events' && ['overview', 'mailboxes', 'forwards', 'settings', 'records'].includes(leaf) ? (
         <section className="rounded-2xl border border-hairline overflow-hidden">
           <div className="flex items-center gap-2 border-b border-hairline px-5 py-3">
             <Mail className="h-4 w-4 text-signal" />

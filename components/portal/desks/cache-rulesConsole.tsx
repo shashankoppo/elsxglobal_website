@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { apiErrorMessage, extractDeskRows, type DeskRow } from '@/lib/portal/desk-contract';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { leavesForService } from '@/lib/portal/catalog-leaves';
@@ -22,7 +23,7 @@ const KIND = 'cache-rules';
 const PATH = '/portal/desk/cache-rules';
 const inputClass = 'h-8 w-full rounded border border-hairline bg-background px-2 text-sm text-text-primary-v4';
 
-type CdnPolicyOption = { id: string; name: string; status: string; originUrl: string };
+type CachePolicyOption = { id: string; name: string; status: string; originUrl: string };
 type ProbeResult = {
   url: string;
   firstStatus: number;
@@ -69,10 +70,12 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
   const activeLeaf = leaf || (tail === KIND ? 'overview' : tail);
 
   const [rows, setRows] = useState<DeskRow[]>([]);
-  const [policies, setPolicies] = useState<CdnPolicyOption[]>([]);
+  const [policies, setPolicies] = useState<CachePolicyOption[]>([]);
   const [policyNote, setPolicyNote] = useState<string | null>(null);
   const [events, setEvents] = useState<DeskEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [hasData, setHasData] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -108,7 +111,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
       const cdnJson = await cdnRes.json().catch(() => null);
       if (!cdnRes.ok) {
         setPolicies([]);
-        setPolicyNote(apiErrorMessage(cdnJson, 'CDN policies could not be listed. Type a stored policy name to probe /c/.'));
+        setPolicyNote(apiErrorMessage(cdnJson, 'Cache policies could not be listed. Type a stored policy name to probe /c/.'));
         return;
       }
       const listed = extractDeskRows(cdnJson).map((row) => ({
@@ -118,11 +121,11 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
         originUrl: meta(row, 'originUrl') || meta(row, 'origin_url'),
       }));
       setPolicies(listed);
-      setPolicyNote(listed.length ? null : 'No CDN policy is stored yet. Cache answers at /c/<policy>/ after a policy exists.');
+      setPolicyNote(listed.length ? null : 'No cache policy is stored yet. Cache answers at /c/<policy>/ after a policy exists.');
       setProbePolicy((prev) => prev || listed[0]?.name || '');
     } catch {
       setPolicies([]);
-      setPolicyNote('CDN policy list timed out or is unavailable. Type a stored policy name to probe /c/.');
+      setPolicyNote('Cache policy list timed out or is unavailable. Type a stored policy name to probe /c/.');
     } finally {
       window.clearTimeout(timer);
     }
@@ -130,8 +133,8 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
 
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
-    setLoading(true);
-    setError(null);
+    if (hasData) setRefreshing(true);
+    else setLoading(true);
     try {
       const catalogRes = await timedFetch(`/api/portal/catalog?kind=${encodeURIComponent(KIND)}`, {
         cache: 'no-store',
@@ -140,22 +143,25 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
       const json = await catalogRes.json().catch(() => null);
       if (seq !== loadSeq.current) return;
       if (!catalogRes.ok) {
-        setRows([]);
         setError(apiErrorMessage(json, 'Cache rules could not be loaded.'));
         return;
       }
       const next = extractDeskRows(json);
       setRows(next);
       setSelectedId((prev) => (prev && next.some((row) => row.id === prev) ? prev : next[0]?.id || null));
+      setError(null);
+      setHasData(true);
       void loadPolicies();
     } catch {
       if (seq !== loadSeq.current) return;
-      setRows([]);
       setError('Cache rules could not be loaded.');
     } finally {
-      if (seq === loadSeq.current) setLoading(false);
+      if (seq === loadSeq.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [loadPolicies]);
+  }, [hasData, loadPolicies]);
 
   const { live } = useDeskSync({ path: PATH, onRemoteChange: () => void load() });
   useEffect(() => {
@@ -307,7 +313,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
     if (!selected) return;
     if (await post({ id: selected.id, action: 'purge' })) {
       setPurgeConfirm(false);
-      setNotice('In-process origin cache purged for CDN policies on this account. The next /c/ GET is a MISS unless bypass is on.');
+      setNotice('In-process origin cache purged for cache policies on this account. The next /c/ GET is a MISS unless bypass is on.');
     }
   }
 
@@ -350,7 +356,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
   async function runProbe() {
     const policy = probePolicy.trim();
     if (!policy) {
-      setError('Enter a stored CDN policy name to probe /c/<policy>/.');
+      setError('Enter a stored cache policy name to probe /c/<policy>/.');
       return;
     }
     const path = probePath.trim() || '/';
@@ -522,7 +528,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
       </p>
       <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <label className="text-xs text-text-muted-v4">
-          CDN policy
+          Cache policy
           {policies.length ? (
             <select className={inputClass} value={probePolicy} onChange={(event) => setProbePolicy(event.target.value)}>
               {policies.map((policy) => (
@@ -583,50 +589,47 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
       />
       <ProviderStatusBanner
         connected={false}
-        provider="edge-cdn"
-        detail="Matching rules set TTL or bypass on /c/<policy>/ origin cache on this deployment. A global PoP fleet is not attached."
+        provider="cache-origin"
+        detail="Matching rules set TTL or bypass on /c/<policy>/ origin cache on this deployment. A PoP map stays unpublished."
       />
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <HonestMeter label="Rules" value={loading ? null : rows.length} />
-        <HonestMeter label="Active rules" value={loading ? null : enabledCount} />
-        <HonestMeter label="Bypass rules" value={loading ? null : bypassCount} />
+        <HonestMeter label="Rules" value={hasData ? rows.length : null} />
+        <HonestMeter label="Active rules" value={hasData ? enabledCount : null} />
+        <HonestMeter label="Bypass rules" value={hasData ? bypassCount : null} />
         <HonestMeter label="Cache hit rate" value={null} />
         <HonestMeter label="PoPs" value={null} />
         <HonestMeter label="Bandwidth" value={null} unavailable="Unmetered" />
-        <HonestMeter label="CDN policies" value={loading ? null : policies.length} />
-        <HonestMeter label="Last purge" value={loading ? null : lastPurge || null} unavailable="Not recorded" />
+        <HonestMeter label="Cache policies" value={hasData ? policies.length : null} />
+        <HonestMeter label="Last purge" value={hasData ? lastPurge || null : null} unavailable="Not recorded" />
       </div>
       <p className="text-xs text-text-muted-v4">
-        Single-deployment origin note: /c/&lt;policy&gt;/ caches the stored origin on the CDN desk. Inventory cacheHitRate is null and pops is
-        null. A global PoP map is not published.
+        Single-deployment origin note: /c/&lt;policy&gt;/ caches the stored origin on the Cache desk. Inventory cacheHitRate is null and pops is
+        null. A PoP map stays unpublished.
       </p>
       <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
       <p className="text-xs text-text-muted-v4">
         Live sync {live ? 'connected' : 'reconnecting'} · GET /api/portal/catalog?kind=cache-rules
       </p>
-      {error ? (
-        <div className="rounded border border-hairline p-3">
-          <p className="text-sm text-bad">{error}</p>
-          <div className="mt-2">
-            <ConsoleBtn disabled={loading || busy} onClick={() => void load()}>
-              Retry
-            </ConsoleBtn>
-          </div>
-        </div>
-      ) : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading cache rules…</p> : null}
+      {loading && !hasData ? <p className="text-sm text-text-muted-v4">Loading cache rules…</p> : null}
+      {loading && !hasData ? <LeafLoadingPanel label="Cache rules" /> : null}
+      {refreshing ? <p className="text-xs text-text-muted-v4">Refreshing cache rules…</p> : null}
 
-      {!loading && !(error && rows.length === 0) && activeLeaf === 'overview' ? (
+      {hasData && !(error && rows.length === 0) && activeLeaf === 'overview' ? (
         <div className="space-y-3">
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-4">
             <Link href={`${PATH}/rules`} className="rounded border border-hairline p-3 text-sm">
               Configure rules
               <p className="mt-1 text-xs text-text-muted-v4">Create, edit, enable, disable, and delete path rules.</p>
             </Link>
+            <Link href={`${PATH}/match`} className="rounded border border-hairline p-3 text-sm">
+              Path match
+              <p className="mt-1 text-xs text-text-muted-v4">Edit hostname and path match for a saved rule.</p>
+            </Link>
             <Link href={`${PATH}/purge`} className="rounded border border-hairline p-3 text-sm">
               Purge origin cache
-              <p className="mt-1 text-xs text-text-muted-v4">Drop the in-process cache for CDN policies on this account.</p>
+              <p className="mt-1 text-xs text-text-muted-v4">Drop the in-process cache for cache policies on this account.</p>
             </Link>
             <Link href={`${PATH}/settings`} className="rounded border border-hairline p-3 text-sm">
               Rule settings
@@ -636,7 +639,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
           {rows.length === 0 ? (
             <ConsoleEmpty
               title="No cache rules"
-              hint="Create a path match and TTL. Empty is not a live cache with a zero hit rate. Unmatched /c/ paths use the CDN policy TTL."
+              hint="Create a path match and TTL. Empty is not a live cache with a zero hit rate. Unmatched /c/ paths use the cache policy TTL."
               action={
                 <Link href={`${PATH}/rules`} className="text-sm underline">
                   Create the first rule
@@ -650,7 +653,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
         </div>
       ) : null}
 
-      {!loading && !(error && rows.length === 0) && activeLeaf === 'rules' ? (
+      {hasData && !(error && rows.length === 0) && (activeLeaf === 'rules' || activeLeaf === 'match') ? (
         <div className="space-y-3">
           {createForm}
           <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter cache rules" />
@@ -665,12 +668,12 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
         </div>
       ) : null}
 
-      {!loading && !(error && rows.length === 0) && activeLeaf === 'purge' ? (
+      {hasData && !(error && rows.length === 0) && activeLeaf === 'purge' ? (
         <div className="space-y-3">
           <div className="space-y-2 rounded border border-hairline p-3">
             <p className="text-sm font-medium">Purge in-process origin cache</p>
             <p className="text-xs text-text-muted-v4">
-              Purge drops cached /c/ responses for CDN policies on this account. It does not purge a global PoP fleet. Bypass rules still skip
+              Purge drops cached /c/ responses for cache policies on this account. A PoP map is not attached. Bypass rules still skip
               cache after purge.
             </p>
             {rows.length === 0 ? (
@@ -737,7 +740,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
         </div>
       ) : null}
 
-      {!loading && !(error && rows.length === 0) && activeLeaf === 'settings' ? (
+      {hasData && !(error && rows.length === 0) && activeLeaf === 'settings' ? (
         <div className="space-y-3">
           <div className="space-y-2 rounded border border-hairline p-3">
             <p className="text-sm font-medium">Evaluation on this deployment</p>
@@ -745,7 +748,7 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
               <li>Disabled rules are ignored.</li>
               <li>Lower priority numbers win. Equal priority prefers the longer path match.</li>
               <li>An empty hostname matches every host that reaches /c/ on this deployment.</li>
-              <li>Unmatched paths use the CDN policy TTL. That default is stored on the CDN desk, not here.</li>
+              <li>Unmatched paths use the cache policy TTL. That default is stored on the Cache desk, not here.</li>
               <li>Cache hit rate, PoP count, and bandwidth stay unpublished.</li>
             </ul>
           </div>
@@ -784,8 +787,8 @@ export function CacheRulesConsole({ leaf }: { leaf?: string } = {}) {
         </div>
       ) : null}
 
-      {!loading && !(error && rows.length === 0) && !['overview', 'rules', 'purge', 'settings'].includes(activeLeaf) ? (
-        <ConsoleEmpty title="Unknown cache-rules leaf" hint="Open List, Configure, Purge, or Settings." />
+      {hasData && !(error && rows.length === 0) && !['overview', 'rules', 'match', 'purge', 'settings'].includes(activeLeaf) ? (
+        <ConsoleEmpty title="Unknown cache-rules leaf" hint="Open Overview, Rules, Match, Purge, or Settings." />
       ) : null}
     </div>
   );

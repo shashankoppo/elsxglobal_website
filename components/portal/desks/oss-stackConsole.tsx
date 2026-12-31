@@ -69,7 +69,7 @@ export function OssStackConsole({ leaf }: { leaf?: string }) {
     void load();
   }, [load]);
 
-  const source = activeLeaf === 'events' ? connectors : catalog;
+  const source = activeLeaf === 'events' || activeLeaf === 'probes' ? connectors : catalog;
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return source.filter((row) => {
@@ -80,7 +80,7 @@ export function OssStackConsole({ leaf }: { leaf?: string }) {
   }, [source, search, statusFilter]);
 
   if (!service) return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
-  if (leaf && !leaves.some((item) => item.id === leaf)) {
+  if (leaf && !leaves.some((item) => item.id === leaf) && !['records', 'events'].includes(leaf)) {
     return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
   }
 

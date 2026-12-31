@@ -8,6 +8,7 @@ import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { CONTACT } from '@/lib/contact';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import {
   actionComputeCatalog,
   checkDurableObjectAlarm,
@@ -25,7 +26,7 @@ import {
 
 const KIND = 'durable-objects' as const;
 const HONESTY =
-  'Named object classes with per-account key/value state on this deployment. There is no isolate fleet. Alarms are stored times; this desk can compare them, it does not run a timer process.';
+  'Named object classes with per-account key/value state on this deployment. Alarms are stored times; this desk can compare them, it does not run a timer process.';
 
 export function DurableObjectsConsole({ leaf = 'overview' }: { leaf?: string }) {
   const service = catalogServiceById(KIND);
@@ -260,7 +261,7 @@ export function DurableObjectsConsole({ leaf = 'overview' }: { leaf?: string }) 
       />
       <ProviderStatusBanner
         connected={false}
-        provider="Isolate fleet"
+        provider="Account object state"
         detail="Key/value state for each class is stored and read on this deployment. A dedicated object runtime is not attached."
       />
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -269,14 +270,15 @@ export function DurableObjectsConsole({ leaf = 'overview' }: { leaf?: string }) 
         <HonestMeter label="Stored keys" value={entries.length} />
         <HonestMeter label="Live request rate" value={null} />
       </div>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading Durable Objects…</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Durable Objects" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing Durable Objects…</p> : null}
       <p className="text-[11px] text-text-muted-v4">
         Live sync {live ? 'connected' : 'reconnecting'} · Help {CONTACT.email.support}
       </p>
 
-      {(leaf === 'overview' || leaf === 'classes' || leaf === 'settings') && !loading ? (
+      {(leaf === 'overview' || leaf === 'classes' || leaf === 'settings') ? (
         <section className="rounded border border-hairline p-4 space-y-3">
           <h2 className="text-sm font-semibold">Record an object class</h2>
           <div className="grid gap-2 md:grid-cols-3">
@@ -304,7 +306,7 @@ export function DurableObjectsConsole({ leaf = 'overview' }: { leaf?: string }) 
         <ConsoleEmpty title="No object classes" hint="Record a class name to store it on this account." />
       ) : null}
 
-      {!loading && filtered.length > 0 ? (
+      {filtered.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
           <div className="overflow-x-auto rounded border border-hairline">
             <table className="w-full text-left text-sm">

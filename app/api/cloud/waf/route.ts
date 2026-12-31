@@ -29,6 +29,7 @@ import {
   mapPolicy,
   meterCopy,
 } from '@/lib/waf/inventory';
+import { customRulesFromMetadata } from '@/lib/waf/customRules';
 
 type GatewayOptions = {
   confirmationToken?: string;
@@ -200,6 +201,7 @@ async function deskPost(req: NextRequest) {
         userAgent: String(body.userAgent || ''),
         body: String(body.body || ''),
         mode,
+        customRules: customRulesFromMetadata((existing as { metadata?: unknown }).metadata),
       });
       const status = String((existing as { status?: string }).status || 'draft');
       return ok({
@@ -290,11 +292,52 @@ async function deskPost(req: NextRequest) {
           ruleset: body.ruleset,
           targetDomain: body.target_domain !== undefined ? body.target_domain : body.targetDomain,
           status: body.status,
+          customRules: body.customRules,
+          saveCustomRule: body.rule,
+          deleteCustomRuleId: body.ruleId,
         });
         return ok({
           status: 'executed',
           policy: mapPolicy(policy as Record<string, unknown>),
           message: 'The WAF policy was updated. Active policies inspect /c/ and /w/ on this deployment.',
+          gateway: gateway.result,
+        });
+      } catch (error) {
+        return policyError(error);
+      }
+    }
+
+    if (action === 'save_custom_rule' || action === 'delete_custom_rule') {
+      const id = String(body.id || body.policyId || '');
+      if (!id) return err('BAD_REQUEST', 'Policy ID is required to change a custom rule.', { status: 400 });
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const existing = await getWafPolicy(supabase, user.id, id, ownerIds);
+      if (!existing) return err('NOT_FOUND', 'WAF policy not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(existing.user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+      const policyOwnerId = String(existing.user_id || user.id);
+
+      const gateway = await gatewayOrContinue(
+        user.id,
+        'update',
+        `network://waf/policies/${id}`,
+        { id, action },
+        options,
+      );
+      if ('pending' in gateway && gateway.pending) return gateway.pending;
+
+      try {
+        const policy = await updateWafPolicy(supabase, policyOwnerId, id, {
+          saveCustomRule: action === 'save_custom_rule' ? body.rule || body : undefined,
+          deleteCustomRuleId: action === 'delete_custom_rule' ? body.ruleId : undefined,
+        });
+        return ok({
+          status: 'executed',
+          policy: mapPolicy(policy as Record<string, unknown>),
+          message:
+            action === 'delete_custom_rule'
+              ? 'The custom rule was removed. Active policies inspect /c/ and /w/ on this deployment.'
+              : 'The custom rule was stored. Active policies inspect /c/ and /w/ on this deployment.',
           gateway: gateway.result,
         });
       } catch (error) {

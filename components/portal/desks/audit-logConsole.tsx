@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { apiErrorMessage } from '@/lib/portal/desk-contract';
@@ -42,12 +43,14 @@ export function AuditLogConsole({ leaf }: { leaf?: string }) {
   const service = catalogServiceById(KIND);
   const leaves = service ? leavesForService(service) : [];
   const activeLeaf = leaf || 'overview';
+  const knownLeaf = activeLeaf === 'overview' || leaves.some((item) => item.id === activeLeaf);
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
   const [connected, setConnected] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,6 +98,7 @@ export function AuditLogConsole({ leaf }: { leaf?: string }) {
         })
         .sort((a, b) => b.created_at.localeCompare(a.created_at));
       setRows(next);
+      setSelectedId((prev) => (prev && next.some((row) => row.id === prev) ? prev : next[0]?.id || null));
     }
     setLoading(false);
   }, []);
@@ -109,16 +113,20 @@ export function AuditLogConsole({ leaf }: { leaf?: string }) {
     const q = search.trim().toLowerCase();
     return rows.filter((row) => {
       if (sourceFilter && row.source !== sourceFilter) return false;
+      if (activeLeaf === 'events' && row.source === 'catalog-row') return false;
       if (!q) return true;
       return `${row.actor} ${row.action} ${row.detail} ${row.kind} ${row.source}`.toLowerCase().includes(q);
     });
-  }, [rows, search, sourceFilter]);
+  }, [rows, search, sourceFilter, activeLeaf]);
+
+  const selected = filtered.find((row) => row.id === selectedId) || filtered[0] || null;
+  const initialLoading = loading && rows.length === 0 && !error;
 
   if (!service) {
     return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
   }
-  if (leaf && !leaves.some((item) => item.id === leaf)) {
-    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
+  if (!knownLeaf) {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on Audit log. Use the desk tabs to open a listed leaf." />;
   }
 
   return (
@@ -131,7 +139,11 @@ export function AuditLogConsole({ leaf }: { leaf?: string }) {
           { href: '/portal/hub/settings', label: 'Settings' },
           { label: service.label },
         ]}
-        actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>}
+        actions={
+          <ConsoleBtn onClick={() => void load()} disabled={loading}>
+            Refresh
+          </ConsoleBtn>
+        }
       />
       <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
       <ProviderStatusBanner
@@ -140,54 +152,84 @@ export function AuditLogConsole({ leaf }: { leaf?: string }) {
         detail={connected ? 'Recent catalog and bus events are loaded for this account.' : 'Activity feed is unavailable. Catalog audit rows are used when present.'}
       />
       <div className="grid gap-2 sm:grid-cols-3">
-        <HonestMeter label="Rows" value={loading ? null : rows.length} />
-        <HonestMeter label="Catalog" value={loading ? null : rows.filter((row) => row.source !== 'bus').length} />
-        <HonestMeter label="Bus" value={loading ? null : rows.filter((row) => row.source === 'bus').length} />
+        <HonestMeter label="Rows" value={loading && rows.length === 0 ? null : rows.length} />
+        <HonestMeter label="Catalog" value={loading && rows.length === 0 ? null : rows.filter((row) => row.source !== 'bus').length} />
+        <HonestMeter label="Bus" value={loading && rows.length === 0 ? null : rows.filter((row) => row.source === 'bus').length} />
       </div>
       <p className="text-xs text-text-muted-v4">
-        Live sync {live ? 'connected' : 'reconnecting'}. This desk is read-only. Empty stays empty.
+        Live sync {live ? 'connected' : 'reconnecting'}. This desk is read-only. Empty stays empty. Creating or deleting audit rows is unavailable here.
       </p>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading audit rows…</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
+      {initialLoading ? <LeafLoadingPanel label={`Audit log · ${leaves.find((item) => item.id === activeLeaf)?.label || activeLeaf}`} /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing audit rows…</p> : null}
 
-      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search audit rows">
-        <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} className={inputClass} aria-label="Filter source">
-          <option value="">All sources</option>
-          <option value="catalog">catalog</option>
-          <option value="bus">bus</option>
-          <option value="catalog-row">catalog-row</option>
-        </select>
-      </ConsoleToolbar>
-
-      {!loading && filtered.length === 0 ? (
-        <ConsoleEmpty title="No audit rows" hint="Empty stays empty until a desk write or lifecycle event is recorded." />
+      {!initialLoading && activeLeaf === 'settings' ? (
+        <div className="space-y-2 rounded border border-hairline p-3">
+          <p className="text-sm font-medium">Audit settings</p>
+          <p className="text-xs text-text-muted-v4">
+            This desk has no retention, export, or redaction controls. History is read-only. Use enterprise audit export only if that desk is on this account.
+          </p>
+        </div>
       ) : null}
 
-      {!loading && filtered.length > 0 ? (
-        <div className="overflow-x-auto rounded border border-hairline">
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-text-muted-v4">
-              <tr>
-                <th className="p-2">When</th>
-                <th className="p-2">Actor</th>
-                <th className="p-2">Action</th>
-                <th className="p-2">Kind</th>
-                <th className="p-2">Detail</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((row) => (
-                <tr key={row.id} className="border-t border-hairline">
-                  <td className="p-2 text-text-muted-v4">{row.created_at || '—'}</td>
-                  <td className="p-2">{row.actor}</td>
-                  <td className="p-2">{row.action}</td>
-                  <td className="p-2">{row.kind}</td>
-                  <td className="p-2 text-text-muted-v4">{row.detail || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {!initialLoading && activeLeaf !== 'settings' ? (
+        <>
+          <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder={activeLeaf === 'events' ? 'Search events' : 'Search audit rows'}>
+            <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} className={inputClass} aria-label="Filter source">
+              <option value="">All sources</option>
+              <option value="catalog">catalog</option>
+              <option value="bus">bus</option>
+              <option value="catalog-row">catalog-row</option>
+            </select>
+          </ConsoleToolbar>
+
+          {!loading && filtered.length === 0 ? (
+            <ConsoleEmpty
+              title={activeLeaf === 'events' ? 'No audit events' : 'No audit rows'}
+              hint="Empty stays empty until a desk write or lifecycle event is recorded."
+            />
+          ) : null}
+
+          {filtered.length > 0 ? (
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(16rem,22rem)]">
+              <div className="overflow-x-auto rounded border border-hairline">
+                <table className="w-full text-left text-sm">
+                  <thead className="text-xs text-text-muted-v4">
+                    <tr>
+                      <th className="p-2">When</th>
+                      <th className="p-2">Actor</th>
+                      <th className="p-2">Action</th>
+                      <th className="p-2">Kind</th>
+                      {activeLeaf === 'overview' ? <th className="p-2">Detail</th> : null}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((row) => (
+                      <tr key={row.id} className="border-t border-hairline cursor-pointer" onClick={() => setSelectedId(row.id)}>
+                        <td className="p-2 text-text-muted-v4">{row.created_at || '—'}</td>
+                        <td className="p-2">{row.actor}</td>
+                        <td className="p-2">{row.action}</td>
+                        <td className="p-2">{row.kind}</td>
+                        {activeLeaf === 'overview' ? <td className="p-2 text-text-muted-v4">{row.detail || '—'}</td> : null}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {selected ? (
+                <div className="space-y-2 rounded border border-hairline p-3">
+                  <p className="text-sm font-medium">{selected.action}</p>
+                  <p className="text-xs text-text-muted-v4">
+                    {selected.actor} · {selected.kind} · {selected.source}
+                  </p>
+                  <p className="text-xs text-text-muted-v4">{selected.created_at || 'Time unavailable'}</p>
+                  <p className="text-sm">{selected.detail || 'No detail stored.'}</p>
+                  <p className="text-xs text-text-muted-v4">This row cannot be edited or deleted from the audit desk.</p>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </>
       ) : null}
     </div>
   );

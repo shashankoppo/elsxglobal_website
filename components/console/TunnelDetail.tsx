@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { ConnectorSetup } from '@/components/console/ConnectorSetup';
@@ -43,7 +43,7 @@ type Detail = {
   apps: Array<{ id: string; name: string; kind: string }>;
 };
 
-type Tab = 'overview' | 'hostnames' | 'private' | 'connectors' | 'access' | 'setup' | 'activity';
+export type TunnelDetailTab = 'overview' | 'hostnames' | 'private' | 'connectors' | 'access' | 'setup' | 'activity';
 
 export function TunnelDetail({
   id,
@@ -52,6 +52,8 @@ export function TunnelDetail({
   protocol,
   token,
   onChanged,
+  initialTab,
+  hideTabs = false,
 }: {
   id: string;
   name: string;
@@ -59,34 +61,51 @@ export function TunnelDetail({
   protocol: string;
   token?: string;
   onChanged: () => void;
+  initialTab?: TunnelDetailTab;
+  hideTabs?: boolean;
 }) {
   const [data, setData] = useState<Detail | null>(null);
-  const [tab, setTab] = useState<Tab>(token ? 'setup' : 'overview');
+  const [tab, setTab] = useState<TunnelDetailTab>(token ? 'setup' : initialTab || 'overview');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [routes, setRoutes] = useState<TunnelRoute[]>([]);
   const [form, setForm] = useState({ description: '', target, protocol });
   const [clientKey, setClientKey] = useState('');
+  const routesDirty = useRef(false);
+  const formDirty = useRef(false);
 
-  const apply = useCallback((next: Detail) => {
+  const apply = useCallback((next: Detail, opts?: { forceRoutes?: boolean }) => {
     setData(next);
-    setRoutes(next.tunnel.routes);
+    if (opts?.forceRoutes || !routesDirty.current) setRoutes(next.tunnel.routes);
   }, []);
+
+  const editRoutes = (next: TunnelRoute[]) => {
+    routesDirty.current = true;
+    setRoutes(next);
+  };
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/portal/tunnel-desk?id=${id}`);
     const json = await res.json().catch(() => ({}));
     if (!res.ok) return setError(deskError(json, 'Tunnel details could not be loaded.'));
     apply(json.data);
-    setForm((f) => ({ ...f, description: json.data.tunnel.description }));
-  }, [id, apply]);
+    if (!formDirty.current) {
+      setForm({
+        description: json.data.tunnel.description,
+        target: json.data.tunnel.target || target,
+        protocol: json.data.tunnel.protocol || protocol,
+      });
+    }
+  }, [id, apply, target, protocol]);
 
   useEffect(() => {
     setData(null);
     setClientKey('');
     setError('');
     setNotice('');
+    routesDirty.current = false;
+    formDirty.current = false;
     setForm({ description: '', target, protocol });
     void load();
     const timer = window.setInterval(() => { void load(); }, 5000);
@@ -96,7 +115,8 @@ export function TunnelDetail({
 
   useEffect(() => {
     if (token) setTab('setup');
-  }, [token]);
+    else if (initialTab) setTab(initialTab);
+  }, [token, initialTab]);
 
   const act = async (action: string, payload: Record<string, unknown>, message: string) => {
     setBusy(true);
@@ -110,7 +130,9 @@ export function TunnelDetail({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(deskError(json, 'The tunnel change was not saved.'));
-      apply(json.data);
+      if (action === 'routes') routesDirty.current = false;
+      if (action === 'update') formDirty.current = false;
+      apply(json.data, { forceRoutes: action === 'routes' });
       if (json.data.clientKey) setClientKey(json.data.clientKey);
       setNotice(message);
       onChanged();
@@ -133,25 +155,27 @@ export function TunnelDetail({
   const replicas = t.replicas || [];
 
   const saveRoutes = (next: TunnelRoute[]) => {
-    setRoutes(next);
+    editRoutes(next);
     void act('routes', { routes: next }, 'Routes saved.');
   };
 
   return (
     <div className="space-y-4">
-      <ConsoleTabs
-        items={(
-          [
-            ['overview', 'Overview'],
-            ['hostnames', `Public hostnames (${publicRoutes.length + 1})`],
-            ['private', `Private routes (${privateRoutes.length})`],
-            ['connectors', `Connectors (${replicas.length || t.live.replicas || 0})`],
-            ['access', 'Access'],
-            ['setup', 'Install'],
-            ['activity', 'Logs'],
-          ] as Array<[Tab, string]>
-        ).map(([key, label]) => ({ label, active: tab === key, onClick: () => setTab(key) }))}
-      />
+      {hideTabs ? null : (
+        <ConsoleTabs
+          items={(
+            [
+              ['overview', 'Overview'],
+              ['hostnames', `Public hostnames (${publicRoutes.length + 1})`],
+              ['private', `Private routes (${privateRoutes.length})`],
+              ['connectors', `Connectors (${replicas.length || t.live.replicas || 0})`],
+              ['access', 'Access'],
+              ['setup', 'Install'],
+              ['activity', 'Logs'],
+            ] as Array<[TunnelDetailTab, string]>
+          ).map(([key, label]) => ({ label, active: tab === key, onClick: () => setTab(key) }))}
+        />
+      )}
       {error ? <DeskNotice tone="error">{error}</DeskNotice> : null}
       {notice ? <DeskNotice tone="ok">{notice}</DeskNotice> : null}
 
@@ -188,16 +212,16 @@ export function TunnelDetail({
           ) : null}
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void act('update', form, 'Tunnel settings saved.'); }}>
             <DeskField label="Local target">
-              <input className={deskInput} value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} />
+              <input className={deskInput} value={form.target} onChange={(e) => { formDirty.current = true; setForm({ ...form, target: e.target.value }); }} />
             </DeskField>
             <DeskField label="Protocol">
-              <select className={deskInput} value={form.protocol} onChange={(e) => setForm({ ...form, protocol: e.target.value })}>
+              <select className={deskInput} value={form.protocol} onChange={(e) => { formDirty.current = true; setForm({ ...form, protocol: e.target.value }); }}>
                 {['http', 'https', 'tcp', 'udp'].map((p) => <option key={p}>{p}</option>)}
               </select>
             </DeskField>
             <div className="sm:col-span-2">
               <DeskField label="Description">
-                <input className={deskInput} value={form.description} maxLength={200} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                <input className={deskInput} value={form.description} maxLength={200} onChange={(e) => { formDirty.current = true; setForm({ ...form, description: e.target.value }); }} />
               </DeskField>
             </div>
             <div className="flex flex-wrap gap-2 sm:col-span-2">
@@ -224,16 +248,16 @@ export function TunnelDetail({
             const i = routes.findIndex((x) => x.name === r.name);
             return (
               <div key={r.name || i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.2fr_80px_1fr_auto] items-end">
-                <DeskField label="Name"><input className={deskInput} value={r.name} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, name: e.target.value.toLowerCase() } : x)))} /></DeskField>
-                <DeskField label="Host"><input className={deskInput} value={r.host} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, host: e.target.value } : x)))} /></DeskField>
-                <DeskField label="Port"><input className={deskInput} inputMode="numeric" value={r.port || ''} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, port: Number(e.target.value.replace(/\D/g, '')) } : x)))} /></DeskField>
-                <DeskField label="Path"><input className={deskInput} value={r.path || ''} placeholder="/api" onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, path: e.target.value } : x)))} /></DeskField>
-                <ConsoleBtn aria-label={`Remove hostname ${r.name}`} onClick={() => setRoutes(routes.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></ConsoleBtn>
+                <DeskField label="Name"><input className={deskInput} value={r.name} onChange={(e) => editRoutes(routes.map((x, j) => (j === i ? { ...x, name: e.target.value.toLowerCase() } : x)))} /></DeskField>
+                <DeskField label="Host"><input className={deskInput} value={r.host} onChange={(e) => editRoutes(routes.map((x, j) => (j === i ? { ...x, host: e.target.value } : x)))} /></DeskField>
+                <DeskField label="Port"><input className={deskInput} inputMode="numeric" value={r.port || ''} onChange={(e) => editRoutes(routes.map((x, j) => (j === i ? { ...x, port: Number(e.target.value.replace(/\D/g, '')) } : x)))} /></DeskField>
+                <DeskField label="Path"><input className={deskInput} value={r.path || ''} placeholder="/api" onChange={(e) => editRoutes(routes.map((x, j) => (j === i ? { ...x, path: e.target.value } : x)))} /></DeskField>
+                <ConsoleBtn aria-label={`Remove hostname ${r.name}`} onClick={() => editRoutes(routes.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></ConsoleBtn>
               </div>
             );
           })}
           <div className="flex flex-wrap gap-2">
-            <ConsoleBtn onClick={() => setRoutes([...routes, { name: '', host: '127.0.0.1', port: 0, path: '/app' }])}><Plus className="h-3.5 w-3.5" /> Add public hostname</ConsoleBtn>
+            <ConsoleBtn onClick={() => editRoutes([...routes, { name: '', host: '127.0.0.1', port: 0, path: '/app' }])}><Plus className="h-3.5 w-3.5" /> Add public hostname</ConsoleBtn>
             <ConsoleBtn variant="primary" disabled={busy} onClick={() => void act('routes', { routes }, 'Public hostnames saved.')}>Save hostnames</ConsoleBtn>
           </div>
         </div>
@@ -246,17 +270,17 @@ export function TunnelDetail({
             const i = routes.findIndex((x) => x.name === r.name);
             return (
               <div key={r.name || i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.2fr_80px_auto] items-end">
-                <DeskField label="Name"><input className={deskInput} value={r.name} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, name: e.target.value.toLowerCase() } : x)))} /></DeskField>
-                <DeskField label="Host"><input className={deskInput} value={r.host} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, host: e.target.value } : x)))} /></DeskField>
-                <DeskField label="Port"><input className={deskInput} inputMode="numeric" value={r.port || ''} onChange={(e) => setRoutes(routes.map((x, j) => (j === i ? { ...x, port: Number(e.target.value.replace(/\D/g, '')) } : x)))} /></DeskField>
-                <ConsoleBtn aria-label={`Remove route ${r.name}`} onClick={() => setRoutes(routes.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></ConsoleBtn>
+                <DeskField label="Name"><input className={deskInput} value={r.name} onChange={(e) => editRoutes(routes.map((x, j) => (j === i ? { ...x, name: e.target.value.toLowerCase() } : x)))} /></DeskField>
+                <DeskField label="Host"><input className={deskInput} value={r.host} onChange={(e) => editRoutes(routes.map((x, j) => (j === i ? { ...x, host: e.target.value } : x)))} /></DeskField>
+                <DeskField label="Port"><input className={deskInput} inputMode="numeric" value={r.port || ''} onChange={(e) => editRoutes(routes.map((x, j) => (j === i ? { ...x, port: Number(e.target.value.replace(/\D/g, '')) } : x)))} /></DeskField>
+                <ConsoleBtn aria-label={`Remove route ${r.name}`} onClick={() => editRoutes(routes.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></ConsoleBtn>
               </div>
             );
           })}
           <div className="flex flex-wrap gap-2">
-            <ConsoleBtn onClick={() => setRoutes([...routes, { name: '', host: '127.0.0.1', port: 0 }])}><Plus className="h-3.5 w-3.5" /> Add private route</ConsoleBtn>
+            <ConsoleBtn onClick={() => editRoutes([...routes, { name: '', host: '127.0.0.1', port: 0 }])}><Plus className="h-3.5 w-3.5" /> Add private route</ConsoleBtn>
             {[['ssh', 22], ['postgres', 5432], ['rdp', 3389]].filter(([n]) => !routes.some((r) => r.name === n)).map(([n, p]) => (
-              <ConsoleBtn key={n} onClick={() => setRoutes([...routes, { name: String(n), host: '127.0.0.1', port: Number(p) }])}>+ {n}</ConsoleBtn>
+              <ConsoleBtn key={n} onClick={() => editRoutes([...routes, { name: String(n), host: '127.0.0.1', port: Number(p) }])}>+ {n}</ConsoleBtn>
             ))}
             <ConsoleBtn variant="primary" disabled={busy} onClick={() => saveRoutes(routes)}>Save private routes</ConsoleBtn>
           </div>
@@ -280,7 +304,13 @@ export function TunnelDetail({
           ) : (
             <ConsoleEmpty title="No connector replicas" hint="Install the connector on the origin machine. Status becomes Healthy when a replica checks in." />
           )}
-          <ConsoleBtn onClick={() => setTab('setup')}>Add a replica</ConsoleBtn>
+          {hideTabs ? (
+            <Link className="inline-flex" href="/portal/cloud/tunnels/install">
+              <ConsoleBtn>Add a replica</ConsoleBtn>
+            </Link>
+          ) : (
+            <ConsoleBtn onClick={() => setTab('setup')}>Add a replica</ConsoleBtn>
+          )}
         </div>
       ) : null}
 

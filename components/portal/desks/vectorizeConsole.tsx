@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { deskContractById } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
@@ -155,6 +156,9 @@ export function VectorizeConsole({ leaf }: { leaf?: string }) {
   }
 
   if (!contract) return <ConsoleEmpty title="Unknown desk" hint="Vectorize is not on this portal." />;
+  if (!contract.leaves.some((item) => item.id === activeLeaf) && activeLeaf !== 'overview') {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on Vectorize. Use the desk tabs to open a listed leaf." />;
+  }
 
   const stored = vectorCount ?? 0;
   const searchReady = stored > 0;
@@ -162,7 +166,7 @@ export function VectorizeConsole({ leaf }: { leaf?: string }) {
   return (
     <div className="space-y-4">
       <ConsolePageHeader title={contract.label} description="Brute-force neighbor search over embeddings stored on this account." breadcrumbs={[{ href: '/portal', label: 'Portal' }, { href: `/portal/hub/${contract.group}`, label: contract.group }, { label: contract.label }]} actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>} />
-      <ProviderStatusBanner connected={searchReady} provider="In-process vector search" detail={searchReady ? 'Queries score stored embeddings with the index metric. No external ANN fleet is attached.' : 'Store embeddings on this index before neighbor search can run.'} />
+      <ProviderStatusBanner connected={searchReady} provider="In-process vector search" detail={searchReady ? 'Queries score stored embeddings with the index metric on this deployment.' : 'Store embeddings on this index before neighbor search can run.'} />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <HonestMeter label="Indexes" value={loading ? null : rows.length} />
         <HonestMeter label="Dimensions" value={selected ? metaText(selected.metadata, 'dimensions') || null : null} />
@@ -170,10 +174,12 @@ export function VectorizeConsole({ leaf }: { leaf?: string }) {
         <HonestMeter label="Neighbor search" value={searchReady ? 'brute-force' : 'Unavailable'} />
       </div>
       <ConsoleTabs items={contract.leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Vectorize" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing Vectorize…</p> : null}
 
-      {activeLeaf === 'overview' ? (
+      {activeLeaf === 'overview' || activeLeaf === 'indexes' ? (
         <div className="space-y-3 rounded border border-hairline p-3">
           <p className="text-sm font-medium">Create vector index</p>
           <div className="grid gap-2 md:grid-cols-3">

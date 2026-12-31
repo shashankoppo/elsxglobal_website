@@ -231,7 +231,7 @@ export function ZeroTrustDesk({ initialTab = 'overview', deskId = DESK_WORKFLOW_
 
   const header = (
     <ConsolePageHeader
-      title={initialTab === 'apps' ? 'Application access' : 'Zero Trust'}
+      title={deskId === 'access' || initialTab === 'apps' ? 'Application access' : 'Zero Trust'}
       description={`Put identity-based access in front of your applications and private services. ${ZT_HONESTY}`}
       breadcrumbs={[{ href: '/portal', label: 'Portal' }, { label: initialTab === 'apps' ? 'Application access' : 'Zero Trust' }]}
       actions={

@@ -1,83 +1,46 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
-import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
-import { apiErrorMessage, extractDeskRows, type DeskRow } from '@/lib/portal/desk-contract';
-import { catalogServiceById } from '@/lib/portal/service-catalog';
-import { leavesForService } from '@/lib/portal/catalog-leaves';
+import { ConsoleEmpty } from '@/components/console/ConsoleKit';
+import {
+  CatalogDeskFrame,
+  CatalogEventList,
+  CatalogRecordTable,
+  ConsoleBtn,
+  ConsoleToolbar,
+  activeCatalogLeaf,
+  catalogInputClass as inputClass,
+} from '@/components/portal/desks/CatalogDeskFrame';
+import { catalogMeta as meta, useCatalogDesk } from '@/hooks/use-catalog-desk';
 import { sanitizeCatalogName, sanitizeHostname } from '@/lib/catalog/names';
-import { useDeskSync } from '@/hooks/use-desk-sync';
 
 const KIND = 'ddos';
 const PATH = '/portal/desk/ddos';
-const inputClass = 'h-8 w-full rounded border border-hairline bg-background px-2 text-sm text-text-primary-v4';
-
-type EventRow = { id?: string; action?: string; outcome?: string; detail?: string; created_at?: string };
-
-function meta(row: DeskRow | null, key: string) {
-  if (!row) return '';
-  const value = row.metadata?.[key];
-  return value == null ? '' : String(value);
-}
 
 export function DdosConsole({ leaf }: { leaf?: string } = {}) {
   const pathname = usePathname() || PATH;
-  const service = catalogServiceById(KIND);
-  const leaves = service ? leavesForService(service) : [];
-  const tail = pathname.replace(/\/+$/, '').split('/').pop() || KIND;
-  const activeLeaf = leaf || (tail === KIND ? 'overview' : tail);
-
-  const [rows, setRows] = useState<DeskRow[]>([]);
-  const [events, setEvents] = useState<EventRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const activeLeaf = activeCatalogLeaf(KIND, leaf, pathname);
+  const desk = useCatalogDesk({
+    kind: KIND,
+    path: PATH,
+    loadError: 'Availability policies could not be loaded.',
+    saveError: 'The availability policy request was not saved.',
+  });
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [createHostname, setCreateHostname] = useState('');
+  const [createMode, setCreateMode] = useState('record');
   const [hostname, setHostname] = useState('');
   const [mode, setMode] = useState('record');
   const [statusNote, setStatusNote] = useState('recorded');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/portal/catalog?kind=${encodeURIComponent(KIND)}`, { cache: 'no-store', credentials: 'include' });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) {
-        setRows([]);
-        setError(apiErrorMessage(json, 'Availability policies could not be loaded.'));
-        return;
-      }
-      const next = extractDeskRows(json);
-      setRows(next);
-      setSelectedId((prev) => (prev && next.some((row) => row.id === prev) ? prev : next[0]?.id || null));
-    } catch {
-      setRows([]);
-      setError('Availability policies could not be loaded.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const { live } = useDeskSync({ path: PATH, onRemoteChange: () => void load() });
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((row) => `${row.name} ${row.status} ${meta(row, 'hostname')} ${meta(row, 'mode')}`.toLowerCase().includes(q));
-  }, [rows, search]);
-
-  const selected = filtered.find((row) => row.id === selectedId) || filtered[0] || null;
+    if (!q) return desk.rows;
+    return desk.rows.filter((row) => `${row.name} ${row.status} ${meta(row, 'hostname')} ${meta(row, 'mode')}`.toLowerCase().includes(q));
+  }, [desk.rows, search]);
+  const selected = filtered.find((row) => row.id === desk.selectedId) || filtered[0] || null;
 
   useEffect(() => {
     if (!selected) return;
@@ -87,241 +50,206 @@ export function DdosConsole({ leaf }: { leaf?: string } = {}) {
   }, [selected]);
 
   useEffect(() => {
-    if (!selected || (activeLeaf !== 'events' && activeLeaf !== 'overview')) {
-      if (activeLeaf !== 'events') setEvents([]);
+    if (!selected || activeLeaf !== 'events') {
+      if (activeLeaf !== 'events') desk.setEvents([]);
       return;
     }
-    void fetch('/api/portal/catalog', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: KIND, id: selected.id, action: 'logs' }),
-    })
-      .then((res) => res.json().catch(() => null))
-      .then((json) => setEvents(Array.isArray(json?.data?.events) ? (json.data.events as EventRow[]) : []))
-      .catch(() => setEvents([]));
-  }, [selected, activeLeaf]);
-
-  async function post(body: Record<string, unknown>) {
-    setBusy(true);
-    setError(null);
-    const res = await fetch('/api/portal/catalog', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: KIND, ...body }),
-    });
-    const json = await res.json().catch(() => null);
-    setBusy(false);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'The availability policy request was not saved.'));
-      return false;
-    }
-    await load();
-    return true;
-  }
+    void desk.loadEvents(selected.id);
+    // Reload events when the selected policy or leaf changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id, activeLeaf]);
 
   async function create() {
     const safeName = sanitizeCatalogName(name);
     if (!safeName) {
-      setError('Name must be 2–63 characters of letters, numbers, or hyphens.');
+      desk.setError('Name must be 2–63 characters of letters, numbers, or hyphens.');
       return;
     }
-    const host = hostname.trim() ? sanitizeHostname(hostname) : null;
-    if (hostname.trim() && !host) {
-      setError('Hostname must be a public name such as app.example.com.');
+    const host = createHostname.trim() ? sanitizeHostname(createHostname) : null;
+    if (createHostname.trim() && !host) {
+      desk.setError('Hostname must be a public name such as app.example.com.');
       return;
     }
-    const ok = await post({
-      name: safeName,
-      metadata: { hostname: host || '', mode, statusNote },
-    });
-    if (!ok) return;
+    if (!(await desk.create(safeName, { hostname: host || '', mode: createMode, statusNote: 'recorded' }))) return;
     setName('');
-    setNotice('Availability policy stored as inventory. Scrubbing and mitigation are not attached.');
+    setCreateHostname('');
+    setCreateMode('record');
+    desk.setNotice('Availability policy stored as inventory. Mitigation controls are not attached.');
   }
 
   async function saveFields() {
     if (!selected) return;
-    for (const [key, value] of Object.entries({ hostname, mode, statusNote })) {
-      const ok = await post({ id: selected.id, action: 'settings', payload: { key, value } });
-      if (!ok) return;
+    const host = hostname.trim() ? sanitizeHostname(hostname) : hostname.trim() ? null : '';
+    if (hostname.trim() && !host) {
+      desk.setError('Hostname must be a public name such as app.example.com.');
+      return;
     }
-    setNotice('Policy notes saved on this account. This is inventory, not a live DDoS control plane.');
+    if (!(await desk.saveFields(selected.id, { hostname: host || '', mode, statusNote }))) return;
+    desk.setNotice('Policy notes saved on this account. Attack inspection is not attached.');
   }
 
   async function toggle() {
     if (!selected) return;
-    const action = selected.status === 'disabled' ? 'enable' : 'disable';
-    const ok = await post({ id: selected.id, action });
-    if (ok) setNotice(action === 'disable' ? 'Policy disabled in inventory.' : 'Policy enabled in inventory.');
+    const action = await desk.toggle(selected);
+    if (action) desk.setNotice(action === 'disable' ? 'Policy disabled in inventory.' : 'Policy enabled in inventory.');
   }
 
   async function remove() {
     if (!selected) return;
-    setBusy(true);
-    const res = await fetch(`/api/portal/catalog?id=${encodeURIComponent(selected.id)}`, { method: 'DELETE', credentials: 'include' });
-    const json = await res.json().catch(() => null);
-    setBusy(false);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'The availability policy was not deleted.'));
-      return;
+    if (!window.confirm(`Delete availability policy ${selected.name}?`)) return;
+    if (await desk.remove(selected.id, 'The availability policy was not deleted.')) {
+      desk.setNotice('Availability policy deleted. Empty stays empty.');
     }
-    setNotice('Availability policy deleted. Empty stays empty.');
-    await load();
   }
 
-  return (
-    <div className="space-y-4">
-      <ConsolePageHeader
-        title="DDoS"
-        description="Availability policy inventory for hostnames on this account. Scrubbing, mitigation, and deploy controls are not available on this deployment."
-        breadcrumbs={[
-          { href: '/portal', label: 'Portal' },
-          { href: '/portal/hub/security', label: 'security' },
-          { label: 'DDoS' },
-        ]}
-        actions={
-          <ConsoleBtn onClick={() => void load()} disabled={loading || busy}>
-            Refresh
-          </ConsoleBtn>
-        }
-      />
-      <ProviderStatusBanner
-        connected={false}
-        provider="ddos-scrubbing"
-        detail="No scrubbing fleet is attached. This desk stores labeled availability policy notes. Mitigate and deploy actions are not available."
-      />
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <HonestMeter label="Policies" value={loading ? null : rows.length} />
-        <HonestMeter label="Mitigated attacks" value={null} />
-        <HonestMeter label="Peak rate" value={null} />
-        <HonestMeter label="Scrubbing centers" value={null} />
+  const createForm = (
+    <div className="grid gap-2 rounded border border-hairline p-3 md:grid-cols-4">
+      <label className="text-xs text-text-muted-v4">
+        Name
+        <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} placeholder="office-api" />
+      </label>
+      <label className="text-xs text-text-muted-v4">
+        Hostname
+        <input className={inputClass} value={createHostname} onChange={(event) => setCreateHostname(event.target.value)} placeholder="app.example.com" />
+      </label>
+      <label className="text-xs text-text-muted-v4">
+        Mode note
+        <select className={inputClass} value={createMode} onChange={(event) => setCreateMode(event.target.value)}>
+          <option value="record">record</option>
+          <option value="detect">detect</option>
+        </select>
+      </label>
+      <div className="flex items-end">
+        <ConsoleBtn variant="primary" disabled={desk.busy || !name.trim()} onClick={() => void create()}>
+          Record policy
+        </ConsoleBtn>
       </div>
-      <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
-      <p className="text-xs text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'} · GET /api/portal/catalog?kind=ddos</p>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
-      {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
+    </div>
+  );
 
-      {activeLeaf === 'overview' ? (
-        <div className="grid gap-2 rounded border border-hairline p-3 md:grid-cols-4">
-          <label className="text-xs text-text-muted-v4">
-            Name
-            <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} placeholder="office-api" />
-          </label>
-          <label className="text-xs text-text-muted-v4">
-            Hostname
-            <input className={inputClass} value={hostname} onChange={(event) => setHostname(event.target.value)} placeholder="app.example.com" />
-          </label>
-          <label className="text-xs text-text-muted-v4">
-            Mode note
-            <select className={inputClass} value={mode} onChange={(event) => setMode(event.target.value)}>
-              <option value="record">record</option>
-              <option value="detect">detect</option>
-            </select>
-          </label>
-          <div className="flex items-end">
-            <ConsoleBtn variant="primary" disabled={busy || !name.trim()} onClick={() => void create()}>
-              Record policy
-            </ConsoleBtn>
-          </div>
-        </div>
-      ) : null}
+  const table = (
+    <CatalogRecordTable
+      columns={['Name', 'Hostname', 'Mode note', 'Status']}
+      rows={filtered.map((row) => ({
+        id: row.id,
+        selected: row.id === selected?.id,
+        cells: [
+          <button key={`${row.id}-name`} type="button" className="font-medium" onClick={() => desk.setSelectedId(row.id)}>
+            {row.name}
+          </button>,
+          meta(row, 'hostname') || '—',
+          meta(row, 'mode') || 'record',
+          row.status,
+        ],
+      }))}
+    />
+  );
 
-      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter availability policies" />
-      {loading ? <p className="text-sm text-text-muted-v4">Loading availability policies…</p> : null}
-      {!loading && filtered.length === 0 ? (
-        <ConsoleEmpty title="No availability policies" hint="Record a hostname policy note. Empty is not a live DDoS network with zero attacks." />
-      ) : null}
+  return (
+    <CatalogDeskFrame
+      kind={KIND}
+      leaf={activeLeaf}
+      title="DDoS"
+      description="Availability policy inventory for hostnames on this account. Mitigation and deploy controls are not available on this deployment."
+      groupHref="/portal/hub/security"
+      groupLabel="security"
+      honesty="This desk stores labeled availability policy notes. Empty is not a live attack count of zero."
+      provider="availability-notes"
+      providerDetail="No mitigation adapter is attached. This desk stores labeled availability policy notes. Mitigate and deploy actions are not available."
+      meters={[
+        { label: 'Policies', value: desk.hasData ? desk.rows.length : null },
+        { label: 'Mitigated attacks', value: null },
+        { label: 'Peak rate', value: null },
+        { label: 'Enabled', value: desk.hasData ? desk.rows.filter((row) => row.status !== 'disabled').length : null },
+      ]}
+      live={desk.live}
+      loading={desk.loading}
+      refreshing={desk.refreshing}
+      hasData={desk.hasData}
+      error={desk.error}
+      notice={desk.notice}
+      busy={desk.busy}
+      onRefresh={() => void desk.load()}
+    >
+      {activeLeaf === 'overview' || activeLeaf === 'policies' ? createForm : null}
 
-      {!loading && filtered.length > 0 ? (
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
-          <div className="overflow-x-auto rounded border border-hairline">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs text-text-muted-v4">
-                <tr>
-                  <th className="p-2">Name</th>
-                  <th className="p-2">Hostname</th>
-                  <th className="p-2">Mode note</th>
-                  <th className="p-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((row) => (
-                  <tr key={row.id} className="border-t border-hairline">
-                    <td className="p-2">
-                      <button type="button" className="font-medium" onClick={() => setSelectedId(row.id)}>
-                        {row.name}
-                      </button>
-                    </td>
-                    <td className="p-2 text-text-muted-v4">{meta(row, 'hostname') || '—'}</td>
-                    <td className="p-2 text-text-muted-v4">{meta(row, 'mode') || 'record'}</td>
-                    <td className="p-2">{row.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {selected ? (
-            <div className="space-y-2 rounded border border-hairline p-3">
-              <p className="text-sm font-medium">{selected.name}</p>
-              <p className="text-xs text-text-muted-v4">{selected.status} · inventory policy note</p>
-              {(activeLeaf === 'rules' || activeLeaf === 'overview' || activeLeaf === 'settings') && (
-                <>
-                  <label className="block text-xs text-text-muted-v4">
-                    Hostname
-                    <input className={inputClass} value={hostname} onChange={(event) => setHostname(event.target.value)} />
-                  </label>
-                  <label className="block text-xs text-text-muted-v4">
-                    Mode note
-                    <select className={inputClass} value={mode} onChange={(event) => setMode(event.target.value)}>
-                      <option value="record">record</option>
-                      <option value="detect">detect</option>
-                    </select>
-                  </label>
-                  <label className="block text-xs text-text-muted-v4">
-                    Status note
-                    <input className={inputClass} value={statusNote} onChange={(event) => setStatusNote(event.target.value)} />
-                  </label>
-                  <p className="text-xs text-text-muted-v4">
-                    Detect is a stored note. Attack inspection and mitigation are not attached.
-                  </p>
+      {activeLeaf === 'overview' || activeLeaf === 'policies' || activeLeaf === 'settings' ? (
+        <>
+          <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter availability policies" />
+          {filtered.length === 0 ? (
+            <ConsoleEmpty
+              title="No availability policies"
+              hint="Record a hostname policy note. Empty is not a live availability desk with zero attacks."
+            />
+          ) : (
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
+              {table}
+              {selected ? (
+                <div className="space-y-2 rounded border border-hairline p-3">
+                  <p className="text-sm font-medium">{selected.name}</p>
+                  <p className="text-xs text-text-muted-v4">{selected.status} · inventory policy note</p>
+                  {activeLeaf === 'policies' || activeLeaf === 'settings' ? (
+                    <>
+                      <label className="block text-xs text-text-muted-v4">
+                        Hostname
+                        <input className={inputClass} value={hostname} onChange={(event) => setHostname(event.target.value)} />
+                      </label>
+                      {activeLeaf === 'policies' ? (
+                        <label className="block text-xs text-text-muted-v4">
+                          Mode note
+                          <select className={inputClass} value={mode} onChange={(event) => setMode(event.target.value)}>
+                            <option value="record">record</option>
+                            <option value="detect">detect</option>
+                          </select>
+                        </label>
+                      ) : null}
+                      <label className="block text-xs text-text-muted-v4">
+                        Status note
+                        <input className={inputClass} value={statusNote} onChange={(event) => setStatusNote(event.target.value)} />
+                      </label>
+                      <p className="text-xs text-text-muted-v4">Detect is a stored note. Attack inspection and mitigation are not attached.</p>
+                      <ConsoleBtn variant="primary" disabled={desk.busy} onClick={() => void saveFields()}>
+                        {activeLeaf === 'policies' ? 'Save policy notes' : 'Save settings'}
+                      </ConsoleBtn>
+                    </>
+                  ) : (
+                    <p className="text-xs text-text-muted-v4">
+                      {meta(selected, 'hostname') || 'No hostname'} · {meta(selected, 'mode') || 'record'}
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-2">
-                    <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveFields()}>
-                      Save policy notes
+                    <ConsoleBtn disabled={desk.busy} onClick={() => void toggle()}>
+                      {selected.status === 'disabled' ? 'Enable' : 'Disable'}
+                    </ConsoleBtn>
+                    <ConsoleBtn variant="danger" disabled={desk.busy} onClick={() => void remove()}>
+                      Delete
                     </ConsoleBtn>
                   </div>
-                </>
+                </div>
+              ) : (
+                <ConsoleEmpty title="Select a policy" hint="Choose a stored policy to enable, disable, or delete." />
               )}
-              <div className="flex flex-wrap gap-2">
-                <ConsoleBtn disabled={busy} onClick={() => void toggle()}>
-                  {selected.status === 'disabled' ? 'Enable' : 'Disable'}
-                </ConsoleBtn>
-                <ConsoleBtn variant="danger" disabled={busy} onClick={() => void remove()}>
-                  Delete
-                </ConsoleBtn>
-              </div>
             </div>
-          ) : null}
-        </div>
+          )}
+        </>
       ) : null}
 
       {activeLeaf === 'events' ? (
-        <div className="space-y-2">
+        <div className="space-y-3">
           <p className="text-sm font-medium">Availability events</p>
-          {events.length === 0 ? (
-            <ConsoleEmpty title="No events yet" hint="Desk writes appear here. Attack telemetry and mitigation history are not published." />
+          <p className="text-xs text-text-muted-v4">Desk writes appear here. Attack telemetry and mitigation history are not published.</p>
+          {!selected ? (
+            <ConsoleEmpty title="No policy selected" hint="Record a policy on Policies, then reopen Events to read desk writes." />
           ) : (
-            events.map((event, index) => (
-              <div key={event.id || String(index)} className="rounded border border-hairline p-3 text-sm">
-                {(event.action || 'event') + ' · ' + (event.outcome || event.detail || '')}
-                <span className="block text-xs text-text-muted-v4">{event.created_at}</span>
-              </div>
-            ))
+            <CatalogEventList
+              events={desk.events}
+              emptyTitle="No events yet"
+              emptyHint="Desk writes appear here. Attack telemetry and mitigation history are not published."
+            />
           )}
         </div>
       ) : null}
-    </div>
+    </CatalogDeskFrame>
   );
 }
 

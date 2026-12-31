@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import { deskContractById } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
@@ -144,6 +145,9 @@ export function AgentsConsole({ leaf }: { leaf?: string }) {
   }
 
   if (!contract) return <ConsoleEmpty title="Unknown desk" hint="Agents is not on this portal." />;
+  if (!contract.leaves.some((item) => item.id === activeLeaf) && activeLeaf !== 'overview') {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on Agents. Use the desk tabs to open a listed leaf." />;
+  }
 
   return (
     <div className="space-y-4">
@@ -156,10 +160,12 @@ export function AgentsConsole({ leaf }: { leaf?: string }) {
         <HonestMeter label="Live sync" value={live ? 'connected' : 'reconnecting'} />
       </div>
       <ConsoleTabs items={contract.leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Agents" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing agents…</p> : null}
 
-      {activeLeaf === 'overview' ? (
+      {activeLeaf === 'overview' || activeLeaf === 'tools' ? (
         <div className="space-y-3 rounded border border-hairline p-3">
           <p className="text-sm font-medium">Record agent</p>
           <div className="grid gap-2 md:grid-cols-2">
@@ -197,6 +203,9 @@ export function AgentsConsole({ leaf }: { leaf?: string }) {
               <p className="text-sm font-medium">{selected.name}</p>
               {(activeLeaf === 'tools' || activeLeaf === 'settings' || activeLeaf === 'overview') ? (
                 <div className="space-y-2">
+                  {activeLeaf === 'settings' ? (
+                    <label className="grid gap-1 text-xs text-text-muted-v4">Environment<input className={inputClass} value={environment} onChange={(e) => setEnvironment(e.target.value)} /></label>
+                  ) : null}
                   <label className="grid gap-1 text-xs text-text-muted-v4">Tools<input className={inputClass} value={tools} onChange={(e) => setTools(e.target.value)} /></label>
                   <label className="grid gap-1 text-xs text-text-muted-v4">Instructions<textarea className={areaClass} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></label>
                   <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveAgent()}>Save agent</ConsoleBtn>

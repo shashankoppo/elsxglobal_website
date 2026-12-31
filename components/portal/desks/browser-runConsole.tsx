@@ -8,6 +8,7 @@ import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { CONTACT } from '@/lib/contact';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import {
   actionComputeCatalog,
   createComputeCatalog,
@@ -20,7 +21,7 @@ import {
 
 const KIND = 'browser-run' as const;
 const HONESTY =
-  'Session plans are stored on this account. Browser runtime is not available: this deployment has no browser fleet, and this desk does not launch a browser.';
+  'Session plans are stored on this account. Browser runtime is not available, and this desk does not launch a browser.';
 
 export function BrowserRunConsole({ leaf = 'overview' }: { leaf?: string }) {
   const service = catalogServiceById(KIND);
@@ -171,14 +172,15 @@ export function BrowserRunConsole({ leaf = 'overview' }: { leaf?: string }) {
         <HonestMeter label="Live browsers" value={null} />
         <HonestMeter label="CPU" value={null} />
       </div>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading Browser Run…</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Browser Run" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing Browser Run…</p> : null}
       <p className="text-[11px] text-text-muted-v4">
         Live sync {live ? 'connected' : 'reconnecting'} · Help {CONTACT.email.support}
       </p>
 
-      {(leaf === 'overview' || leaf === 'sessions') && !loading ? (
+      {(leaf === 'overview' || leaf === 'sessions') ? (
         <section className="rounded border border-hairline p-4 space-y-3">
           <h2 className="text-sm font-semibold">Record a session plan</h2>
           <div className="grid gap-2 md:grid-cols-3">
@@ -204,7 +206,7 @@ export function BrowserRunConsole({ leaf = 'overview' }: { leaf?: string }) {
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter session plans" />
       {!loading && filtered.length === 0 ? <ConsoleEmpty title="No session plans" hint="Record a plan with a start URL. A browser will not be launched." /> : null}
 
-      {!loading && filtered.length > 0 ? (
+      {filtered.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
           <div className="overflow-x-auto rounded border border-hairline">
             <table className="w-full text-left text-sm">

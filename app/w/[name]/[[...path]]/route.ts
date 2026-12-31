@@ -5,6 +5,7 @@ import { inspectAccountRequest } from '@/lib/waf/enforce';
 import { inspectGatewayRequest } from '@/lib/gateway/enforce';
 import { isTrustedCronInvoke, workerHttpTriggerEnabled } from '@/lib/workers/triggerRuntime';
 import { sql } from '@/lib/zerotrust/db';
+import { parseWorkerEnv, workerEnvValues } from '@/lib/workers/vars';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,10 +17,18 @@ async function handle(request: Request, rawName: string) {
   const name = sanitizeWorkerName(rawName);
   if (!name) return Response.json({ error: 'Worker not found.' }, { status: 404 });
   try {
-    const rows = await sql<{ id: string; tenant_id: string; script_code: string | null; status: string | null }>(
-      `SELECT id, tenant_id, script_code, status FROM public.cloud_workers WHERE name = $1`,
-      [name],
-    );
+    let rows: Array<{ id: string; tenant_id: string; script_code: string | null; status: string | null; env_vars?: unknown }> = [];
+    try {
+      rows = await sql(
+        `SELECT id, tenant_id, script_code, status, env_vars FROM public.cloud_workers WHERE name = $1`,
+        [name],
+      );
+    } catch {
+      rows = await sql(
+        `SELECT id, tenant_id, script_code, status FROM public.cloud_workers WHERE name = $1`,
+        [name],
+      );
+    }
     if (rows.length === 0) return Response.json({ error: 'Worker not found.' }, { status: 404 });
     if (rows.length > 1) {
       return Response.json({ error: 'This worker name is not unique on this deployment.' }, { status: 409 });
@@ -55,7 +64,9 @@ async function handle(request: Request, rawName: string) {
       `SELECT binding_type, binding_name, target_resource FROM public.cloud_worker_bindings WHERE worker_id = $1`,
       [row.id],
     ).catch(() => []);
-    const env: Record<string, { type: string; resource: string }> = {};
+    const env: Record<string, string | { type: string; resource: string }> = {
+      ...workerEnvValues(parseWorkerEnv(row.env_vars)),
+    };
     for (const binding of bindingRows) {
       if (!binding.binding_name) continue;
       env[String(binding.binding_name)] = {

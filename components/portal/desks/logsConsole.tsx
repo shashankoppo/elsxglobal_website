@@ -6,6 +6,8 @@ import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { apiErrorMessage, extractDeskRows, type DeskRow } from '@/lib/portal/desk-contract';
+import { catalogServiceById } from '@/lib/portal/service-catalog';
+import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 
 type EventRow = {
@@ -96,7 +98,9 @@ function meta(row: DeskRow, key: string): string {
 
 export function CatalogObsConsole({ kind, leaf = 'overview' }: { kind: Kind; leaf?: string }) {
   const spec = SPECS[kind];
-  const known = ['overview', 'query', 'alerts', 'settings'].includes(leaf);
+  const service = catalogServiceById(kind);
+  const deskLeaves = service ? leavesForService(service) : [];
+  const known = deskLeaves.some((item) => item.id === leaf) || ['overview', 'query', 'alerts', 'settings', 'datasets', 'tail', 'traces', 'spans', 'dashboards', 'widgets'].includes(leaf);
   const [rows, setRows] = useState<DeskRow[]>([]);
   const [events, setEvents] = useState<EventRow[]>([]);
   const [tail, setTail] = useState<Array<Record<string, unknown>>>([]);
@@ -313,12 +317,12 @@ export function CatalogObsConsole({ kind, leaf = 'overview' }: { kind: Kind; lea
         <HonestMeter label="Live sync" value={live ? 'connected' : 'reconnecting'} />
       </div>
       <ConsoleTabs
-        items={[
-          { href: spec.deskHref, label: 'Overview', active: leaf === 'overview' },
-          { href: `${spec.deskHref}/query`, label: 'Query', active: leaf === 'query' },
-          { href: `${spec.deskHref}/alerts`, label: 'Alerts', active: leaf === 'alerts' },
-          { href: `${spec.deskHref}/settings`, label: 'Settings', active: leaf === 'settings' },
-        ]}
+        items={(deskLeaves.length ? deskLeaves : [
+          { id: 'overview', label: 'Overview', href: spec.deskHref },
+          { id: 'query', label: 'Query', href: `${spec.deskHref}/query` },
+          { id: 'alerts', label: 'Alerts', href: `${spec.deskHref}/alerts` },
+          { id: 'settings', label: 'Settings', href: `${spec.deskHref}/settings` },
+        ]).map((item) => ({ href: item.href, label: item.label, active: leaf === item.id }))}
       />
       <p className="text-xs text-text-muted-v4">
         Catalog desk:{' '}
@@ -335,7 +339,7 @@ export function CatalogObsConsole({ kind, leaf = 'overview' }: { kind: Kind; lea
 
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder={`Filter ${spec.noun}s and events`} />
 
-      {leaf === 'overview' || leaf === 'query' ? (
+      {leaf === 'overview' || leaf === 'query' || leaf === 'datasets' || leaf === 'traces' || leaf === 'dashboards' ? (
         <section className="space-y-3">
           <div className="grid gap-2 md:grid-cols-[1fr_8rem_auto]">
             <input
@@ -369,7 +373,7 @@ export function CatalogObsConsole({ kind, leaf = 'overview' }: { kind: Kind; lea
         </section>
       ) : null}
 
-      {leaf === 'query' ? (
+      {leaf === 'query' || leaf === 'spans' ? (
         <form
           className="flex flex-wrap gap-2"
           onSubmit={(event) => {
@@ -437,7 +441,7 @@ export function CatalogObsConsole({ kind, leaf = 'overview' }: { kind: Kind; lea
                   ))}
                   <HonestMeter label="Last query" value={storedQuery || null} />
                 </div>
-                {leaf === 'settings' ? (
+                {leaf === 'settings' || leaf === 'widgets' ? (
                   <div className="space-y-2">
                     {spec.fields.map((field) => (
                       <form

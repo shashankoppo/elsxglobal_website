@@ -416,9 +416,9 @@ export function ListEditor({ item, save, busy, error, onClose }: EditorProps & {
 
 export function IdpEditor({ idp, save, busy, error, onClose, callback }: EditorProps & { idp: ZtIdp | null; callback: string }) {
   const [f, setF] = useState({
-    name: idp?.name || 'Google Workspace',
-    provider: idp?.provider || 'google',
-    issuer: idp?.issuer || IDP_PROVIDERS[0].issuer,
+    name: idp?.name || 'Company sign-in',
+    provider: idp?.provider || 'oidc',
+    issuer: idp?.issuer || '',
     clientId: idp?.clientId || '',
     clientSecret: '',
     groupsClaim: idp?.groupsClaim || 'groups',

@@ -83,7 +83,7 @@ export function ApiTokensConsole({ leaf }: { leaf?: string }) {
   }, [keys, search]);
 
   if (!service) return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
-  if (leaf && !leaves.some((item) => item.id === leaf)) {
+  if (leaf && !leaves.some((item) => item.id === leaf) && leaf !== 'records') {
     return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on the API tokens desk." />;
   }
 
@@ -217,7 +217,7 @@ export function ApiTokensConsole({ leaf }: { leaf?: string }) {
       ) : null}
       {loading ? <p className="text-sm text-text-muted-v4">Loading API keys…</p> : null}
 
-      {(activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'settings') && !loading ? (
+      {(activeLeaf === 'overview' || activeLeaf === 'settings' || activeLeaf === 'scopes') && !loading ? (
         <form className="space-y-3 rounded border border-hairline p-4" onSubmit={(event) => void createKey(event)}>
           <div className="flex flex-wrap gap-2">
             <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Key name" className={inputClass} />
@@ -239,7 +239,7 @@ export function ApiTokensConsole({ leaf }: { leaf?: string }) {
         </form>
       ) : null}
 
-      {activeLeaf === 'settings' ? (
+      {activeLeaf === 'settings' && !loading ? (
         <p className="text-sm text-text-secondary-v4">
           Create stores the name, hashed secret, and selected scopes. Rotate issues a new secret and invalidates the previous one. Treat the secret like a password. Operator seats can rotate or revoke org-owned keys.
         </p>
@@ -276,7 +276,7 @@ export function ApiTokensConsole({ leaf }: { leaf?: string }) {
         )
       ) : null}
 
-      {(activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'settings') && !loading ? (
+      {(activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'tokens' || activeLeaf === 'scopes' || activeLeaf === 'settings') && !loading ? (
         filtered.length === 0 ? (
           <ConsoleEmpty title="No API keys" hint="Empty stays empty until you create a key. The secret is shown once." />
         ) : (

@@ -88,7 +88,7 @@ export function IntegrationAppsConsole({ leaf }: { leaf?: string }) {
   }, [listings, search]);
 
   if (!service) return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
-  if (leaf && !leaves.some((item) => item.id === leaf)) {
+  if (leaf && !leaves.some((item) => item.id === leaf) && !['records', 'events'].includes(leaf)) {
     return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
   }
 
@@ -160,7 +160,7 @@ export function IntegrationAppsConsole({ leaf }: { leaf?: string }) {
 
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter modules" />
 
-      {(activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'settings') && (
+      {(activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'installs' || activeLeaf === 'settings' || activeLeaf === 'catalog') && (
         <div className="flex flex-wrap gap-2">
           <input value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="module-slug" className={inputClass} />
           <ConsoleBtn variant="primary" onClick={() => void enable(slug)} disabled={busy || !slug.trim()}>
@@ -169,11 +169,11 @@ export function IntegrationAppsConsole({ leaf }: { leaf?: string }) {
         </div>
       )}
 
-      {!loading && filteredInstalls.length === 0 && (activeLeaf === 'overview' || activeLeaf === 'records') ? (
+      {!loading && filteredInstalls.length === 0 && (activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'installs') ? (
         <ConsoleEmpty title="No enabled modules" hint="Enable a module from the catalog. Empty stays empty until an install is recorded." />
       ) : null}
 
-      {(activeLeaf === 'overview' || activeLeaf === 'records') && filteredInstalls.length > 0 ? (
+      {(activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'installs') && filteredInstalls.length > 0 ? (
         <div className="overflow-x-auto rounded border border-hairline">
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-text-muted-v4">
@@ -209,7 +209,7 @@ export function IntegrationAppsConsole({ leaf }: { leaf?: string }) {
         <ConsoleEmpty title="Install events are not a separate feed" hint="Enabled modules are listed on Records. Catalog search uses marketplace listings when the adapter is connected." />
       ) : null}
 
-      {activeLeaf === 'settings' || activeLeaf === 'overview' ? (
+      {activeLeaf === 'settings' || activeLeaf === 'overview' || activeLeaf === 'catalog' ? (
         <div className="space-y-2">
           <p className="text-sm font-medium">Published listings</p>
           {filteredListings.length === 0 ? (

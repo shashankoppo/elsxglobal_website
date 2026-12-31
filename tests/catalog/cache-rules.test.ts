@@ -120,6 +120,7 @@ describe('cache-rules desk completeness', () => {
     const source = read('components/portal/desks/cache-rulesConsole.tsx');
     expect(source).toMatch(/activeLeaf === 'overview'/);
     expect(source).toMatch(/activeLeaf === 'rules'/);
+    expect(source).toMatch(/activeLeaf === 'match'/);
     expect(source).toMatch(/activeLeaf === 'purge'/);
     expect(source).toMatch(/activeLeaf === 'settings'/);
     expect(source).toMatch(/Loading cache rules/);

@@ -1,78 +1,47 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
-import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
-import { apiErrorMessage, extractDeskRows, type DeskRow } from '@/lib/portal/desk-contract';
-import { catalogServiceById } from '@/lib/portal/service-catalog';
-import { leavesForService } from '@/lib/portal/catalog-leaves';
+import { ConsoleEmpty } from '@/components/console/ConsoleKit';
+import { Unsupported } from '@/components/portal/leaves/LeafShell';
+import {
+  CatalogDeskFrame,
+  CatalogRecordTable,
+  ConsoleBtn,
+  ConsoleToolbar,
+  activeCatalogLeaf,
+  catalogInputClass as inputClass,
+} from '@/components/portal/desks/CatalogDeskFrame';
+import { catalogMeta as meta, useCatalogDesk } from '@/hooks/use-catalog-desk';
 import { sanitizeCatalogName, sanitizeHostname } from '@/lib/catalog/names';
-import { useDeskSync } from '@/hooks/use-desk-sync';
 
 const KIND = 'waiting-room';
 const PATH = '/portal/desk/waiting-room';
-const inputClass = 'h-8 w-full rounded border border-hairline bg-background px-2 text-sm text-text-primary-v4';
-
-function meta(row: DeskRow | null, key: string) {
-  if (!row) return '';
-  const value = row.metadata?.[key];
-  return value == null ? '' : String(value);
-}
 
 export function WaitingRoomConsole({ leaf }: { leaf?: string } = {}) {
   const pathname = usePathname() || PATH;
-  const service = catalogServiceById(KIND);
-  const leaves = service ? leavesForService(service) : [];
-  const tail = pathname.replace(/\/+$/, '').split('/').pop() || KIND;
-  const activeLeaf = leaf || (tail === KIND ? 'overview' : tail);
-
-  const [rows, setRows] = useState<DeskRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const activeLeaf = activeCatalogLeaf(KIND, leaf, pathname);
+  const desk = useCatalogDesk({
+    kind: KIND,
+    path: PATH,
+    loadError: 'Waiting rooms could not be loaded.',
+    saveError: 'The waiting room request was not saved.',
+  });
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [createHostname, setCreateHostname] = useState('');
+  const [createCapacity, setCreateCapacity] = useState('100');
+  const [createRoomStatus, setCreateRoomStatus] = useState('recorded');
   const [hostname, setHostname] = useState('');
   const [capacity, setCapacity] = useState('100');
   const [roomStatus, setRoomStatus] = useState('recorded');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/portal/catalog?kind=${encodeURIComponent(KIND)}`, { cache: 'no-store', credentials: 'include' });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) {
-        setRows([]);
-        setError(apiErrorMessage(json, 'Waiting rooms could not be loaded.'));
-        return;
-      }
-      const next = extractDeskRows(json);
-      setRows(next);
-      setSelectedId((prev) => (prev && next.some((row) => row.id === prev) ? prev : next[0]?.id || null));
-    } catch {
-      setRows([]);
-      setError('Waiting rooms could not be loaded.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const { live } = useDeskSync({ path: PATH, onRemoteChange: () => void load() });
-  useEffect(() => {
-    void load();
-  }, [load]);
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((row) => `${row.name} ${row.status} ${meta(row, 'hostname')} ${meta(row, 'capacity')}`.toLowerCase().includes(q));
-  }, [rows, search]);
-  const selected = filtered.find((row) => row.id === selectedId) || filtered[0] || null;
+    if (!q) return desk.rows;
+    return desk.rows.filter((row) => `${row.name} ${row.status} ${meta(row, 'hostname')} ${meta(row, 'capacity')}`.toLowerCase().includes(q));
+  }, [desk.rows, search]);
+  const selected = filtered.find((row) => row.id === desk.selectedId) || filtered[0] || null;
 
   useEffect(() => {
     if (!selected) return;
@@ -81,104 +50,70 @@ export function WaitingRoomConsole({ leaf }: { leaf?: string } = {}) {
     setRoomStatus(meta(selected, 'roomStatus') === 'disabled' ? 'disabled' : 'recorded');
   }, [selected]);
 
-  async function post(body: Record<string, unknown>) {
-    setBusy(true);
-    setError(null);
-    const res = await fetch('/api/portal/catalog', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: KIND, ...body }),
-    });
-    const json = await res.json().catch(() => null);
-    setBusy(false);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'The waiting room request was not saved.'));
-      return false;
-    }
-    await load();
-    return true;
-  }
-
   async function create() {
     const safeName = sanitizeCatalogName(name);
     if (!safeName) {
-      setError('Name must be 2–63 characters of letters, numbers, or hyphens.');
+      desk.setError('Name must be 2–63 characters of letters, numbers, or hyphens.');
       return;
     }
-    const host = hostname.trim() ? sanitizeHostname(hostname) : null;
-    if (hostname.trim() && !host) {
-      setError('Hostname must be a public name such as app.example.com.');
+    const host = createHostname.trim() ? sanitizeHostname(createHostname) : null;
+    if (createHostname.trim() && !host) {
+      desk.setError('Hostname must be a public name such as app.example.com.');
       return;
     }
-    const ok = await post({ name: safeName, metadata: { hostname: host || '', capacity, roomStatus } });
-    if (!ok) return;
+    if (!(await desk.create(safeName, { hostname: host || '', capacity: createCapacity, roomStatus: createRoomStatus }))) return;
     setName('');
-    setNotice('Waiting room stored. Capacity is a stored field. Admit and queue controls are not available.');
+    setCreateHostname('');
+    setCreateCapacity('100');
+    setCreateRoomStatus('recorded');
+    desk.setNotice('Waiting room stored. Capacity is a stored field. Admit and queue controls are not available.');
   }
 
   async function saveFields() {
     if (!selected) return;
-    for (const [key, value] of Object.entries({ hostname, capacity, roomStatus })) {
-      const ok = await post({ id: selected.id, action: 'settings', payload: { key, value } });
-      if (!ok) return;
-    }
-    setNotice('Waiting room fields saved. A live queue is not attached.');
+    if (!(await desk.saveFields(selected.id, { hostname, capacity, roomStatus }))) return;
+    desk.setNotice('Waiting room fields saved. A live queue is not attached.');
   }
 
   async function toggle() {
     if (!selected) return;
-    const action = selected.status === 'disabled' ? 'enable' : 'disable';
-    if (await post({ id: selected.id, action })) setNotice(`Room ${action}d in inventory.`);
+    const action = await desk.toggle(selected);
+    if (action) desk.setNotice(`Room ${action}d in inventory.`);
   }
 
   async function remove() {
     if (!selected) return;
-    setBusy(true);
-    const res = await fetch(`/api/portal/catalog?id=${encodeURIComponent(selected.id)}`, { method: 'DELETE', credentials: 'include' });
-    const json = await res.json().catch(() => null);
-    setBusy(false);
-    if (!res.ok) {
-      setError(apiErrorMessage(json, 'The waiting room was not deleted.'));
-      return;
-    }
-    setNotice('Waiting room deleted. Empty stays empty.');
-    await load();
+    if (!window.confirm(`Delete waiting room ${selected.name}?`)) return;
+    if (await desk.remove(selected.id, 'The waiting room was not deleted.')) desk.setNotice('Waiting room deleted. Empty stays empty.');
   }
 
   return (
-    <div className="space-y-4">
-      <ConsolePageHeader
-        title="Waiting Room"
-        description="Waiting room records. Capacity is a stored field. Admit, queue, and live reset controls are not available on this deployment."
-        breadcrumbs={[
-          { href: '/portal', label: 'Portal' },
-          { href: '/portal/hub/delivery', label: 'delivery' },
-          { label: 'Waiting Room' },
-        ]}
-        actions={
-          <ConsoleBtn onClick={() => void load()} disabled={loading || busy}>
-            Refresh
-          </ConsoleBtn>
-        }
-      />
-      <ProviderStatusBanner
-        connected={false}
-        provider="edge-waiting-room"
-        detail="No queue-at-edge adapter is attached. This desk stores hostname and capacity records. Live admit and queue controls are not available."
-      />
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <HonestMeter label="Rooms" value={loading ? null : rows.length} />
-        <HonestMeter label="Queued visitors" value={null} />
-        <HonestMeter label="Estimated wait" value={null} />
-        <HonestMeter label="Admitted" value={null} />
-      </div>
-      <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
-      <p className="text-xs text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'} · GET /api/portal/catalog?kind=waiting-room</p>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
-      {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-
-      {activeLeaf === 'overview' ? (
+    <CatalogDeskFrame
+      kind={KIND}
+      leaf={activeLeaf}
+      title="Waiting Room"
+      description="Waiting room records. Capacity is a stored field. Admit, queue, and live reset controls are not available on this deployment."
+      groupHref="/portal/hub/delivery"
+      groupLabel="delivery"
+      honesty="No queue adapter is attached. Hostname and capacity are stored on this account. Live admit and queue controls are not available."
+      provider="waiting-room-notes"
+      providerDetail="No queue adapter is attached. This desk stores hostname and capacity records. Live admit and queue controls are not available."
+      meters={[
+        { label: 'Rooms', value: desk.hasData ? desk.rows.length : null },
+        { label: 'Queued visitors', value: null },
+        { label: 'Estimated wait', value: null },
+        { label: 'Admitted', value: null },
+      ]}
+      live={desk.live}
+      loading={desk.loading}
+      refreshing={desk.refreshing}
+      hasData={desk.hasData}
+      error={desk.error}
+      notice={desk.notice}
+      busy={desk.busy}
+      onRefresh={() => void desk.load()}
+    >
+      {activeLeaf === 'overview' || activeLeaf === 'rooms' ? (
         <div className="grid gap-2 rounded border border-hairline p-3 md:grid-cols-5">
           <label className="text-xs text-text-muted-v4">
             Name
@@ -186,109 +121,97 @@ export function WaitingRoomConsole({ leaf }: { leaf?: string } = {}) {
           </label>
           <label className="text-xs text-text-muted-v4">
             Hostname
-            <input className={inputClass} value={hostname} onChange={(event) => setHostname(event.target.value)} />
+            <input className={inputClass} value={createHostname} onChange={(event) => setCreateHostname(event.target.value)} placeholder="app.example.com" />
           </label>
           <label className="text-xs text-text-muted-v4">
             Capacity note
-            <input className={inputClass} value={capacity} onChange={(event) => setCapacity(event.target.value)} />
+            <input className={inputClass} value={createCapacity} onChange={(event) => setCreateCapacity(event.target.value)} />
           </label>
           <label className="text-xs text-text-muted-v4">
             Room status
-            <select className={inputClass} value={roomStatus} onChange={(event) => setRoomStatus(event.target.value)}>
+            <select className={inputClass} value={createRoomStatus} onChange={(event) => setCreateRoomStatus(event.target.value)}>
               <option value="recorded">recorded</option>
               <option value="disabled">disabled</option>
             </select>
           </label>
           <div className="flex items-end">
-            <ConsoleBtn variant="primary" disabled={busy || !name.trim()} onClick={() => void create()}>
+            <ConsoleBtn variant="primary" disabled={desk.busy || !name.trim()} onClick={() => void create()}>
               Record room
             </ConsoleBtn>
           </div>
         </div>
       ) : null}
 
-      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter waiting rooms" />
-      {loading ? <p className="text-sm text-text-muted-v4">Loading waiting rooms…</p> : null}
-      {!loading && filtered.length === 0 ? (
-        <ConsoleEmpty title="No waiting rooms" hint="Record a hostname and capacity. Empty is not a live queue with zero visitors." />
-      ) : null}
-
-      {!loading && filtered.length > 0 ? (
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
-          <div className="overflow-x-auto rounded border border-hairline">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs text-text-muted-v4">
-                <tr>
-                  <th className="p-2">Name</th>
-                  <th className="p-2">Hostname</th>
-                  <th className="p-2">Capacity note</th>
-                  <th className="p-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((row) => (
-                  <tr key={row.id} className="border-t border-hairline">
-                    <td className="p-2">
-                      <button type="button" className="font-medium" onClick={() => setSelectedId(row.id)}>
-                        {row.name}
-                      </button>
-                    </td>
-                    <td className="p-2 text-text-muted-v4">{meta(row, 'hostname') || '—'}</td>
-                    <td className="p-2 text-text-muted-v4">{meta(row, 'capacity') || '—'}</td>
-                    <td className="p-2">{meta(row, 'roomStatus') || row.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {selected ? (
-            <div className="space-y-2 rounded border border-hairline p-3">
-              <p className="text-sm font-medium">{selected.name}</p>
-              <p className="text-xs text-text-muted-v4">Inventory record. Visitors are not queued on this deployment.</p>
-              {(activeLeaf === 'rules' || activeLeaf === 'overview' || activeLeaf === 'settings' || activeLeaf === 'purge') && (
-                <>
-                  <label className="block text-xs text-text-muted-v4">
-                    Hostname
-                    <input className={inputClass} value={hostname} onChange={(event) => setHostname(event.target.value)} />
-                  </label>
-                  <label className="block text-xs text-text-muted-v4">
-                    Capacity note
-                    <input className={inputClass} value={capacity} onChange={(event) => setCapacity(event.target.value)} />
-                  </label>
-                  <label className="block text-xs text-text-muted-v4">
-                    Room status
-                    <select className={inputClass} value={roomStatus} onChange={(event) => setRoomStatus(event.target.value)}>
-                      <option value="recorded">recorded</option>
-                      <option value="disabled">disabled</option>
-                    </select>
-                  </label>
+      {activeLeaf === 'overview' || activeLeaf === 'rooms' || activeLeaf === 'settings' ? (
+        <>
+          <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter waiting rooms" />
+          {filtered.length === 0 ? (
+            <ConsoleEmpty title="No waiting rooms" hint="Record a hostname and capacity. Empty is not a live queue with zero visitors." />
+          ) : (
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
+              <CatalogRecordTable
+                columns={['Name', 'Hostname', 'Capacity note', 'Status']}
+                rows={filtered.map((row) => ({
+                  id: row.id,
+                  selected: row.id === selected?.id,
+                  cells: [
+                    <button key={`${row.id}-name`} type="button" className="font-medium" onClick={() => desk.setSelectedId(row.id)}>
+                      {row.name}
+                    </button>,
+                    meta(row, 'hostname') || '—',
+                    meta(row, 'capacity') || '—',
+                    meta(row, 'roomStatus') || row.status,
+                  ],
+                }))}
+              />
+              {selected ? (
+                <div className="space-y-2 rounded border border-hairline p-3">
+                  <p className="text-sm font-medium">{selected.name}</p>
+                  <p className="text-xs text-text-muted-v4">Inventory record. Visitors are not queued on this deployment.</p>
+                  {activeLeaf === 'rooms' || activeLeaf === 'settings' ? (
+                    <>
+                      <label className="block text-xs text-text-muted-v4">
+                        Hostname
+                        <input className={inputClass} value={hostname} onChange={(event) => setHostname(event.target.value)} />
+                      </label>
+                      <label className="block text-xs text-text-muted-v4">
+                        Capacity note
+                        <input className={inputClass} value={capacity} onChange={(event) => setCapacity(event.target.value)} />
+                      </label>
+                      <label className="block text-xs text-text-muted-v4">
+                        Room status
+                        <select className={inputClass} value={roomStatus} onChange={(event) => setRoomStatus(event.target.value)}>
+                          <option value="recorded">recorded</option>
+                          <option value="disabled">disabled</option>
+                        </select>
+                      </label>
+                      <ConsoleBtn variant="primary" disabled={desk.busy} onClick={() => void saveFields()}>
+                        Save room
+                      </ConsoleBtn>
+                    </>
+                  ) : null}
                   <div className="flex flex-wrap gap-2">
-                    <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveFields()}>
-                      Save room
+                    <ConsoleBtn disabled={desk.busy} onClick={() => void toggle()}>
+                      {selected.status === 'disabled' ? 'Enable' : 'Disable'}
+                    </ConsoleBtn>
+                    <ConsoleBtn variant="danger" disabled={desk.busy} onClick={() => void remove()}>
+                      Delete
                     </ConsoleBtn>
                   </div>
-                </>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <ConsoleBtn disabled={busy} onClick={() => void toggle()}>
-                  {selected.status === 'disabled' ? 'Enable' : 'Disable'}
-                </ConsoleBtn>
-                <ConsoleBtn variant="danger" disabled={busy} onClick={() => void remove()}>
-                  Delete
-                </ConsoleBtn>
-              </div>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </div>
+          )}
+        </>
       ) : null}
 
-      {activeLeaf === 'purge' ? (
-        <ConsoleEmpty
-          title="Live queue reset is not available"
-          hint="No edge queue is attached. Admit, drain, and reset controls are not offered. Stored room notes can still be edited on this desk."
+      {activeLeaf === 'queue' ? (
+        <Unsupported
+          title="Live queue is not available"
+          hint="No queue adapter is attached. Admit, drain, and visitor counts are not offered. Stored room notes can still be edited on Rooms or Settings."
         />
       ) : null}
-    </div>
+    </CatalogDeskFrame>
   );
 }
 

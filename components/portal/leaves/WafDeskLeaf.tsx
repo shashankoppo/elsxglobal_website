@@ -14,7 +14,7 @@ export function WafDeskLeaf({ leaf }: { leaf: string }) {
     return (
       <ConsoleEmpty
         title="Unknown leaf"
-        hint="That WAF sub-page is not on this desk. Use the desk tabs to open Overview, Rules, Events, or Settings."
+        hint="That WAF sub-page is not on this desk. Use the desk tabs to open a listed leaf."
       />
     );
   }

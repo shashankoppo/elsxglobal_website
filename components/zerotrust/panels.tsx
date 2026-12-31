@@ -100,7 +100,7 @@ export function IdentityPanel({ desk, canEdit, busy, remove, edit, add, callback
                 actions={canEdit ? <><ConsoleBtn onClick={() => edit(i)}>Edit</ConsoleBtn><ConsoleBtn variant="danger" disabled={busy} onClick={() => remove('idp', i.id, i.name)}>Delete</ConsoleBtn></> : null} />
             ))}
           </ul>
-        ) : <ConsoleEmpty title="No identity providers yet" hint="Connect Google Workspace, Microsoft Entra ID, Okta, Auth0, Keycloak, GitHub, or any OpenID Connect provider." />}
+        ) : <ConsoleEmpty title="No identity providers yet" hint="Connect an OpenID Connect identity provider. Issuer URL, client ID, and client secret stay on this account." />}
       </DeskPanel>
       <DeskPanel title="Redirect URI" hint="Register this address in every identity provider.">
         <DeskCode value={callback} />

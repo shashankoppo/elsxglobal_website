@@ -1,4 +1,5 @@
 import { getActivePlans, type PlanDefinition } from '@/lib/platform/plan-registry';
+import { customRulesFromMetadata, expressionFor, type WafCustomRule } from '@/lib/waf/customRules';
 
 export const MIN_POLICY_NAME = 2;
 export const MAX_POLICY_NAME = 80;
@@ -38,7 +39,7 @@ export type WafCatalogPlan = {
 export type WafRuleView = {
   id: string;
   policyId: string;
-  kind: 'ruleset';
+  kind: 'ruleset' | 'custom';
   name: string;
   ruleset: WafRuleset;
   mode: WafMode;
@@ -64,6 +65,7 @@ export type WafPolicyView = {
   hits: null;
   blocked: null;
   rules: WafRuleView[];
+  customRules: WafCustomRule[];
 };
 
 export function isUuid(value: string): boolean {
@@ -248,7 +250,7 @@ export function mapPolicy(row: {
   const mode = sanitizeMode(row.mode) || 'detect';
   const ruleset = sanitizeRuleset(row.ruleset) || 'owasp_core';
   const id = String(row.id || '');
-  const view: Omit<WafPolicyView, 'rules'> = {
+  const view: Omit<WafPolicyView, 'rules' | 'customRules'> = {
     id,
     name: String(row.name || ''),
     mode,
@@ -265,5 +267,17 @@ export function mapPolicy(row: {
     hits: null,
     blocked: null,
   };
-  return { ...view, rules: [mapRule({ id, ruleset, mode })] };
+  const customRules = customRulesFromMetadata(row.metadata);
+  const customViews: WafRuleView[] = customRules.map((rule) => ({
+    id: `${id}:custom:${rule.id}`,
+    policyId: id,
+    kind: 'custom',
+    name: rule.name,
+    ruleset,
+    mode,
+    expression: expressionFor(rule),
+    hits: null,
+    blocked: null,
+  }));
+  return { ...view, customRules, rules: [mapRule({ id, ruleset, mode }), ...customViews] };
 }

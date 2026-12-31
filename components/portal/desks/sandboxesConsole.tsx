@@ -8,6 +8,7 @@ import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { CONTACT } from '@/lib/contact';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { LeafErrorPanel, LeafLoadingPanel } from '@/components/portal/leaves/LeafShell';
 import {
   actionComputeCatalog,
   createComputeCatalog,
@@ -20,7 +21,7 @@ import {
 
 const KIND = 'sandboxes' as const;
 const HONESTY =
-  'Sandbox names are stored on this account. Sandbox runtime is not available: this deployment has no isolate fleet or CloudShell, and this desk does not start a process.';
+  'Sandbox names are stored on this account. Sandbox runtime is not available, and this desk does not start a process.';
 
 export function SandboxesConsole({ leaf = 'overview' }: { leaf?: string }) {
   const service = catalogServiceById(KIND);
@@ -177,14 +178,15 @@ export function SandboxesConsole({ leaf = 'overview' }: { leaf?: string }) {
         <HonestMeter label="Live CPU" value={null} />
         <HonestMeter label="Live memory" value={null} />
       </div>
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {error ? <LeafErrorPanel message={error} onRetry={() => void load()} /> : null}
       {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
-      {loading ? <p className="text-sm text-text-muted-v4">Loading sandboxes…</p> : null}
+      {loading && rows.length === 0 && !error ? <LeafLoadingPanel label="Sandboxes" /> : null}
+      {loading && rows.length > 0 ? <p className="text-xs text-text-muted-v4">Refreshing sandboxes…</p> : null}
       <p className="text-[11px] text-text-muted-v4">
         Live sync {live ? 'connected' : 'reconnecting'} · Help {CONTACT.email.support}
       </p>
 
-      {(leaf === 'overview' || leaf === 'runtimes') && !loading ? (
+      {(leaf === 'overview' || leaf === 'runtimes') ? (
         <section className="rounded border border-hairline p-4 space-y-3">
           <h2 className="text-sm font-semibold">Record a sandbox</h2>
           <div className="grid gap-2 md:grid-cols-2">
@@ -210,7 +212,7 @@ export function SandboxesConsole({ leaf = 'overview' }: { leaf?: string }) {
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter sandboxes" />
       {!loading && filtered.length === 0 ? <ConsoleEmpty title="No sandboxes" hint="Record a sandbox name to store it on this account." /> : null}
 
-      {!loading && filtered.length > 0 ? (
+      {filtered.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
           <div className="overflow-x-auto rounded border border-hairline">
             <table className="w-full text-left text-sm">
@@ -238,7 +240,7 @@ export function SandboxesConsole({ leaf = 'overview' }: { leaf?: string }) {
               {leaf === 'runtimes' || leaf === 'overview' ? (
                 <div className="space-y-2">
                   <p className="text-xs text-text-muted-v4">Sandbox runtime: not available</p>
-                  <p className="text-xs text-text-muted-v4">Launch and run controls are removed. This desk cannot start an isolate or CloudShell.</p>
+                  <p className="text-xs text-text-muted-v4">Launch and run controls are removed. This desk cannot start a process.</p>
                 </div>
               ) : null}
               {leaf === 'settings' ? (

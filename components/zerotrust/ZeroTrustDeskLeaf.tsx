@@ -25,7 +25,7 @@ export function ZeroTrustDeskLeaf({ deskId, leaf }: { deskId: 'zt-overview' | 'a
     return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this Zero Trust desk." />;
   }
   if (deskId === 'access') {
-    return <ZeroTrustDesk initialTab={tab === 'overview' || !tab ? 'apps' : tab} deskId="access" />;
+    return <ZeroTrustDesk initialTab={tab || 'apps'} deskId="access" />;
   }
   return <ZeroTrustDesk initialTab={tab || 'overview'} deskId="zt-overview" />;
 }

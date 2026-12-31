@@ -177,11 +177,11 @@ export function parseOrgConfig(input: unknown): OrgConfig {
 }
 
 export const IDP_PROVIDERS = [
-  { id: 'google', label: 'Google Workspace', issuer: 'https://accounts.google.com', hint: 'Create an OAuth client of type Web application in Google Cloud Console.' },
-  { id: 'entra', label: 'Microsoft Entra ID', issuer: 'https://login.microsoftonline.com/TENANT_ID/v2.0', hint: 'Register an app in Entra ID and replace TENANT_ID with your directory ID.' },
-  { id: 'okta', label: 'Okta', issuer: 'https://YOUR_ORG.okta.com', hint: 'Create an OIDC web app integration in Okta.' },
-  { id: 'auth0', label: 'Auth0', issuer: 'https://YOUR_TENANT.auth0.com', hint: 'Create a Regular Web Application in Auth0.' },
-  { id: 'keycloak', label: 'Keycloak', issuer: 'https://sso.example.com/realms/REALM', hint: 'Create a confidential OpenID Connect client in your realm.' },
-  { id: 'github', label: 'GitHub', issuer: 'https://github.com', hint: 'Create an OAuth App in GitHub developer settings.' },
+  { id: 'google', label: 'accounts.google.com', issuer: 'https://accounts.google.com', hint: 'Create a web OAuth client and paste the client ID and secret.' },
+  { id: 'entra', label: 'login.microsoftonline.com', issuer: 'https://login.microsoftonline.com/TENANT_ID/v2.0', hint: 'Register a web app and replace TENANT_ID with your directory ID.' },
+  { id: 'okta', label: 'Organization OIDC (*.okta.com)', issuer: 'https://YOUR_ORG.okta.com', hint: 'Create an OIDC web app and replace YOUR_ORG with your tenant host.' },
+  { id: 'auth0', label: 'Tenant OIDC (*.auth0.com)', issuer: 'https://YOUR_TENANT.auth0.com', hint: 'Create a regular web application and replace YOUR_TENANT with your tenant host.' },
+  { id: 'keycloak', label: 'Realm OIDC', issuer: 'https://sso.example.com/realms/REALM', hint: 'Create a confidential OpenID Connect client in your realm.' },
+  { id: 'github', label: 'github.com', issuer: 'https://github.com', hint: 'Create an OAuth app and paste the client ID and secret.' },
   { id: 'oidc', label: 'Generic OpenID Connect', issuer: '', hint: 'Any provider that publishes /.well-known/openid-configuration.' },
 ] as const;

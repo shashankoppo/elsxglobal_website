@@ -266,15 +266,7 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
       />
       <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
       <ConsoleTabs
-        items={[
-          { href: '/portal/hub/observability', label: 'Overview', active: leaf === 'overview' },
-          { href: '/portal/hub/observability/query', label: 'Query', active: leaf === 'query' },
-          { href: '/portal/hub/observability/alerts', label: 'Alerts', active: leaf === 'alerts' },
-          { href: '/portal/hub/observability/settings', label: 'Settings', active: leaf === 'settings' },
-          { href: '/portal/hub/observability/logs', label: 'Logs' },
-          { href: '/portal/hub/observability/traces', label: 'Traces' },
-          { href: '/portal/hub/observability/dashboards', label: 'Dashboards' },
-        ]}
+        items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === leaf }))}
       />
       <StatusBoard
         data={status}

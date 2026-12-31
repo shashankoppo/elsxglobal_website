@@ -227,6 +227,9 @@ async function persistComputeDelete(intent: ActionIntent) {
 registerIntentHandler('network', 'create', routePersists);
 registerIntentHandler('network', 'update', routePersists);
 registerIntentHandler('network', 'delete', routePersists);
+registerIntentHandler('network', 'create_tunnel', routePersists);
+registerIntentHandler('network', 'rotate_token', routePersists);
+registerIntentHandler('network', 'delete_tunnel', routePersists);
 registerIntentHandler('compute', 'create', routePersists);
 registerIntentHandler('compute', 'update', routePersists);
 registerIntentHandler('compute', 'deploy', routePersists);

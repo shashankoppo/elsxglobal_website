@@ -137,7 +137,19 @@ export function DomainLeavesDesk({ leaf }: { leaf: string }) {
         <div>
           <p className="text-xs uppercase tracking-[0.18em] text-signal">Domain list</p>
           <h1 className="text-2xl font-semibold">
-            {leaf === 'records' ? 'Domain records' : leaf === 'events' ? 'Domain events' : leaf === 'settings' ? 'Registrar settings' : 'Domains'}
+            {leaf === 'records' || leaf === 'domains'
+              ? 'Domain records'
+              : leaf === 'events'
+                ? 'Domain events'
+                : leaf === 'lock'
+                  ? 'Lock and privacy'
+                  : leaf === 'nameservers'
+                    ? 'Nameservers'
+                    : leaf === 'transfer'
+                      ? 'Transfer'
+                      : leaf === 'settings'
+                        ? 'Registrar settings'
+                        : 'Domains'}
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -171,7 +183,7 @@ export function DomainLeavesDesk({ leaf }: { leaf: string }) {
         <div className="space-y-2" aria-label="Loading domains">{[0, 1, 2].map((i) => <div key={i} className="h-14 rounded-xl bg-ink-surface-2 animate-pulse" />)}</div>
       ) : null}
 
-      {!loading && (leaf === 'overview' || leaf === 'records') ? (
+      {!loading && (leaf === 'overview' || leaf === 'records' || leaf === 'domains') ? (
         rows.length === 0 ? (
           error ? null : (
             <ConsoleEmpty
@@ -268,7 +280,30 @@ export function DomainLeavesDesk({ leaf }: { leaf: string }) {
         </div>
       ) : null}
 
-      {!loading && leaf === 'settings' ? (
+      {!loading && leaf === 'transfer' ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded-2xl border border-hairline p-5">
+            <h2 className="text-sm font-semibold">Transfer requests</h2>
+            {transfers.length === 0 ? (
+              <ConsoleEmpty title="No transfer requests" hint="Submit a domain and authorization code to start an inbound transfer." />
+            ) : (
+              <ul className="mt-3 divide-y divide-hairline">
+                {transfers.map((row) => (
+                  <li key={row.id} className="py-3 text-sm">
+                    <p className="font-medium">{row.domain}</p>
+                    <p className="text-xs text-text-muted-v4">{transferStatusLabel(row.status)}{row.response_detail ? ` · ${row.response_detail}` : ''}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="rounded-2xl border border-hairline p-5">
+            <TransferRequestForm embedded />
+          </div>
+        </div>
+      ) : null}
+
+      {!loading && (leaf === 'settings' || leaf === 'lock' || leaf === 'nameservers') ? (
         selected ? (
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
             <div className="rounded-2xl border border-hairline p-5 space-y-4">

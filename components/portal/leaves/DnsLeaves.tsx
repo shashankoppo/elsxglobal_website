@@ -1,20 +1,22 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, Unsupported, inputClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
-import { useProductLeaf } from '@/hooks/use-product-leaf';
+import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { CONTACT } from '@/lib/contact';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 
-const HONESTY = 'Zones and records are stored here. Public resolution follows nameserver delegation.';
+const HONESTY = 'Zones and records are stored on /api/cloud/dns. Public resolution follows nameserver delegation. PowerDNS publication happens only when the adapter probe succeeds.';
 const TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'SRV', 'CAA'];
 
 export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
-  const state = useProductLeaf('/portal/cloud/dns', '/api/cloud/dns');
-  const payload = dataOf(state.payload);
-  const zones = asList(payload.zones);
-  const records = asList(payload.records);
+  const [payload, setPayload] = useState<unknown>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState('');
   const [zoneId, setZoneId] = useState('');
   const [domain, setDomain] = useState('');
@@ -23,6 +25,37 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
   const [content, setContent] = useState('');
   const [ttl, setTtl] = useState('300');
   const [priority, setPriority] = useState('');
+  const [editing, setEditing] = useState('');
+
+  const data = dataOf(payload);
+  const zones = asList(data.zones);
+  const records = asList(data.records);
+  const backend = (data.backend && typeof data.backend === 'object' ? data.backend : {}) as Record<string, unknown>;
+  const configured = Boolean(backend.configured);
+  const probeFailed = Boolean(backend.probeFailed) || (configured && backend.reachable === false);
+
+  const load = useCallback(async (wanted?: string) => {
+    setLoading(true);
+    const id = wanted || '';
+    const res = await fetch(id ? `/api/cloud/dns?zone=${encodeURIComponent(id)}` : '/api/cloud/dns', { cache: 'no-store' });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      setError(typeof (json as { error?: { message?: string } })?.error?.message === 'string'
+        ? (json as { error: { message: string } }).error.message
+        : 'DNS could not be loaded.');
+      setPayload(null);
+    } else {
+      setError(null);
+      setPayload(json);
+      const next = dataOf(json);
+      const nextZones = asList(next.zones);
+      const active = text(next.activeZoneId) || (nextZones[0] ? text(nextZones[0].id) : '');
+      if (active) setZoneId(active);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
 
   const activeZone = zones.find((row) => text(row.id) === zoneId) || zones[0] || null;
   const zoneRecords = useMemo(() => {
@@ -31,20 +64,21 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
   }, [records, activeZone, search]);
 
   async function createZone() {
-    state.setBusy(true);
-    const result = await sendJson('/api/cloud/dns', 'POST', { action: 'create_zone', domain: domain.trim() });
-    state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
-    await state.load();
+    setBusy(true);
+    const result = await sendJson('/api/cloud/dns', 'POST', { action: 'create_zone', zone: { domain: domain.trim() }, domain: domain.trim() });
+    setBusy(false);
+    if (!result.ok) setError(result.error);
+    else setNotice('Zone saved.');
+    await load();
   }
 
-  async function createRecord() {
+  async function saveRecord() {
     if (!activeZone) return;
-    state.setBusy(true);
+    setBusy(true);
     const result = await sendJson('/api/cloud/dns', 'POST', {
-      action: 'create_record',
-      zone: text(activeZone.id),
+      action: editing ? 'update_record' : 'create_record',
       record: {
+        id: editing || undefined,
         type,
         name: name.trim(),
         content: content.trim(),
@@ -53,34 +87,65 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
         zoneId: text(activeZone.id),
       },
     });
-    state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
-    await state.load();
+    setBusy(false);
+    if (!result.ok) setError(result.error);
+    else {
+      setNotice(editing ? 'Record updated.' : 'Record saved.');
+      setEditing('');
+      setContent('');
+    }
+    await load(text(activeZone.id));
   }
 
   async function deleteRecord(id: string) {
-    const result = await sendJson('/api/cloud/dns', 'POST', { action: 'delete_record', id, record: { id } });
-    if (!result.ok) state.setError(result.error);
-    await state.load();
+    const result = await sendJson('/api/cloud/dns', 'POST', { action: 'delete_record', record: { id } });
+    if (!result.ok) setError(result.error);
+    else setNotice('Record deleted.');
+    await load(activeZone ? text(activeZone.id) : undefined);
   }
 
   return (
     <LeafShell
       contract={contract}
       leaf={leaf}
-      live={state.live}
-      loading={state.loading}
-      error={state.error}
-      notice={state.notice}
+      live={false}
+      loading={loading}
+      error={error}
+      notice={notice}
       honesty={HONESTY}
       metrics={[
         { label: 'Zones', value: zones.length },
         { label: 'Records', value: records.length },
       ]}
-      onRefresh={() => void state.load()}
+      onRefresh={() => void load(zoneId)}
     >
+      <ProviderStatusBanner
+        connected={configured && !probeFailed}
+        provider="PowerDNS"
+        detail={
+          probeFailed
+            ? 'The PowerDNS probe failed. In-process account records still work.'
+            : text(backend.detail, 'PowerDNS status is loading. Account inventory stays visible.')
+        }
+      />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <HonestMeter label="Zones" value={zones.length} />
+        <HonestMeter label="Records on zone" value={zoneRecords.length} />
+        <HonestMeter label="Adapter" value={probeFailed ? 'Probe failed' : configured ? 'Configured' : 'Inventory only'} />
+      </div>
+      <p className="text-xs text-text-muted-v4">
+        Help: <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>{CONTACT.email.support}</a>
+      </p>
+
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter records">
-        <select className={inputClass} value={activeZone ? text(activeZone.id) : ''} onChange={(event) => setZoneId(event.target.value)}>
+        <select
+          className={inputClass}
+          value={activeZone ? text(activeZone.id) : ''}
+          onChange={(event) => {
+            setZoneId(event.target.value);
+            void load(event.target.value);
+          }}
+        >
           {zones.map((row) => (
             <option key={text(row.id)} value={text(row.id)}>
               {text(row.domain)}
@@ -112,8 +177,8 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
               <input className={inputClass} value={priority} onChange={(event) => setPriority(event.target.value)} />
             </Field>
           </div>
-          <ConsoleBtn variant="primary" disabled={!activeZone || !content.trim() || state.busy} onClick={() => void createRecord()}>
-            Add record
+          <ConsoleBtn variant="primary" disabled={!activeZone || !content.trim() || busy} onClick={() => void saveRecord()}>
+            {editing ? 'Update record' : 'Add record'}
           </ConsoleBtn>
           <LeafTable
             columns={['Type', 'Name', 'Content', 'TTL', '']}
@@ -124,9 +189,23 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
                 text(row.fqdn, text(row.name)),
                 text(row.content),
                 text(row.ttl),
-                <ConsoleBtn key={text(row.id)} variant="danger" onClick={() => void deleteRecord(text(row.id))}>
-                  Delete
-                </ConsoleBtn>,
+                <span key={text(row.id)} className="flex gap-2">
+                  <ConsoleBtn
+                    onClick={() => {
+                      setEditing(text(row.id));
+                      setType(text(row.type, 'A'));
+                      setName(text(row.name, '@'));
+                      setContent(text(row.content));
+                      setTtl(text(row.ttl, '300'));
+                      setPriority(text(row.priority));
+                    }}
+                  >
+                    Edit
+                  </ConsoleBtn>
+                  <ConsoleBtn variant="danger" onClick={() => void deleteRecord(text(row.id))}>
+                    Delete
+                  </ConsoleBtn>
+                </span>,
               ],
             }))}
             emptyTitle="No DNS records"
@@ -160,15 +239,15 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
               <input className={inputClass} value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="example.com" />
             </Field>
             <div className="flex flex-wrap gap-2">
-              <ConsoleBtn variant="primary" disabled={state.busy || !domain.trim()} onClick={() => void createZone()}>
+              <ConsoleBtn variant="primary" disabled={busy || !domain.trim()} onClick={() => void createZone()}>
                 Create zone
               </ConsoleBtn>
               {activeZone ? (
                 <ConsoleBtn
                   variant="danger"
-                  disabled={state.busy}
+                  disabled={busy}
                   onClick={() =>
-                    void sendJson('/api/cloud/dns', 'POST', { action: 'delete_zone', zoneId: text(activeZone.id) }).then(() => state.load())
+                    void sendJson('/api/cloud/dns', 'POST', { action: 'delete_zone', zone: { id: text(activeZone.id) }, zoneId: text(activeZone.id) }).then(() => load())
                   }
                 >
                   Delete zone

@@ -1,5 +1,5 @@
-import { EnterpriseDesk } from '@/components/portal/EnterpriseDesk';
+import { EntRulesConsole } from '@/components/portal/desks/ent-rulesConsole';
 
 export default function EnterpriseRulesPage() {
-  return <EnterpriseDesk kind="rules" />;
+  return <EntRulesConsole />;
 }

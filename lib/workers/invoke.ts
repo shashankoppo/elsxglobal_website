@@ -38,7 +38,14 @@ function withInvokeHonesty(response: Response, runtime: InvokeRuntime, note: str
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-export async function invokeWorkerRequest(script: string, request: Request, workerName: string): Promise<Response> {
+export type WorkerEnv = Record<string, { type: string; resource: string }>;
+
+export async function invokeWorkerRequest(
+  script: string,
+  request: Request,
+  workerName: string,
+  env: WorkerEnv = {},
+): Promise<Response> {
   const client = new WorkerdClient();
   const adapter = await client.probeAdapter();
 
@@ -46,7 +53,7 @@ export async function invokeWorkerRequest(script: string, request: Request, work
     console.info(
       `[workers] /w/${workerName}/ has no configured workerd adapter; running in-process vm. Default localhost:8787 is not treated as a fleet.`,
     );
-    const fallback = await invokeWorkerScript(script, request);
+    const fallback = await invokeWorkerScript(script, request, env);
     return withInvokeHonesty(
       fallback,
       'in-process-vm',
@@ -58,7 +65,7 @@ export async function invokeWorkerRequest(script: string, request: Request, work
     console.warn(
       `[workers] configured workerd adapter did not answer for /w/${workerName}/; falling back to in-process vm. workerd did not run.`,
     );
-    const fallback = await invokeWorkerScript(script, request);
+    const fallback = await invokeWorkerScript(script, request, env);
     return withInvokeHonesty(
       fallback,
       'in-process-vm',
@@ -67,7 +74,7 @@ export async function invokeWorkerRequest(script: string, request: Request, work
   }
 
   try {
-    const dispatched = await client.invokeOnAdapter(adapter.url, workerName, script, request);
+    const dispatched = await client.invokeOnAdapter(adapter.url, workerName, script, request, env);
     if (dispatched) {
       const loopbackNote = adapter.loopback || isLoopbackRuntimeUrl(adapter.url)
         ? ' This is a loopback adapter, not a fleet.'
@@ -82,7 +89,7 @@ export async function invokeWorkerRequest(script: string, request: Request, work
     console.warn(
       `[workers] workerd adapter answered health for /w/${workerName}/ but did not execute the request; falling back to in-process vm.`,
     );
-    const fallback = await invokeWorkerScript(script, request);
+    const fallback = await invokeWorkerScript(script, request, env);
     return withInvokeHonesty(
       fallback,
       'in-process-vm',
@@ -97,7 +104,7 @@ export async function invokeWorkerRequest(script: string, request: Request, work
     console.warn(
       `[workers] workerd invoke failed for /w/${workerName}/; falling back to in-process vm. workerd did not complete the request.`,
     );
-    const fallback = await invokeWorkerScript(script, request);
+    const fallback = await invokeWorkerScript(script, request, env);
     return withInvokeHonesty(
       fallback,
       'in-process-vm',
@@ -106,8 +113,8 @@ export async function invokeWorkerRequest(script: string, request: Request, work
   }
 }
 
-export async function invokeWorkerScript(script: string, request: Request): Promise<Response> {
-  const moduleRef: { exports: { fetch?: (req: Request) => unknown } | ((req: Request) => unknown) } = { exports: {} };
+export async function invokeWorkerScript(script: string, request: Request, env: WorkerEnv = {}): Promise<Response> {
+  const moduleRef: { exports: { fetch?: (req: Request, env?: WorkerEnv) => unknown } | ((req: Request, env?: WorkerEnv) => unknown) } = { exports: {} };
   const sandbox = {
     module: moduleRef,
     exports: moduleRef.exports,
@@ -116,6 +123,7 @@ export async function invokeWorkerScript(script: string, request: Request): Prom
     Headers,
     URL,
     fetch: safeFetch,
+    env,
     console: { log() {}, error() {}, warn() {} },
     setTimeout,
     clearTimeout,
@@ -127,7 +135,7 @@ export async function invokeWorkerScript(script: string, request: Request): Prom
     return Response.json({ error: 'This worker script does not export fetch.' }, { status: 500 });
   }
   const result = await Promise.race([
-    Promise.resolve(handler(request)),
+    Promise.resolve(handler(request, env)),
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error('WORKER_TIMEOUT')), TIMEOUT_MS)),
   ]);
   if (result instanceof Response) return result;

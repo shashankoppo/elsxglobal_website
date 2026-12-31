@@ -1,5 +1,5 @@
-import { EnterpriseDesk } from '@/components/portal/EnterpriseDesk';
+import { EntConfigConsole } from '@/components/portal/desks/ent-configConsole';
 
 export default function EnterpriseConfigurationsPage() {
-  return <EnterpriseDesk kind="config" />;
+  return <EntConfigConsole />;
 }

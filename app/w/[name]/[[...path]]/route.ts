@@ -37,7 +37,19 @@ async function handle(request: Request, rawName: string) {
     if (decision.action === 'block') {
       return Response.json({ error: 'This request was blocked by the account WAF policy.', rule: decision.rule }, { status: 403 });
     }
-    const response = await invokeWorkerRequest(String(row.script_code || ''), inbound, name);
+    const bindingRows = await sql<{ binding_type: string; binding_name: string; target_resource: string }>(
+      `SELECT binding_type, binding_name, target_resource FROM public.cloud_worker_bindings WHERE worker_id = $1`,
+      [row.id],
+    ).catch(() => []);
+    const env: Record<string, { type: string; resource: string }> = {};
+    for (const binding of bindingRows) {
+      if (!binding.binding_name) continue;
+      env[String(binding.binding_name)] = {
+        type: String(binding.binding_type || ''),
+        resource: String(binding.target_resource || ''),
+      };
+    }
+    const response = await invokeWorkerRequest(String(row.script_code || ''), inbound, name, env);
     const runtime = response.headers.get('x-vaulthost-worker-runtime') || 'in-process-vm';
     const invokeNote = decision.action === 'detect' ? `invoke detect:${decision.rule}` : 'invoke';
     await sql(

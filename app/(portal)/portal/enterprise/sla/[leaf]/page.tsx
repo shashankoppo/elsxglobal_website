@@ -1,5 +1,5 @@
-import { EnterpriseDesk } from '@/components/portal/EnterpriseDesk';
+import { EntSlaConsole } from '@/components/portal/desks/ent-slaConsole';
 
 export default function EnterpriseSlaLeafPage({ params }: { params: { leaf: string } }) {
-  return <EnterpriseDesk kind="sla" leaf={params.leaf} />;
+  return <EntSlaConsole leaf={params.leaf} />;
 }

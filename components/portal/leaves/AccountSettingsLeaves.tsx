@@ -6,6 +6,7 @@ import { Field, LeafShell, LeafTable, Unsupported, inputClass } from '@/componen
 import { asList, asRecord, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 
 export function ProfileLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/profile', '/api/portal/profile');
@@ -57,6 +58,8 @@ export function ProfileLeaves({ contract, leaf }: { contract: DeskContract; leaf
       honesty="Profile writes stay on the signed-in user."
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner connected={!state.error} provider="Profile" detail="Profile writes stay on the signed-in user." />
+      <HonestMeter label="Display name" value={displayName || null} />
       {leaf === 'records' || leaf === 'settings' || leaf === 'overview' ? (
         <div className="max-w-lg space-y-2 rounded border border-hairline p-3">
           <Field label="Display name">
@@ -162,6 +165,8 @@ export function MembersLeaves({ contract, leaf }: { contract: DeskContract; leaf
       metrics={[{ label: 'Organizations', value: memberships.length }]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner connected={!state.error} provider="Organizations" detail="Members are organization seats on this account." />
+      <HonestMeter label="Organizations" value={memberships.length} />
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter organizations">
         <select
           className={inputClass}
@@ -279,6 +284,8 @@ export function MarketplaceLeaves({ contract, leaf }: { contract: DeskContract; 
       metrics={[{ label: 'Enabled', value: installs.length }]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner connected={!state.error} provider="Marketplace" detail="Enable module writes an entitlement. It does not download a package." />
+      <HonestMeter label="Enabled" value={installs.length} />
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter modules">
         <ConsoleBtn onClick={() => void loadListings()}>Load catalog</ConsoleBtn>
       </ConsoleToolbar>
@@ -380,6 +387,8 @@ export function OpensourceLeaves({ contract, leaf }: { contract: DeskContract; l
       ]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner connected={!state.error} provider="Open-source adapters" detail="Unreachable stays unreachable." />
+      <HonestMeter label="Catalog" value={catalog.length} />
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter adapters" />
       {leaf === 'settings' ? (
         <Unsupported title="Adapter settings are read-only here" hint="This desk reports probe status. Writes stay on the owning product console." />
@@ -422,6 +431,8 @@ export function AccessSettingsLeaves({ contract, leaf }: { contract: DeskContrac
       metrics={[{ label: 'Staff role', value: text(payload.staffRole, 'none') }]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner connected={!state.error} provider="IAM identity" detail="Staff rights come from app_metadata on the server identity record." />
+      <HonestMeter label="Staff role" value={text(payload.staffRole, 'none')} />
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter access" />
       {leaf === 'records' || leaf === 'settings' || leaf === 'overview' ? (
         <div className="space-y-3">

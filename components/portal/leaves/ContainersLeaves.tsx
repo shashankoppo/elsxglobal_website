@@ -1,13 +1,23 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
-import { Field, LeafShell, LeafTable, Unsupported, inputClass } from '@/components/portal/leaves/LeafShell';
+import { ConsoleBtn, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { Field, LeafShell, LeafTable, inputClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
+import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { adapterConnected, asRecord, gatewayPending, meterValue } from '@/lib/portal/desks/compute-http';
 
-const HONESTY = 'Namespace inventory is stored here. Orchestrator actions stay unavailable until a runtime is attached.';
+const HONESTY = 'Namespace inventory is stored here. Replica, CPU, and log meters appear only when the API returns them.';
+
+const LEAVES = [
+  { id: 'overview', href: '/portal/cloud/containers', label: 'Overview' },
+  { id: 'workloads', href: '/portal/cloud/containers/workloads', label: 'Workloads' },
+  { id: 'metrics', href: '/portal/cloud/containers/metrics', label: 'Metrics' },
+  { id: 'logs', href: '/portal/cloud/containers/logs', label: 'Logs' },
+  { id: 'settings', href: '/portal/cloud/containers/settings', label: 'Settings' },
+];
 
 export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/containers', '/api/cloud/containers');
@@ -15,6 +25,8 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
   const namespaces = asList(payload.namespaces || payload.containers);
   const catalog = payload.catalog && typeof payload.catalog === 'object' ? (payload.catalog as Record<string, unknown>) : {};
   const plans = asList(catalog.plans);
+  const probe = asRecord(payload.orchestrator || payload.backend);
+  const stats = asRecord(payload.stats || payload.meters);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -24,18 +36,19 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
   const [replicas, setReplicas] = useState('1');
   const [port, setPort] = useState('');
   const [workloads, setWorkloads] = useState<Record<string, unknown>[]>([]);
+  const [logs, setLogs] = useState<Record<string, unknown>[]>([]);
+  const [detailMeters, setDetailMeters] = useState<Record<string, unknown>>({});
 
   const filtered = useMemo(
     () => namespaces.filter((row) => matchesQuery(`${text(row.displayName, text(row.name))} ${text(row.namespace)}`, search)),
     [namespaces, search],
   );
   const selected = filtered.find((row) => text(row.id) === selectedId) || filtered[0] || null;
-  const [logs, setLogs] = useState<Record<string, unknown>[]>([]);
 
   useEffect(() => {
     if (selected) void loadNamespace(text(selected.id));
     if (leaf === 'logs') void loadLogs();
-    // Load workloads or the empty orchestrator log list for this leaf.
+    // Load workloads or the orchestrator log list for this leaf.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaf, selected ? text(selected.id) : '', state.loading]);
 
@@ -46,7 +59,8 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
       setLogs([]);
       return;
     }
-    setLogs(asList(dataOf(result.json).logs));
+    const rows = asList(dataOf(result.json).logs);
+    setLogs(rows.filter((row) => text(row.message) || text(row.detail)));
   }
 
   async function loadNamespace(id: string) {
@@ -56,7 +70,12 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
       setWorkloads([]);
       return;
     }
-    setWorkloads(asList(dataOf(result.json).workloads));
+    const next = dataOf(result.json);
+    setWorkloads(asList(next.workloads));
+    setDetailMeters({
+      ...asRecord(next.stats || next.meters),
+      ...asRecord(next.namespace),
+    });
   }
 
   async function createNamespace() {
@@ -64,10 +83,12 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
     const result = await sendJson('/api/cloud/containers', 'POST', {
       action: 'create_namespace',
       displayName: displayName.trim(),
-      planId: planId || text(plans[0]?.id),
+      planId: planId || text(plans[0]?.id) || 'starter',
     });
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
+    if (gatewayPending(result.json)) state.setError('This create needs confirmation. Open the Containers overview to approve it.');
+    else if (!result.ok) state.setError(result.error);
+    else state.setNotice('Namespace recorded.');
     await state.load();
   }
 
@@ -79,13 +100,20 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
       namespaceId: text(selected.id),
       name: workloadName.trim(),
       image: image.trim(),
-      requestedReplicas: Number(replicas) || 1,
+      requestedReplicas: replicas.trim() ? Number(replicas) : undefined,
       containerPort: port.trim() ? Number(port) : undefined,
     });
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
+    if (gatewayPending(result.json)) state.setError('This workload needs confirmation. Open the Containers overview to approve it.');
+    else if (!result.ok) state.setError(result.error);
+    else state.setNotice('Workload recorded.');
     await loadNamespace(text(selected.id));
   }
+
+  const cpu = meterValue(detailMeters.cpuUsed ?? selected?.cpuUsed ?? stats.cpuUsed);
+  const mem = meterValue(detailMeters.memUsed ?? selected?.memUsed ?? stats.memUsed);
+  const pods = meterValue(detailMeters.pods ?? selected?.pods ?? stats.pods);
+  const observed = meterValue(detailMeters.observedReplicas ?? stats.observedReplicas);
 
   return (
     <LeafShell
@@ -99,6 +127,18 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
       metrics={[{ label: 'Namespaces', value: namespaces.length }]}
       onRefresh={() => void state.load()}
     >
+      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === leaf }))} />
+      <ProviderStatusBanner
+        connected={adapterConnected(probe)}
+        provider="Container orchestrator"
+        detail={text(probe.detail, 'Namespace inventory stays usable when the orchestrator is missing.')}
+      />
+      <div className="grid gap-2 sm:grid-cols-4">
+        <HonestMeter label="Pods" value={pods} />
+        <HonestMeter label="Observed replicas" value={observed} />
+        <HonestMeter label="CPU" value={cpu} />
+        <HonestMeter label="Memory" value={mem} />
+      </div>
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter namespaces">
         <select
           className={inputClass}
@@ -125,45 +165,48 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
             <Field label="Image">
               <input className={inputClass} value={image} onChange={(event) => setImage(event.target.value)} placeholder="registry/app:tag" />
             </Field>
-            <Field label="Replicas">
+            <Field label="Requested replicas">
               <input className={inputClass} value={replicas} onChange={(event) => setReplicas(event.target.value)} />
             </Field>
             <Field label="Port">
               <input className={inputClass} value={port} onChange={(event) => setPort(event.target.value)} />
             </Field>
           </div>
-          <ConsoleBtn variant="primary" disabled={!selected || state.busy || !workloadName.trim() || !image.trim()} onClick={() => void createWorkload()}>
+          <ConsoleBtn
+            variant="primary"
+            disabled={!selected || state.busy || !workloadName.trim() || !image.trim()}
+            onClick={() => void createWorkload()}
+          >
             Record workload
           </ConsoleBtn>
           <LeafTable
-            columns={['Workload', 'Image', 'Replicas', 'Port', 'Runtime']}
+            columns={['Workload', 'Image', 'Requested', 'Observed', 'Port']}
             rows={workloads.map((row) => ({
               id: text(row.id),
               cells: [
                 text(row.name),
                 text(row.image),
                 text(row.requestedReplicas, '—'),
+                row.observedReplicas == null ? 'Unavailable' : text(row.observedReplicas),
                 text(row.containerPort, '—'),
-                text(row.runtimeStatusLabel, 'inventory'),
               ],
             }))}
             emptyTitle="No workloads in this namespace"
-            emptyHint="Record a workload image. Scale, restart, and exec stay unavailable until an orchestrator is attached."
+            emptyHint="Record a workload image. Observed replicas stay unavailable until the API returns them."
           />
         </div>
       ) : null}
 
       {leaf === 'metrics' ? (
-        <Unsupported
-          title="CPU, memory, and pod counts are not published"
-          hint="The containers API stores namespace and workload inventory. Observed replica and usage meters stay unpublished."
-        />
+        <p className="text-sm text-text-secondary-v4">
+          CPU, memory, pod counts, and observed replicas stay Unavailable until the containers API or orchestrator probe returns a number. Requested replica counts are inventory, not live observations.
+        </p>
       ) : null}
 
       {leaf === 'logs' ? (
         <div className="space-y-3">
           <p className="text-sm text-text-secondary-v4">
-            The containers API returns stored log rows. Empty stays empty until an orchestrator writes them.
+            The containers API returns stored log rows. Empty stays empty until an orchestrator writes them. This desk does not invent stdout lines.
           </p>
           <LeafTable
             columns={['When', 'Workload', 'Message']}
@@ -172,7 +215,7 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
               cells: [text(row.timestamp, text(row.createdAt)), text(row.workload, text(row.name, '—')), text(row.message, text(row.detail))],
             }))}
             emptyTitle="No container logs"
-            emptyHint="GET /api/cloud/containers?action=logs returned no rows. An orchestrator is not attached."
+            emptyHint="GET /api/cloud/containers?action=logs returned no rows."
           />
         </div>
       ) : null}
@@ -183,7 +226,11 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
             columns={['Namespace', 'Plan', 'Status']}
             rows={filtered.map((row) => ({
               id: text(row.id),
-              cells: [text(row.displayName, text(row.name)), text(row.plan, text(row.planId)), text(row.inventoryStatusLabel, text(row.inventoryStatus))],
+              cells: [
+                text(row.displayName, text(row.name)),
+                text(row.plan, text(row.planId)),
+                text(row.inventoryStatusLabel, text(row.inventoryStatus)),
+              ],
             }))}
             emptyTitle="No namespaces"
             emptyHint="Create a namespace to store container inventory."
@@ -211,7 +258,12 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
                   variant="danger"
                   disabled={state.busy}
                   onClick={() =>
-                    void sendJson(`/api/cloud/containers?id=${encodeURIComponent(text(selected.id))}`, 'DELETE').then(() => state.load())
+                    void sendJson(`/api/cloud/containers?id=${encodeURIComponent(text(selected.id))}`, 'DELETE').then((result) => {
+                      if (gatewayPending(result.json)) state.setError('This delete needs confirmation. Open the Containers overview to approve it.');
+                      else if (!result.ok) state.setError(result.error);
+                      else state.setNotice('Namespace record deleted.');
+                      void state.load();
+                    })
                   }
                 >
                   Delete namespace

@@ -1,18 +1,23 @@
-import { EnterpriseDesk } from '@/components/portal/EnterpriseDesk';
-import { ENTERPRISE_DESKS } from '@/lib/portal/enterprise';
+import { EntAuditConsole } from '@/components/portal/desks/ent-auditConsole';
+import { EntConfigConsole } from '@/components/portal/desks/ent-configConsole';
+import { EntNetworkConsole } from '@/components/portal/desks/ent-networkConsole';
+import { EntRulesConsole } from '@/components/portal/desks/ent-rulesConsole';
+import { EntSlaConsole } from '@/components/portal/desks/ent-slaConsole';
+import { EntSupportConsole } from '@/components/portal/desks/ent-supportConsole';
+import { EntZtConsole } from '@/components/portal/desks/ent-ztConsole';
 
-const SLUG_KIND: Record<string, (typeof ENTERPRISE_DESKS)[number]['kind']> = {
-  'zero-trust': 'zt',
-  rules: 'rules',
-  networking: 'network',
-  sla: 'sla',
-  audit: 'audit',
-  support: 'support',
-  configurations: 'config',
-};
+const DESKS = {
+  'zero-trust': EntZtConsole,
+  rules: EntRulesConsole,
+  networking: EntNetworkConsole,
+  sla: EntSlaConsole,
+  audit: EntAuditConsole,
+  support: EntSupportConsole,
+  configurations: EntConfigConsole,
+} as const;
 
 export default function EnterpriseLeafPage({ params }: { params: { desk: string; leaf: string } }) {
-  const kind = SLUG_KIND[params.desk];
-  if (!kind) return <p className="text-sm">Unknown enterprise desk.</p>;
-  return <EnterpriseDesk kind={kind} leaf={params.leaf} />;
+  const Console = DESKS[params.desk as keyof typeof DESKS];
+  if (!Console) return <p className="text-sm">Unknown enterprise desk.</p>;
+  return <Console leaf={params.leaf} />;
 }

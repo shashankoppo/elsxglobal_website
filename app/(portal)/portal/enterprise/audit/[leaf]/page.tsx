@@ -1,5 +1,5 @@
-import { EnterpriseDesk } from '@/components/portal/EnterpriseDesk';
+import { EntAuditConsole } from '@/components/portal/desks/ent-auditConsole';
 
 export default function EnterpriseAuditLeafPage({ params }: { params: { leaf: string } }) {
-  return <EnterpriseDesk kind="audit" leaf={params.leaf} />;
+  return <EntAuditConsole leaf={params.leaf} />;
 }

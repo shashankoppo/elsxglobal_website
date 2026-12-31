@@ -1,5 +1,5 @@
-import { EnterpriseDesk } from '@/components/portal/EnterpriseDesk';
+import { EntNetworkConsole } from '@/components/portal/desks/ent-networkConsole';
 
 export default function EnterpriseNetworkingLeafPage({ params }: { params: { leaf: string } }) {
-  return <EnterpriseDesk kind="network" leaf={params.leaf} />;
+  return <EntNetworkConsole leaf={params.leaf} />;
 }

@@ -1,5 +1,5 @@
-import { EnterpriseDesk } from '@/components/portal/EnterpriseDesk';
+import { EntConfigConsole } from '@/components/portal/desks/ent-configConsole';
 
 export default function EnterpriseConfigurationsLeafPage({ params }: { params: { leaf: string } }) {
-  return <EnterpriseDesk kind="config" leaf={params.leaf} />;
+  return <EntConfigConsole leaf={params.leaf} />;
 }

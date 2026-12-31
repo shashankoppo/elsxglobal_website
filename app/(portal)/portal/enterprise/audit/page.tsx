@@ -1,5 +1,5 @@
-import { EnterpriseDesk } from '@/components/portal/EnterpriseDesk';
+import { EntAuditConsole } from '@/components/portal/desks/ent-auditConsole';
 
 export default function EnterpriseAuditPage() {
-  return <EnterpriseDesk kind="audit" />;
+  return <EntAuditConsole />;
 }

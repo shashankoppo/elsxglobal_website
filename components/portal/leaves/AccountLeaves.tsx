@@ -6,6 +6,7 @@ import { Field, LeafShell, LeafTable, Unsupported, inputClass } from '@/componen
 import { asList, asRecord, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 
 export function DomainsLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/domains', '/api/portal/domains');
@@ -272,6 +273,16 @@ export function AnalyticsLeaves({ contract, leaf }: { contract: DeskContract; le
       metrics={[{ label: 'Sites', value: sites.length }]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner
+        connected={!state.error}
+        provider="VaultAnalytics"
+        detail="First-party sites and stored event counts. PostHog and Plausible stay partial until connected."
+      />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <HonestMeter label="Sites" value={sites.length} />
+        <HonestMeter label="Events" value={summary && summary.eventCount != null ? Number(summary.eventCount) : summary && summary.event_count != null ? Number(summary.event_count) : null} />
+        <HonestMeter label="Pageviews" value={summary && summary.pageviews != null ? Number(summary.pageviews) : null} />
+      </div>
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter sites" />
       {leaf === 'query' || leaf === 'overview' ? (
         <div className="space-y-3">
@@ -357,6 +368,20 @@ export function UsageLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
       ]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner
+        connected={!state.error}
+        provider="Usage meters"
+        detail="This leaf reads stored usage_records only. Empty stays empty."
+      />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <HonestMeter label="Meter rows" value={state.error ? null : records.length} />
+        <HonestMeter
+          label="Total paise"
+          value={state.error || records.length === 0 ? null : ((payload.total_paise as number | undefined) ?? null)}
+          unavailable={records.length === 0 ? 'No meter rows' : 'Unavailable'}
+        />
+        <HonestMeter label="Products" value={state.error ? null : products.length} />
+      </div>
       <ConsoleToolbar search={q} onSearchChange={setQ} searchPlaceholder="Filter usage">
         <select className={inputClass} value={days} onChange={(event) => setDays(event.target.value)}>
           <option value="7">7 days</option>
@@ -432,6 +457,15 @@ export function AlertsLeaves({ contract, leaf }: { contract: DeskContract; leaf:
       ]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner
+        connected={!state.error}
+        provider="Account notifications"
+        detail="Alerts are stored notifications for this account."
+      />
+      <div className="grid gap-2 sm:grid-cols-2">
+        <HonestMeter label="Inbox" value={state.error ? null : notifications.length} />
+        <HonestMeter label="Unread" value={state.error ? null : text(payload.unreadCount, String(notifications.filter((row) => !row.read).length))} />
+      </div>
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter alerts">
         <ConsoleBtn onClick={() => void mark()}>Mark all read</ConsoleBtn>
       </ConsoleToolbar>

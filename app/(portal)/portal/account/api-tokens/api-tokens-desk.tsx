@@ -8,6 +8,7 @@ import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { apiErrorMessage } from '@/lib/portal/desk-contract';
 import { CUSTOMER_API_SCOPES } from '@/lib/portal/customerApiScopes';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 
 type ApiKeyRow = {
   id: string;
@@ -142,6 +143,8 @@ export function ApiTokensDesk({ leaf = 'overview' }: { leaf?: string }) {
           { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
         ]}
       />
+      <ProviderStatusBanner connected={!error} provider="API keys" detail="Secrets are shown once at create or rotate. Later reads omit the secret." />
+      <HonestMeter label="Keys" value={loading ? null : keys.length} />
       {error ? <p className="text-sm text-red-400">{error}</p> : null}
       {revealed ? (
         <div className="rounded border border-signal/30 bg-signal/10 p-4 text-sm">

@@ -4,16 +4,26 @@ import { useMemo, useState } from 'react';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, inputClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 
-const HONESTY = 'Named tunnels check in through the VaultHost connector on this deployment.';
+const HONESTY = 'Named tunnels check in through the VaultHost FRP connector (vh-connect) on this deployment.';
+
+function publishedUrl(row: Record<string, unknown>, backend: Record<string, unknown>): string {
+  const url = text(row.publicUrl);
+  if (!url) return '';
+  if (backend.relay === true) return url;
+  if (backend.dnsPublished === true) return url;
+  return '';
+}
 
 export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/tunnels', '/api/cloud/tunnel');
   const payload = dataOf(state.payload);
   const tunnels = asList(payload.tunnels);
   const connector = payload.connector && typeof payload.connector === 'object' ? (payload.connector as Record<string, unknown>) : {};
+  const backend = payload.backend && typeof payload.backend === 'object' ? (payload.backend as Record<string, unknown>) : {};
   const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const [protocol, setProtocol] = useState('http');
@@ -27,6 +37,8 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
     [tunnels, search],
   );
   const selected = filtered.find((row) => text(row.id) === selectedId) || filtered[0] || null;
+  const online = tunnels.filter((row) => text(row.status) === 'online').length;
+  const connected = Boolean(backend.configured) || backend.relay === true;
 
   async function loadTunnel(id: string) {
     const result = await getJson(`/api/cloud/tunnel?id=${encodeURIComponent(id)}`);
@@ -84,10 +96,21 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
       honesty={HONESTY}
       metrics={[
         { label: 'Tunnels', value: tunnels.length },
-        { label: 'Online', value: tunnels.filter((row) => text(row.status) === 'online').length },
+        { label: 'Online', value: online },
       ]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner
+        connected={connected}
+        provider="VaultHost FRP connector"
+        detail={text(backend.detail, 'Tunnel inventory stays available when ingress is not attached.')}
+      />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Tunnels" value={state.loading ? null : tunnels.length} />
+        <HonestMeter label="Online" value={state.loading ? null : online} />
+        <HonestMeter label="Ingress reachable" value={backend.reachable === true ? 'yes' : backend.configured === true ? 'no' : null} />
+        <HonestMeter label="Public DNS" value={backend.relay === true ? 'Relay path' : backend.dnsPublished === true ? 'Resolves' : backend.dnsPublished === false ? 'Not published' : null} />
+      </div>
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter tunnels" />
 
       {leaf === 'connectors' || leaf === 'overview' ? (
@@ -116,13 +139,13 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
 
       {leaf === 'routes' ? (
         <LeafTable
-          columns={['Tunnel', 'Protocol', 'Public host', 'Origin target']}
+          columns={['Tunnel', 'Protocol', 'Public URL', 'Origin target']}
           rows={filtered.map((row) => ({
             id: text(row.id),
-            cells: [text(row.name), text(row.protocol), text(row.hostname, text(row.publicUrl)), text(row.target)],
+            cells: [text(row.name), text(row.protocol), publishedUrl(row, backend) || 'Unpublished', text(row.target)],
           }))}
           emptyTitle="No tunnel routes"
-          emptyHint="Create a tunnel to publish a hostname on this deployment."
+          emptyHint="Create a tunnel. A public URL appears only when the tunnel runtime publishes it."
         />
       ) : null}
 
@@ -185,6 +208,11 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
                 </ConsoleBtn>
               ) : null}
             </div>
+            {selected && publishedUrl(selected, backend) ? (
+              <p className="break-all text-xs">Published URL: {publishedUrl(selected, backend)}</p>
+            ) : selected ? (
+              <p className="text-xs text-text-muted-v4">Public URL is unpublished until the tunnel runtime publishes it.</p>
+            ) : null}
             {token ? <p className="break-all text-xs">Connector token (shown once): {token}</p> : null}
             {frpc ? <pre className="overflow-x-auto rounded border border-hairline p-2 text-xs">{frpc}</pre> : null}
           </div>

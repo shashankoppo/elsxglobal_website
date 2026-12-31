@@ -216,6 +216,7 @@ export class WorkerdClient {
     workerName: string,
     script: string,
     request: Request,
+    env: Record<string, { type: string; resource: string }> = {},
   ): Promise<Response | null> {
     const inboundUrl = new URL(request.url);
     const headers: Record<string, string> = {};
@@ -233,6 +234,7 @@ export class WorkerdClient {
       path: inboundUrl.pathname + inboundUrl.search,
       headers,
       body,
+      env,
     };
     const endpoints = [
       `/api/workers/${encodeURIComponent(workerName)}/invoke`,

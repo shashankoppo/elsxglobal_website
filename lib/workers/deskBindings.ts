@@ -425,7 +425,7 @@ export async function handleWorkersBindingsDelete(req: NextRequest) {
 }
 
 /**
- * Load stored bindings for a worker id. Does not inject them into invoke.
+ * Load stored bindings for a worker id. Invoke injects this env map.
  * Secret values are not returned — only the stored secret name.
  */
 export async function loadWorkerRuntimeBindings(
@@ -436,6 +436,6 @@ export async function loadWorkerRuntimeBindings(
   return {
     bindings: loaded.rows,
     env: runtimeBindingMap(loaded.rows),
-    injectedAtInvoke: false,
+    injectedAtInvoke: true,
   };
 }

@@ -126,6 +126,7 @@ export default function PagesManagementPage() {
   const [newBuildCommand, setNewBuildCommand] = useState('npm run build');
   const [newOutputDir, setNewOutputDir] = useState('.next');
   const [newDomain, setNewDomain] = useState('');
+  const [uploadFiles, setUploadFiles] = useState<FileList | null>(null);
   const [editBranch, setEditBranch] = useState('main');
   const [editBuildCommand, setEditBuildCommand] = useState('npm run build');
   const [editOutputDir, setEditOutputDir] = useState('.next');
@@ -396,6 +397,31 @@ export default function PagesManagementPage() {
     await loadDesk(selected.id);
   };
 
+  const publishFiles = async () => {
+    if (!selected || !uploadFiles || uploadFiles.length === 0) return;
+    setBusy(true);
+    setError('');
+    try {
+      const form = new FormData();
+      form.set('projectId', selected.id);
+      Array.from(uploadFiles).forEach((file) => form.append('files', file));
+      const res = await fetch('/api/cloud/pages', { method: 'POST', body: form });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || (json as { success?: boolean }).success === false) {
+        setError(apiError(json, 'The Pages files were not published.'));
+        return;
+      }
+      const data = dataOf(json) as { message?: string };
+      setNotice(data.message || `Files stored. Open /p/${selected.name}/.`);
+      setUploadFiles(null);
+      await loadDesk(selected.id);
+    } catch {
+      setError('The Pages files were not published.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const requestDeploy = async (confirmationToken?: string, stepUpAuthToken?: string, intentId?: string) => {
     if (!selected) return;
     const result = await mutate({ action: 'deploy', projectId: selected.id }, confirmationToken, stepUpAuthToken, intentId);
@@ -597,6 +623,16 @@ export default function PagesManagementPage() {
                       </ConsoleBtn>
                       <ConsoleBtn onClick={() => void requestDeploy()} disabled={busy}>
                         Record deploy
+                      </ConsoleBtn>
+                      <label className="inline-flex items-center gap-2 text-[11px] text-text-secondary-v4">
+                        <input
+                          type="file"
+                          multiple
+                          onChange={(event) => setUploadFiles(event.target.files)}
+                        />
+                      </label>
+                      <ConsoleBtn variant="primary" disabled={busy || !uploadFiles?.length} onClick={() => void publishFiles()}>
+                        Publish files
                       </ConsoleBtn>
                       <ConsoleBtn variant="danger" onClick={() => void deleteProject()} disabled={busy}>
                         <Trash2 className="h-3.5 w-3.5" /> Delete

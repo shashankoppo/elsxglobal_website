@@ -5,6 +5,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 
 const PORT = parseInt(process.env.PORT || '8787', 10);
 const WORKERS_DIR = process.env.WORKERS_DIR || '/app/workers';
@@ -100,6 +101,59 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    const invokeMatch = pathname.match(/^\/(?:api\/)?workers\/([^/]+)\/invoke$/);
+    if (invokeMatch && req.method === 'POST') {
+      const payload = await readBody(req);
+      const safeName = String(payload.name || payload.slug || decodeURIComponent(invokeMatch[1])).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const scriptPath = path.join(WORKERS_DIR, `${safeName}.js`);
+      const script = payload.script || (fs.existsSync(scriptPath) ? fs.readFileSync(scriptPath, 'utf8') : '');
+      if (!script) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: `Worker ${safeName} not found` }));
+      }
+      try {
+        const moduleRef = { exports: {} };
+        const sandbox = {
+          module: moduleRef,
+          exports: moduleRef.exports,
+          Request,
+          Response,
+          Headers,
+          URL,
+          fetch,
+          env: payload.env || {},
+          console,
+          setTimeout,
+          clearTimeout,
+        };
+        const transformed = String(script)
+          .replace(/export\s+default\s+/g, 'module.exports = ')
+          .replace(/export\s+(async\s+)?function\s+/g, '$1function ');
+        vm.runInNewContext(transformed, vm.createContext(sandbox), { timeout: 2000 });
+        const exported = moduleRef.exports;
+        const handler = typeof exported === 'function' ? exported : exported && exported.fetch;
+        if (typeof handler !== 'function') {
+          res.writeHead(500, { 'Content-Type': 'application/json', 'x-workerd-invoke': '1' });
+          return res.end(JSON.stringify({ error: 'This worker script does not export fetch.' }));
+        }
+        const inbound = new Request(payload.url || `http://localhost${payload.path || '/'}`, {
+          method: payload.method || 'GET',
+          headers: payload.headers || {},
+          body: payload.method === 'GET' || payload.method === 'HEAD' ? undefined : payload.body || '',
+        });
+        const result = await Promise.resolve(handler(inbound, payload.env || {}));
+        const response = result instanceof Response ? result : new Response(result == null ? '' : String(result), { status: result == null ? 204 : 200 });
+        const headers = { 'x-workerd-invoke': '1' };
+        response.headers.forEach((value, key) => { headers[key] = value; });
+        res.writeHead(response.status, headers);
+        const buf = Buffer.from(await response.arrayBuffer());
+        return res.end(buf);
+      } catch (invokeErr) {
+        res.writeHead(500, { 'Content-Type': 'application/json', 'x-workerd-invoke': '1' });
+        return res.end(JSON.stringify({ error: invokeErr.message || 'Worker invoke failed' }));
+      }
+    }
+
     // Delete worker
     if (pathname.startsWith('/workers/') && req.method === 'DELETE') {
       const name = pathname.replace('/workers/', '').trim();
@@ -131,6 +185,8 @@ const server = http.createServer(async (req, res) => {
         'GET /health',
         'GET /workers',
         'POST /workers',
+        'POST /api/workers/:name/invoke',
+        'POST /workers/:name/invoke',
         'DELETE /workers/:name'
       ]
     });

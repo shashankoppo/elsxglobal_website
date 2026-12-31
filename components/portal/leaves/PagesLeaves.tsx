@@ -1,20 +1,34 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import Link from 'next/link';
+import { ConsoleBtn, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, inputClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
+import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { adapterConnected, asRecord, gatewayPending } from '@/lib/portal/desks/compute-http';
 
-const HONESTY = 'Projects store a git remote. Deployment answers at /p/<name>/ when a build is recorded.';
+const HONESTY = 'Projects store a git remote. Deployment state answers at /p/<name>/ on this deployment.';
+
+const LEAVES = [
+  { id: 'overview', href: '/portal/cloud/pages', label: 'Overview' },
+  { id: 'deployments', href: '/portal/cloud/pages/deployments', label: 'Deployments' },
+  { id: 'domains', href: '/portal/cloud/pages/domains', label: 'Custom domains' },
+  { id: 'settings', href: '/portal/cloud/pages/settings', label: 'Settings' },
+];
 
 export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/pages', '/api/cloud/pages');
-  const projects = asList(dataOf(state.payload).projects);
+  const payload = dataOf(state.payload);
+  const projects = asList(payload.projects);
+  const backend = asRecord(payload.backend);
+  const meters = asRecord(payload.meters);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [name, setName] = useState('');
+  const [uploadFiles, setUploadFiles] = useState<FileList | null>(null);
   const [gitRepo, setGitRepo] = useState('');
   const [branch, setBranch] = useState('main');
   const [buildCommand, setBuildCommand] = useState('npm run build');
@@ -67,7 +81,8 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
       domain: domain.trim() || undefined,
     });
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
+    if (gatewayPending(result.json)) state.setError('This change needs confirmation. Open the Pages overview to approve it.');
+    else if (!result.ok) state.setError(result.error);
     else state.setNotice(text(dataOf(result.json).message, 'Project recorded.'));
     await state.load();
   }
@@ -78,13 +93,15 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     const result = await sendJson('/api/cloud/pages', 'POST', {
       action: 'update',
       id: text(selected.id),
+      projectId: text(selected.id),
       branch: branch.trim(),
       buildCommand: buildCommand.trim(),
       outputDir: outputDir.trim(),
       domain: domain.trim() || null,
     });
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
+    if (gatewayPending(result.json)) state.setError('This change needs confirmation. Open the Pages overview to approve it.');
+    else if (!result.ok) state.setError(result.error);
     else state.setNotice(text(dataOf(result.json).message, 'Project settings saved.'));
     await state.load();
   }
@@ -92,10 +109,33 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
   async function deploy() {
     if (!selected) return;
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/pages', 'POST', { action: 'deploy', id: text(selected.id) });
+    const result = await sendJson('/api/cloud/pages', 'PUT', {
+      action: 'deploy',
+      id: text(selected.id),
+      projectId: text(selected.id),
+    });
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
-    else state.setNotice('Deployment request recorded. A builder run is not confirmed.');
+    if (gatewayPending(result.json)) state.setError('This deploy needs confirmation. Open the Pages overview to approve it.');
+    else if (!result.ok) state.setError(result.error);
+    else state.setNotice(text(dataOf(result.json).message, 'Deployment request recorded.'));
+    await loadProject(text(selected.id));
+    await state.load();
+  }
+
+  async function publishFiles() {
+    if (!selected || !uploadFiles?.length) return;
+    state.setBusy(true);
+    const form = new FormData();
+    form.set('projectId', text(selected.id));
+    Array.from(uploadFiles).forEach((file) => form.append('files', file));
+    const res = await fetch('/api/cloud/pages', { method: 'POST', body: form, credentials: 'include' });
+    const json = await res.json().catch(() => ({}));
+    state.setBusy(false);
+    if (!res.ok) state.setError(text((json as { error?: string }).error, 'The Pages files were not published.'));
+    else {
+      state.setNotice(text(dataOf(json).message, 'Files stored on this deployment.'));
+      setUploadFiles(null);
+    }
     await loadProject(text(selected.id));
     await state.load();
   }
@@ -105,7 +145,8 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     state.setBusy(true);
     const result = await sendJson(`/api/cloud/pages?id=${encodeURIComponent(text(selected.id))}`, 'DELETE');
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
+    if (gatewayPending(result.json)) state.setError('This delete needs confirmation. Open the Pages overview to approve it.');
+    else if (!result.ok) state.setError(result.error);
     await state.load();
   }
 
@@ -121,6 +162,17 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
       metrics={[{ label: 'Projects', value: projects.length }]}
       onRefresh={() => void state.load()}
     >
+      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === leaf }))} />
+      <ProviderStatusBanner
+        connected={adapterConnected(backend)}
+        provider="Pages builder"
+        detail={text(backend.detail, 'Projects still record on this deployment when the builder is missing.')}
+      />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <HonestMeter label="Deploys today" value={meters.deploymentsToday as number | null} />
+        <HonestMeter label="Avg build seconds" value={meters.avgBuildSeconds as number | null} />
+        <HonestMeter label="Bandwidth" value={meters.bandwidthBytes as number | null} />
+      </div>
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter projects" />
 
       {leaf === 'deployments' ? (
@@ -143,6 +195,15 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
             <ConsoleBtn variant="primary" disabled={!selected || state.busy} onClick={() => void deploy()}>
               Request deploy
             </ConsoleBtn>
+            <input type="file" multiple onChange={(event) => setUploadFiles(event.target.files)} />
+            <ConsoleBtn variant="primary" disabled={!selected || state.busy || !uploadFiles?.length} onClick={() => void publishFiles()}>
+              Publish files
+            </ConsoleBtn>
+            {selected ? (
+              <Link className="console-btn" href={`/p/${text(selected.name)}/`} target="_blank">
+                Open /p/{text(selected.name)}/
+              </Link>
+            ) : null}
           </div>
           <LeafTable
             columns={['Deployment', 'Status', 'Commit', 'Created']}
@@ -151,7 +212,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
               cells: [text(row.id), text(row.statusLabel, text(row.status)), text(row.commitHash, '—'), text(row.createdAt)],
             }))}
             emptyTitle="No deployments recorded"
-            emptyHint="Request a deploy to store a deployment row. A finished preview URL is not issued until a builder records one."
+            emptyHint="Request a deploy to store a deployment row."
           />
           {logs.length ? (
             <pre className="overflow-x-auto rounded border border-hairline p-3 text-xs">{logs.join('\n')}</pre>
@@ -164,7 +225,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
       {leaf === 'domains' ? (
         <div className="space-y-3">
           <LeafTable
-            columns={['Project', 'Stored hostname', 'Published']}
+            columns={['Project', 'Stored hostname', 'Published flag']}
             rows={filtered.map((row) => ({
               id: text(row.id),
               cells: [text(row.name), text(row.domain, '—'), row.domainPublished ? 'stored' : 'none'],
@@ -175,7 +236,12 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
           {selected ? (
             <div className="max-w-md space-y-2 rounded border border-hairline p-3">
               <Field label="Custom hostname">
-                <input className={inputClass} value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="www.example.com" />
+                <input
+                  className={inputClass}
+                  value={domain}
+                  onChange={(event) => setDomain(event.target.value)}
+                  placeholder="www.example.com"
+                />
               </Field>
               <ConsoleBtn variant="primary" disabled={state.busy} onClick={() => void updateProject()}>
                 Save hostname
@@ -217,7 +283,12 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
               <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
             </Field>
             <Field label="Git repository">
-              <input className={inputClass} value={gitRepo} onChange={(event) => setGitRepo(event.target.value)} placeholder="https://github.com/org/repo" />
+              <input
+                className={inputClass}
+                value={gitRepo}
+                onChange={(event) => setGitRepo(event.target.value)}
+                placeholder="https://github.com/org/repo"
+              />
             </Field>
             <Field label="Branch">
               <input className={inputClass} value={branch} onChange={(event) => setBranch(event.target.value)} />
@@ -229,7 +300,11 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
               <input className={inputClass} value={outputDir} onChange={(event) => setOutputDir(event.target.value)} />
             </Field>
             <div className="flex flex-wrap gap-2">
-              <ConsoleBtn variant="primary" disabled={state.busy || !gitRepo.trim()} onClick={() => void createProject()}>
+              <ConsoleBtn
+                variant="primary"
+                disabled={state.busy || !name.trim() || !gitRepo.trim()}
+                onClick={() => void createProject()}
+              >
                 Create project
               </ConsoleBtn>
               <ConsoleBtn disabled={!selected || state.busy} onClick={() => void updateProject()}>

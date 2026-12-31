@@ -7,9 +7,11 @@ import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderS
 import { deskContractById } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
+  aiStorageRuntimeGet,
   aiStorageRuntimePost,
   catalogAction,
   createCatalog,
+  dataOf,
   deleteCatalog,
   listCatalog,
   matchesQuery,
@@ -37,6 +39,9 @@ export function HyperdriveConsole({ leaf }: { leaf?: string }) {
   const [originHost, setOriginHost] = useState('');
   const [originPort, setOriginPort] = useState('5432');
   const [database, setDatabase] = useState('app');
+  const [poolLatency, setPoolLatency] = useState<number | null>(null);
+  const [poolConnected, setPoolConnected] = useState(false);
+  const [probeReason, setProbeReason] = useState('Store an origin host, then probe it.');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,6 +69,20 @@ export function HyperdriveConsole({ leaf }: { leaf?: string }) {
   }, [selected]);
 
   useEffect(() => {
+    if (!selected) {
+      setPoolLatency(null);
+      setPoolConnected(false);
+      return;
+    }
+    void aiStorageRuntimeGet('hyperdrive', selected.id).then((result) => {
+      const json = dataOf(result.json) as { poolLatency?: number | null; poolConnected?: boolean; probeReason?: string };
+      setPoolLatency(typeof json.poolLatency === 'number' ? json.poolLatency : null);
+      setPoolConnected(Boolean(json.poolConnected));
+      if (json.probeReason) setProbeReason(json.probeReason);
+    });
+  }, [selected]);
+
+  useEffect(() => {
     if (activeLeaf !== 'metrics' || !selected) return;
     void catalogAction(KIND, selected.id, 'logs').then((result) => {
       if (result.error) setError(result.error);
@@ -83,7 +102,7 @@ export function HyperdriveConsole({ leaf }: { leaf?: string }) {
     if (created.error) setError(created.error);
     else {
       setName('');
-      setNotice('Origin config stored. Pool latency stays unavailable until this desk actually connects.');
+      setNotice('Origin config stored. Probe the origin to measure TCP latency.');
       await load();
     }
   }
@@ -101,7 +120,13 @@ export function HyperdriveConsole({ leaf }: { leaf?: string }) {
     });
     setBusy(false);
     if (!saved.ok) setError(saved.error);
-    else setNotice('Origin settings saved. Pool latency remains unavailable.');
+    else {
+      const json = dataOf(saved.json) as { poolLatency?: number | null; poolConnected?: boolean; probeReason?: string };
+      setPoolLatency(typeof json.poolLatency === 'number' ? json.poolLatency : null);
+      setPoolConnected(Boolean(json.poolConnected));
+      if (json.probeReason) setProbeReason(json.probeReason);
+      setNotice(json.probeReason || 'Origin settings saved and probed.');
+    }
     await load();
   }
 
@@ -116,13 +141,13 @@ export function HyperdriveConsole({ leaf }: { leaf?: string }) {
 
   return (
     <div className="space-y-4">
-      <ConsolePageHeader title={contract.label} description="Origin host, port, and database name stored for this account. No pooler is attached." breadcrumbs={[{ href: '/portal', label: 'Portal' }, { href: `/portal/hub/${contract.group}`, label: contract.group }, { label: contract.label }]} actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>} />
-      <ProviderStatusBanner connected={false} provider="Connection pooler" detail="Origin config is stored here. This desk does not open the origin, so pool latency stays unavailable." />
+      <ConsolePageHeader title={contract.label} description="Origin host, port, and database name stored for this account. A TCP probe measures origin reachability. This is not a pooled Hyperdrive fleet." breadcrumbs={[{ href: '/portal', label: 'Portal' }, { href: `/portal/hub/${contract.group}`, label: contract.group }, { label: contract.label }]} actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>} />
+      <ProviderStatusBanner connected={poolConnected} provider="Origin TCP probe" detail={probeReason} />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <HonestMeter label="Configs" value={loading ? null : rows.length} />
         <HonestMeter label="Origin" value={selected ? `${metaText(selected.metadata, 'originHost', '—')}:${metaText(selected.metadata, 'originPort', '—')}` : null} />
         <HonestMeter label="Database" value={selected ? metaText(selected.metadata, 'database') || null : null} />
-        <HonestMeter label="Pool latency" value="Unavailable" />
+        <HonestMeter label="Origin latency" value={poolLatency == null ? 'Unavailable' : `${poolLatency} ms`} />
       </div>
       <ConsoleTabs items={contract.leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
       {error ? <p className="text-sm text-bad">{error}</p> : null}
@@ -169,8 +194,8 @@ export function HyperdriveConsole({ leaf }: { leaf?: string }) {
                   <label className="grid gap-1 text-xs text-text-muted-v4">Origin host<input className={inputClass} value={originHost} onChange={(e) => setOriginHost(e.target.value)} /></label>
                   <label className="grid gap-1 text-xs text-text-muted-v4">Origin port<input className={inputClass} value={originPort} onChange={(e) => setOriginPort(e.target.value)} /></label>
                   <label className="grid gap-1 text-xs text-text-muted-v4">Database<input className={inputClass} value={database} onChange={(e) => setDatabase(e.target.value)} /></label>
-                  <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveSettings()}>Save origin</ConsoleBtn>
-                  <ConsoleEmpty title="Pool latency unavailable" hint="This desk stores the origin. It does not connect, so latency is not measured." />
+                  <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveSettings()}>Save and probe origin</ConsoleBtn>
+                  <p className="text-xs text-text-muted-v4">{probeReason}</p>
                 </div>
               ) : null}
               <p className="text-[11px] text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'}</p>

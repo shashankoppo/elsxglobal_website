@@ -23,6 +23,15 @@ import {
   storeVariantImage,
   transformImage,
 } from '@/lib/images/runtime';
+import { probeHyperdriveOrigin } from '@/lib/hyperdrive/probe';
+import {
+  MAX_STREAM_BYTES,
+  readStreamAsset,
+  removeStreamAsset,
+  storeStreamAsset,
+  streamContentType,
+  streamPlaybackPath,
+} from '@/lib/stream/runtime';
 
 const PRODUCTS = new Set(['d1', 'vectorize', 'hyperdrive', 'images', 'stream', 'secrets', 'artifacts']);
 const RESOURCE_SELECT = 'id, kind, name, status, environment, metadata, revision, created_at, updated_at';
@@ -447,14 +456,14 @@ async function capabilities(supabase: Client, user: { id: string }) {
   return {
     d1: { engine: 'sqlite-memory', isolated: true },
     vectorize: { search: 'brute-force' },
-    hyperdrive: { originStored: true, poolLatency: null, poolConnected: false },
+    hyperdrive: { originStored: true, poolLatency: null, poolConnected: false, probe: 'tcp-origin' },
     images: {
       transform: images.ok,
       engine: images.engine,
       version: images.version,
       reason: images.reason,
     },
-    stream: { playback: false, reason: 'No stream playback backend is attached.' },
+    stream: { playback: true, reason: 'Uploaded MP4, WebM, or audio files play from this account store. This is not a global Stream CDN.' },
     secrets: { writeOnly: true, hash: 'sha256' },
     artifacts: { storage: storage.available, buckets: storage.buckets, detail: storage.detail },
   };
@@ -554,18 +563,48 @@ export async function GET(req: NextRequest) {
       lastTransformMs: typeof row.metadata.lastTransformMs === 'number' ? row.metadata.lastTransformMs : null,
     });
   }
-  if (product === 'stream') return ok({ capabilities: caps.stream, playback: false });
+  if (product === 'stream') {
+    const playback = String(url.searchParams.get('playback') || '');
+    if (playback) {
+      if (!id) return err('BAD_REQUEST', 'Stream id is required.', { status: 400 });
+      const row = await loadOwned(supabase, user.id, 'stream', id);
+      if (!row) return err('NOT_FOUND', 'That video asset is not on this desk.', { status: 404 });
+      const stored = await readStreamAsset(user.id, row.id);
+      if (!stored) return err('NOT_FOUND', 'No uploaded media is stored for this asset.', { status: 404 });
+      return new Response(new Uint8Array(stored), {
+        status: 200,
+        headers: {
+          'Content-Type': String(row.metadata.contentType || 'video/mp4'),
+          'Cache-Control': 'private, no-store',
+        },
+      });
+    }
+    if (!id) return ok({ capabilities: caps.stream, playback: caps.stream.playback });
+    const row = await loadOwned(supabase, user.id, 'stream', id);
+    if (!row) return err('NOT_FOUND', 'That video asset is not on this desk.', { status: 404 });
+    return ok({
+      resource: row,
+      stored: Boolean(row.metadata.stored),
+      playback: Boolean(row.metadata.stored),
+      playbackUrl: row.metadata.stored ? streamPlaybackPath(row.id) : null,
+      capabilities: caps.stream,
+    });
+  }
   if (product === 'hyperdrive') {
     if (!id) return ok({ capabilities: caps.hyperdrive });
     const row = await loadOwned(supabase, user.id, 'hyperdrive', id);
     if (!row) return err('NOT_FOUND', 'That accelerator is not on this desk.', { status: 404 });
+    const originHost = asText(row.metadata.originHost, 200);
+    const originPort = asText(row.metadata.originPort, 8) || '5432';
+    const probe = originHost ? await probeHyperdriveOrigin(originHost, originPort) : { poolConnected: false, poolLatency: null, reason: 'Store an origin host before probing.' };
     return ok({
       resource: row,
-      originHost: asText(row.metadata.originHost, 200),
-      originPort: asText(row.metadata.originPort, 8) || '5432',
+      originHost,
+      originPort,
       database: asText(row.metadata.database, 80),
-      poolLatency: null,
-      poolConnected: false,
+      poolLatency: probe.poolLatency,
+      poolConnected: probe.poolConnected,
+      probeReason: probe.reason,
     });
   }
   if (product === 'secrets') {
@@ -857,10 +896,41 @@ async function handleJson(supabase: Client, userId: string, body: Record<string,
     const patched = await patchResource(supabase, userId, row, { ...row.metadata, originHost, originPort, database });
     if (!patched) return err('UNAVAILABLE', 'Origin settings were not saved.', { status: 503 });
     await writeEvent(supabase, userId, row.id, 'hyperdrive', 'save-origin', `${originHost}:${originPort}`);
-    return ok({ resource: patched, poolLatency: null, poolConnected: false });
+    const probe = await probeHyperdriveOrigin(originHost, originPort);
+    return ok({ resource: patched, poolLatency: probe.poolLatency, poolConnected: probe.poolConnected, probeReason: probe.reason });
   }
 
   return err('BAD_REQUEST', 'Unknown runtime action.', { status: 400 });
+}
+
+async function handleStreamUpload(supabase: Client, user: { id: string }, form: FormData) {
+  const id = asText(form.get('id'), 80);
+  const file = form.get('file');
+  const row = await loadOwned(supabase, user.id, 'stream', id);
+  if (!row) return err('NOT_FOUND', 'That video asset is not on this desk.', { status: 404 });
+  if (!(file instanceof File)) return err('BAD_REQUEST', 'Attach a media file to upload.', { status: 400 });
+  if (file.size <= 0) return err('BAD_REQUEST', 'The selected file is empty.', { status: 400 });
+  if (file.size > MAX_STREAM_BYTES) {
+    return err('BAD_REQUEST', `Stream uploads are limited to ${Math.round(MAX_STREAM_BYTES / (1024 * 1024))} MB.`, { status: 400 });
+  }
+  const contentType = streamContentType(file.type, file.name || '');
+  if (!contentType) return err('BAD_REQUEST', 'Upload an MP4, WebM, OGG, MP3, M4A, or WAV file.', { status: 400 });
+  const body = Buffer.from(await file.arrayBuffer());
+  await storeStreamAsset({ userId: user.id, resourceId: row.id, body });
+  const patched = await patchResource(supabase, user.id, row, {
+    ...row.metadata,
+    stored: true,
+    contentType,
+    sizeBytes: body.length,
+    originalName: asText(file.name, 120) || 'media',
+  });
+  await writeEvent(supabase, user.id, row.id, 'stream', 'upload', `${contentType} ${body.length} bytes`);
+  return ok({
+    resource: patched,
+    stored: true,
+    playback: true,
+    playbackUrl: streamPlaybackPath(row.id),
+  });
 }
 
 async function handleImageUpload(supabase: Client, user: { id: string }, form: FormData) {
@@ -975,6 +1045,7 @@ export async function POST(req: NextRequest) {
   if (contentType.includes('multipart/form-data')) {
     const form = await req.formData();
     if (asText(form.get('product'), 40) === 'images') return handleImageUpload(supabase, user, form);
+    if (asText(form.get('product'), 40) === 'stream') return handleStreamUpload(supabase, user, form);
     return handleArtifactUpload(supabase, user, form);
   }
   const body = asRecord(await req.json().catch(() => null));

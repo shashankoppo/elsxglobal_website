@@ -1,17 +1,30 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, Unsupported, inputClass, areaClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
+import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { adapterConnected, asRecord, gatewayPending } from '@/lib/portal/desks/compute-http';
 
 const HONESTY = 'Publish, consume, ack, and purge run on this deployment message store.';
 
+const LEAVES = [
+  { id: 'overview', href: '/portal/cloud/queues', label: 'Overview' },
+  { id: 'messages', href: '/portal/cloud/queues/messages', label: 'Messages' },
+  { id: 'consumers', href: '/portal/cloud/queues/consumers', label: 'Consumers' },
+  { id: 'dead-letter', href: '/portal/cloud/queues/dead-letter', label: 'Dead letter' },
+  { id: 'metrics', href: '/portal/cloud/queues/metrics', label: 'Metrics' },
+  { id: 'settings', href: '/portal/cloud/queues/settings', label: 'Settings' },
+];
+
 export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/queues', '/api/cloud/queues');
-  const queues = asList(dataOf(state.payload).queues);
+  const payload = dataOf(state.payload);
+  const queues = asList(payload.queues);
+  const broker = asRecord(payload.broker || payload.backend);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [name, setName] = useState('');
@@ -52,7 +65,9 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
       maxLength: maxLength.trim() ? Number(maxLength) : undefined,
     });
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
+    if (gatewayPending(result.json)) state.setError('This create needs confirmation. Open the Queues overview to approve it.');
+    else if (!result.ok) state.setError(result.error);
+    else state.setNotice(`Queue ${name.trim()} recorded.`);
     await state.load();
   }
 
@@ -62,7 +77,9 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
     const result = await sendJson('/api/cloud/queues', 'POST', {
       action,
       id: text(selected.id),
+      queueId: text(selected.id),
       name: text(selected.name),
+      queueName: text(selected.name),
       ...extra,
     });
     state.setBusy(false);
@@ -71,9 +88,10 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
       return result;
     }
     if (action === 'consume') {
-      const payload = dataOf(result.json);
-      setConsumed(payload.message && typeof payload.message === 'object' ? (payload.message as Record<string, unknown>) : null);
+      const next = dataOf(result.json);
+      setConsumed(next.message && typeof next.message === 'object' ? (next.message as Record<string, unknown>) : null);
     }
+    if (action === 'ack') setConsumed(null);
     await loadQueue(text(selected.id));
     return result;
   }
@@ -90,6 +108,12 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
       metrics={[{ label: 'Queues', value: queues.length }]}
       onRefresh={() => void state.load()}
     >
+      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === leaf }))} />
+      <ProviderStatusBanner
+        connected={adapterConnected(broker)}
+        provider="Queue broker"
+        detail={text(broker.detail, 'Publish, consume, ack, and purge still run on this deployment.')}
+      />
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter queues">
         <select
           className={inputClass}
@@ -113,7 +137,11 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
             <textarea className={areaClass} value={message} onChange={(event) => setMessage(event.target.value)} />
           </Field>
           <div className="flex flex-wrap gap-2">
-            <ConsoleBtn variant="primary" disabled={!selected || !message.trim() || state.busy} onClick={() => void run('publish', { message })}>
+            <ConsoleBtn
+              variant="primary"
+              disabled={!selected || !message.trim() || state.busy}
+              onClick={() => void run('publish', { message })}
+            >
               Publish
             </ConsoleBtn>
             <ConsoleBtn disabled={!selected || state.busy} onClick={() => void run('consume')}>
@@ -135,12 +163,12 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
             </p>
           ) : null}
           <LeafTable
-            columns={['Id', 'Status', 'Body', 'Created']}
+            columns={['Id', 'Preview', 'Created']}
             rows={messages
-              .filter((row) => matchesQuery(`${text(row.body)} ${text(row.status)}`, search))
+              .filter((row) => matchesQuery(`${text(row.preview)} ${text(row.body)} ${text(row.status)}`, search))
               .map((row) => ({
                 id: text(row.id),
-                cells: [text(row.id), text(row.status), text(row.body), text(row.createdAt, text(row.created_at))],
+                cells: [text(row.id), text(row.preview, text(row.body)), text(row.createdAt, text(row.created_at))],
               }))}
             emptyTitle="No stored messages"
             emptyHint="Publish a message to store it on this queue."
@@ -149,29 +177,56 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
       ) : null}
 
       {leaf === 'consumers' ? (
-        <Unsupported
-          title="Consumer bindings are not stored"
-          hint="This desk can consume and ack from the portal. Worker or HTTP consumer attachments are not on the queues API."
-        />
+        <div className="space-y-3">
+          <p className="text-sm text-text-secondary-v4">
+            This desk can consume and ack from the portal. Worker or HTTP consumer attachments are not on the queues API.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <ConsoleBtn disabled={!selected || state.busy} onClick={() => void run('consume')}>
+              Consume from portal
+            </ConsoleBtn>
+            <ConsoleBtn
+              disabled={!consumed || state.busy}
+              onClick={() => void run('ack', { receipt: text(consumed?.receipt), messageId: text(consumed?.id) })}
+            >
+              Ack
+            </ConsoleBtn>
+          </div>
+          {consumed ? <p className="text-sm">In flight: {text(consumed.body)}</p> : null}
+        </div>
       ) : null}
 
       {leaf === 'dead-letter' ? (
-        <LeafTable
-          columns={['Queue', 'Dead letter', 'Max length']}
-          rows={filtered.map((row) => ({
-            id: text(row.id),
-            cells: [text(row.name), text(row.deadLetterQueue, '—'), text(row.maxLength, '—')],
-          }))}
-          emptyTitle="No queues"
-          emptyHint="Create a queue with an optional dead-letter name."
-        />
+        <div className="space-y-3">
+          <LeafTable
+            columns={['Queue', 'Dead letter', 'Max length']}
+            rows={filtered.map((row) => ({
+              id: text(row.id),
+              cells: [text(row.name), text(row.deadLetterQueue, '—'), text(row.maxLength, '—')],
+            }))}
+            emptyTitle="No queues"
+            emptyHint="Create a queue with an optional dead-letter name."
+          />
+          <Unsupported
+            title="Dead-letter routing is inventory only"
+            hint="A stored dead-letter name is not proof that a broker is routing failed messages."
+          />
+        </div>
       ) : null}
 
       {leaf === 'metrics' ? (
-        <Unsupported
-          title="Throughput and lag are not published"
-          hint="The queues API returns messagesAvailable, in-flight, lag, and throughput as unpublished. Message rows on the Messages leaf are the live store."
-        />
+        <div className="space-y-3">
+          <div className="grid gap-2 sm:grid-cols-4">
+            <HonestMeter label="Stored messages" value={selected ? messages.length : null} unavailable="Select a queue" />
+            <HonestMeter label="Available" value={selected?.messagesAvailable as number | null} />
+            <HonestMeter label="In flight" value={selected?.messagesInFlight as number | null} />
+            <HonestMeter label="Consumer lag" value={selected?.consumerLag as number | null} />
+          </div>
+          <Unsupported
+            title="Throughput and lag are not published"
+            hint="The queues API returns messagesAvailable, in-flight, lag, and throughput as unpublished. Message rows on the Messages leaf are the live store."
+          />
+        </div>
       ) : null}
 
       {leaf === 'settings' ? (
@@ -204,7 +259,12 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
                   variant="danger"
                   disabled={state.busy}
                   onClick={() =>
-                    void sendJson(`/api/cloud/queues?id=${encodeURIComponent(text(selected.id))}`, 'DELETE').then(() => state.load())
+                    void sendJson(`/api/cloud/queues?id=${encodeURIComponent(text(selected.id))}`, 'DELETE').then((result) => {
+                      if (gatewayPending(result.json)) state.setError('This delete needs confirmation. Open the Queues overview to approve it.');
+                      else if (!result.ok) state.setError(result.error);
+                      else state.setNotice('Queue record deleted.');
+                      void state.load();
+                    })
                   }
                 >
                   Delete selected

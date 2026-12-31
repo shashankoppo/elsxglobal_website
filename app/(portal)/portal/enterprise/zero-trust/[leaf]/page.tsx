@@ -1,5 +1,5 @@
-import { EnterpriseDesk } from '@/components/portal/EnterpriseDesk';
+import { EntZtConsole } from '@/components/portal/desks/ent-ztConsole';
 
 export default function EnterpriseZeroTrustLeafPage({ params }: { params: { leaf: string } }) {
-  return <EnterpriseDesk kind="zt" leaf={params.leaf} />;
+  return <EntZtConsole leaf={params.leaf} />;
 }

@@ -1,9 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, inputClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 
@@ -24,10 +26,13 @@ export function ZeroTrustLeaves({ contract, leaf }: { contract: DeskContract; le
   const apps = asList(desk.apps);
   const policies = asList(desk.policies);
   const events = asList(desk.events);
+  const sessions = asList(desk.sessions);
+  const daily = asList(desk.daily);
   const settings = desk.settings && typeof desk.settings === 'object' ? (desk.settings as Record<string, unknown>) : {};
   const owner = text(data.owner);
   const canEdit = Boolean(data.canEdit);
   const entitled = data.entitled !== false;
+  const storeConnected = !state.error;
   const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const [hostname, setHostname] = useState('');
@@ -42,6 +47,15 @@ export function ZeroTrustLeaves({ contract, leaf }: { contract: DeskContract; le
     () => apps.filter((row) => matchesQuery(`${text(row.name)} ${text(row.publicUrl)} ${text(row.originUrl)}`, search)),
     [apps, search],
   );
+
+  const allowed = daily.reduce((sum, row) => sum + (Number(row.allowed) || 0), 0);
+  const denied = daily.reduce((sum, row) => sum + (Number(row.denied) || 0), 0);
+  const gatewayRequests = apps.some((row) => text(row.gatewaySeenAt))
+    ? apps.reduce((sum, row) => {
+        const info = row.gatewayInfo && typeof row.gatewayInfo === 'object' ? (row.gatewayInfo as Record<string, unknown>) : {};
+        return sum + (Number(info.requests) || 0);
+      }, 0)
+    : null;
 
   async function post(body: Record<string, unknown>) {
     if (!canEdit) {
@@ -74,6 +88,24 @@ export function ZeroTrustLeaves({ contract, leaf }: { contract: DeskContract; le
       ]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner
+        connected={storeConnected && entitled}
+        provider="Zero Trust Access store"
+        detail={storeConnected ? 'This leaf reads and writes /api/portal/zero-trust.' : 'The Access store did not respond.'}
+      />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Applications" value={entitled ? apps.length : null} />
+        <HonestMeter label="Policies" value={entitled ? policies.length : null} />
+        <HonestMeter label="Sessions" value={entitled ? sessions.length : null} />
+        <HonestMeter label="Allowed (14d)" value={daily.length ? allowed : null} />
+        <HonestMeter label="Denied (14d)" value={daily.length ? denied : null} />
+        <HonestMeter label="Gateway requests" value={gatewayRequests} />
+      </div>
+      <p className="text-xs text-text-muted-v4">
+        <Link className="underline" href="/portal/zero-trust">Open Zero Trust console</Link>
+        {' · '}
+        <Link className="underline" href="/portal/app-access">Open application access</Link>
+      </p>
       {!entitled ? null : (
         <>
           <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter Access records" />

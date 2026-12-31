@@ -22,6 +22,16 @@ export interface DomainInfo {
   status: 'Active' | 'Expired' | 'Suspended';
   nameservers: string[];
   whoisGuard: boolean;
+  locked: boolean | null;
+}
+
+export interface NamecheapDnsHost {
+  id: string;
+  name: string;
+  type: string;
+  address: string;
+  mxPref: number;
+  ttl: number;
 }
 
 export interface NamecheapResponse<T = any> {
@@ -309,6 +319,7 @@ export class NamecheapClient {
       const expiresMatch = parsed.data.match(/<ExpiredDate>([\s\S]*?)<\/ExpiredDate>/i);
       const statusMatch = parsed.data.match(/Status="([^"]+)"/i);
       const whoisGuardMatch = parsed.data.match(/<Whoisguard Enabled="([^"]+)"/i);
+      const lockedMatch = parsed.data.match(/IsLocked="([^"]+)"/i);
 
       const nameservers: string[] = [];
       const nsRegex = /<Nameserver>([\s\S]*?)<\/Nameserver>/g;
@@ -332,6 +343,7 @@ export class NamecheapClient {
         status,
         nameservers,
         whoisGuard: whoisGuardMatch ? whoisGuardMatch[1].toLowerCase() === 'true' : false,
+        locked: lockedMatch ? lockedMatch[1].toLowerCase() === 'true' : null,
       };
 
       return { success: true, data: domainInfo };
@@ -411,13 +423,40 @@ export class NamecheapClient {
     }
   }
 
+  async findWhoisGuardId(domain: string): Promise<NamecheapResponse<string>> {
+    try {
+      const xml = await this.executeCommand('namecheap.whoisguard.getList', { PageSize: '100' });
+      const parsed = this.parseXmlResponse(xml);
+      if (!parsed.success || !parsed.data) {
+        return { success: false, error: parsed.error || 'Namecheap WhoisGuard list could not be loaded.' };
+      }
+      const blocks = parsed.data.match(/<Whoisguard\b[^>]*\/?>[\s\S]*?(?:<\/Whoisguard>|(?=<Whoisguard\b)|$)/gi)
+        || parsed.data.match(/<Whoisguard\b[^>]*\/?>/gi)
+        || [];
+      for (const block of blocks) {
+        const nameMatch = block.match(/<DomainName>([\s\S]*?)<\/DomainName>/i) || block.match(/DomainName="([^"]+)"/i);
+        const idMatch = block.match(/\bID="([^"]+)"/i) || block.match(/<ID>([\s\S]*?)<\/ID>/i);
+        if (nameMatch && idMatch && nameMatch[1].trim().toLowerCase() === domain.toLowerCase()) {
+          return { success: true, data: idMatch[1].trim() };
+        }
+      }
+      return { success: false, error: 'Namecheap has no WhoisGuard subscription recorded for this domain.' };
+    } catch (error: any) {
+      return { success: false, error: error.message || 'Namecheap WhoisGuard id could not be loaded.' };
+    }
+  }
+
   /**
    * Enables WhoisGuard privacy protection for a domain.
-   * @param domain Target domain name
+   * Namecheap requires the WhoisGuard subscription id, not only the domain name.
    */
   async enableWhoisGuard(domain: string): Promise<NamecheapResponse<void>> {
     try {
-      const xml = await this.executeCommand('namecheap.whoisguard.enable', { DomainName: domain });
+      const listed = await this.findWhoisGuardId(domain);
+      if (!listed.success || !listed.data) {
+        return { success: false, error: listed.error || 'Namecheap WhoisGuard is not available for this domain.' };
+      }
+      const xml = await this.executeCommand('namecheap.whoisguard.enable', { WhoisguardID: listed.data });
       const parsed = this.parseXmlResponse(xml);
 
       if (!parsed.success) {
@@ -427,6 +466,95 @@ export class NamecheapClient {
       return { success: true };
     } catch (error: any) {
       return { success: false, error: error.message || 'Unknown error occurred while enabling WhoisGuard' };
+    }
+  }
+
+  async disableWhoisGuard(domain: string): Promise<NamecheapResponse<void>> {
+    try {
+      const listed = await this.findWhoisGuardId(domain);
+      if (!listed.success || !listed.data) {
+        return { success: false, error: listed.error || 'Namecheap WhoisGuard is not available for this domain.' };
+      }
+      const xml = await this.executeCommand('namecheap.whoisguard.disable', { WhoisguardID: listed.data });
+      const parsed = this.parseXmlResponse(xml);
+      if (!parsed.success) {
+        return { success: false, error: parsed.error || 'Failed to disable WhoisGuard' };
+      }
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message || 'Unknown error occurred while disabling WhoisGuard' };
+    }
+  }
+
+  async setRegistrarLock(domain: string, locked: boolean): Promise<NamecheapResponse<void>> {
+    try {
+      const xml = await this.executeCommand('namecheap.domains.setRegistrarLock', {
+        DomainName: domain,
+        LockAction: locked ? 'LOCK' : 'UNLOCK',
+      });
+      const parsed = this.parseXmlResponse(xml);
+      if (!parsed.success) {
+        return { success: false, error: parsed.error || 'Namecheap did not update the registrar lock.' };
+      }
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message || 'Namecheap registrar lock could not be updated.' };
+    }
+  }
+
+  async getHosts(domain: string): Promise<NamecheapResponse<NamecheapDnsHost[]>> {
+    try {
+      const parts = domain.split('.');
+      const xml = await this.executeCommand('namecheap.domains.dns.getHosts', {
+        SLD: parts[0] || '',
+        TLD: parts.slice(1).join('.'),
+      });
+      const parsed = this.parseXmlResponse(xml);
+      if (!parsed.success || !parsed.data) {
+        return { success: false, error: parsed.error || 'Namecheap DNS records could not be loaded.' };
+      }
+      const hosts: NamecheapDnsHost[] = [];
+      const hostRegex = /<host\s+([^>]+)\/?>/gi;
+      let match: RegExpExecArray | null;
+      while ((match = hostRegex.exec(parsed.data)) !== null) {
+        const attrs = match[1];
+        const id = attrs.match(/HostId="([^"]+)"/i)?.[1] || String(hosts.length + 1);
+        const name = attrs.match(/Name="([^"]*)"/i)?.[1] ?? '@';
+        const type = (attrs.match(/Type="([^"]+)"/i)?.[1] || 'A').toUpperCase();
+        const address = attrs.match(/Address="([^"]*)"/i)?.[1] || '';
+        const mxPref = Number(attrs.match(/MXPref="([^"]+)"/i)?.[1] || 10);
+        const ttl = Number(attrs.match(/TTL="([^"]+)"/i)?.[1] || 1800);
+        hosts.push({ id, name, type, address, mxPref: Number.isFinite(mxPref) ? mxPref : 10, ttl: Number.isFinite(ttl) ? ttl : 1800 });
+      }
+      return { success: true, data: hosts };
+    } catch (error: any) {
+      return { success: false, error: error.message || 'Namecheap DNS records could not be loaded.' };
+    }
+  }
+
+  async setHosts(domain: string, hosts: NamecheapDnsHost[]): Promise<NamecheapResponse<void>> {
+    try {
+      const parts = domain.split('.');
+      const query: Record<string, string> = {
+        SLD: parts[0] || '',
+        TLD: parts.slice(1).join('.'),
+      };
+      hosts.forEach((host, index) => {
+        const n = String(index + 1);
+        query[`HostName${n}`] = host.name || '@';
+        query[`RecordType${n}`] = host.type;
+        query[`Address${n}`] = host.address;
+        query[`MXPref${n}`] = String(host.mxPref || 10);
+        query[`TTL${n}`] = String(host.ttl || 1800);
+      });
+      const xml = await this.executeCommand('namecheap.domains.dns.setHosts', query);
+      const parsed = this.parseXmlResponse(xml);
+      if (!parsed.success) {
+        return { success: false, error: parsed.error || 'Namecheap did not save DNS records.' };
+      }
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message || 'Namecheap DNS records could not be saved.' };
     }
   }
 

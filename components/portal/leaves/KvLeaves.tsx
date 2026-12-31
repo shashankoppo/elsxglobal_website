@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { Field, LeafShell, LeafTable, inputClass, areaClass } from '@/components/portal/leaves/LeafShell';
-import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
+import { asList, asRecord, dataOf, getJson, matchesQuery, sendJson, text } from '@/lib/portal/desks/ai-storage-http';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 
@@ -13,7 +14,8 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
   const state = useProductLeaf('/portal/cloud/kv', '/api/cloud/kv');
   const payload = dataOf(state.payload);
   const namespaces = asList(payload.namespaces);
-  const stats = payload.stats && typeof payload.stats === 'object' ? (payload.stats as Record<string, unknown>) : {};
+  const stats = asRecord(payload.stats);
+  const backend = asRecord(payload.backend);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState('');
   const [nsName, setNsName] = useState('');
@@ -57,6 +59,10 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
     });
     state.setBusy(false);
     if (!result.ok) state.setError(result.error);
+    else {
+      setNsName('');
+      setDescription('');
+    }
     await state.load();
   }
 
@@ -102,6 +108,17 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
       ]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner
+        connected={/valkey|redis/i.test(text(backend.title))}
+        provider="Key-value adapter"
+        detail={text(backend.detail, HONESTY)}
+      />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <HonestMeter label="Namespaces" value={state.loading ? null : text(stats.totalNamespaces, String(namespaces.length))} />
+        <HonestMeter label="Keys" value={state.loading ? null : text(stats.totalKeys, '0')} />
+        <HonestMeter label="Stored" value={state.loading ? null : text(stats.totalSizeLabel, '0 B')} />
+      </div>
+
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter namespaces">
         <select
           className={inputClass}
@@ -119,7 +136,22 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
         </select>
       </ConsoleToolbar>
 
-      {leaf === 'objects' || leaf === 'overview' ? (
+      {leaf === 'overview' ? (
+        <div className="space-y-2">
+          <p className="text-xs text-text-secondary-v4">Create a namespace on Settings, then put keys on Objects.</p>
+          <LeafTable
+            columns={['Namespace', 'Keys', 'Size']}
+            rows={filtered.map((row) => ({
+              id: text(row.id),
+              cells: [text(row.name), text(row.entryCount, '0'), text(row.sizeLabel, text(row.sizeBytes, '0'))],
+            }))}
+            emptyTitle="No namespaces"
+            emptyHint="Create a namespace before putting keys."
+          />
+        </div>
+      ) : null}
+
+      {leaf === 'objects' ? (
         <div className="space-y-3">
           <div className="grid gap-2 md:grid-cols-2">
             <Field label="Prefix">

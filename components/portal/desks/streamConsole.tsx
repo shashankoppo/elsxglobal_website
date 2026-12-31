@@ -7,13 +7,16 @@ import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderS
 import { deskContractById } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
+  aiStorageRuntimeGet,
   catalogAction,
   createCatalog,
+  dataOf,
   deleteCatalog,
   listCatalog,
   matchesQuery,
   metaText,
   saveCatalogFields,
+  sendForm,
   type CatalogEvent,
   type CatalogResource,
 } from '@/lib/portal/desks/ai-storage-http';
@@ -39,6 +42,8 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
   const [environment, setEnvironment] = useState('production');
   const [binding, setBinding] = useState('');
   const [triggerNote, setTriggerNote] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,6 +73,17 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
   }, [selected]);
 
   useEffect(() => {
+    if (!selected) {
+      setPlaybackUrl(null);
+      return;
+    }
+    void aiStorageRuntimeGet(KIND, selected.id).then((result) => {
+      const json = dataOf(result.json);
+      setPlaybackUrl(typeof json.playbackUrl === 'string' ? json.playbackUrl : null);
+    });
+  }, [selected]);
+
+  useEffect(() => {
     if ((activeLeaf !== 'metrics' && activeLeaf !== 'logs') || !selected) return;
     void catalogAction(KIND, selected.id, activeLeaf === 'metrics' ? 'metrics' : 'logs').then((result) => {
       if (result.error) setError(result.error);
@@ -88,7 +104,24 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
     if (created.error) setError(created.error);
     else {
       setName('');
-      setNotice('Video asset recorded.');
+      setNotice('Video asset recorded. Upload a media file to enable playback.');
+      await load();
+    }
+  }
+
+  async function upload() {
+    if (!selected || !file) return;
+    setBusy(true);
+    const form = new FormData();
+    form.set('product', 'stream');
+    form.set('id', selected.id);
+    form.set('file', file);
+    const uploaded = await sendForm('/api/portal/ai-storage-runtime', form, 'The media file was not stored.');
+    setBusy(false);
+    if (!uploaded.ok) setError(uploaded.error);
+    else {
+      setFile(null);
+      setNotice('Media stored. Playback uses the uploaded file on this deployment.');
       await load();
     }
   }
@@ -109,7 +142,7 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
     await catalogAction(KIND, selected.id, 'trigger', { triggerNote });
     await saveCatalogFields(KIND, selected.id, { triggerNote });
     setBusy(false);
-    setNotice('Trigger note recorded.');
+    setNotice('Trigger note recorded. This desk does not start a playback job from that note.');
     await load();
   }
 
@@ -122,16 +155,14 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
 
   if (!contract) return <ConsoleEmpty title="Unknown desk" hint="Stream is not on this portal." />;
 
-  const source = selected ? metaText(selected.metadata, 'sourceUrl') : '';
-
   return (
     <div className="space-y-4">
-      <ConsolePageHeader title={contract.label} description="Video asset records for this account. Playback is not offered on this deployment." breadcrumbs={[{ href: '/portal', label: 'Portal' }, { href: `/portal/hub/${contract.group}`, label: contract.group }, { label: contract.label }]} actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>} />
-      <ProviderStatusBanner connected={false} provider="Stream playback runtime" detail="Asset source, duration, and binding notes are stored on this account. There is no playback backend, so play controls are omitted." />
+      <ConsolePageHeader title={contract.label} description="Upload MP4, WebM, or audio for this account and play it in the browser. This is not a global Stream CDN." breadcrumbs={[{ href: '/portal', label: 'Portal' }, { href: `/portal/hub/${contract.group}`, label: contract.group }, { label: contract.label }]} actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>} />
+      <ProviderStatusBanner connected={Boolean(playbackUrl)} provider="Local stream playback" detail="Playback uses the uploaded file on this deployment. A transcoding fleet is not attached." />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <HonestMeter label="Assets" value={loading ? null : rows.length} />
         <HonestMeter label="Duration" value={selected ? metaText(selected.metadata, 'duration') || null : null} />
-        <HonestMeter label="Playback" value="Unavailable" />
+        <HonestMeter label="Playback" value={playbackUrl ? 'Ready' : 'Upload required'} />
         <HonestMeter label="Live sync" value={live ? 'connected' : 'reconnecting'} />
       </div>
       <ConsoleTabs items={contract.leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
@@ -152,7 +183,7 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
       ) : null}
 
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search video assets" />
-      {!loading && filtered.length === 0 ? <ConsoleEmpty title="No video assets" hint="Record a source URL. Duration stays empty until you store it." /> : null}
+      {!loading && filtered.length === 0 ? <ConsoleEmpty title="No video assets" hint="Record a source URL, then upload a media file." /> : null}
 
       {filtered.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,22rem)]">
@@ -178,6 +209,11 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
                 <div className="space-y-2">
                   <label className="grid gap-1 text-xs text-text-muted-v4">Source URL<input className={inputClass} value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} /></label>
                   <ConsoleBtn variant="primary" disabled={busy} onClick={() => void saveFields({ sourceUrl }, 'Source saved.')}>Save source</ConsoleBtn>
+                  <label className="grid gap-1 text-xs text-text-muted-v4">
+                    Media file
+                    <input className={inputClass} type="file" accept="video/mp4,video/webm,video/ogg,audio/mpeg,audio/mp4,audio/ogg,audio/wav" onChange={(event) => setFile(event.target.files?.[0] || null)} />
+                  </label>
+                  <ConsoleBtn variant="primary" disabled={busy || !file} onClick={() => void upload()}>Upload media</ConsoleBtn>
                 </div>
               ) : null}
               {activeLeaf === 'settings' ? (
@@ -199,10 +235,11 @@ export function StreamConsole({ leaf }: { leaf?: string }) {
                   <ConsoleBtn variant="primary" disabled={busy} onClick={() => void recordTrigger()}>Record trigger</ConsoleBtn>
                 </div>
               ) : null}
-              <ConsoleEmpty
-                title="Playback unavailable"
-                hint={source ? `Stored source ${source} is recorded. No stream runtime is attached to play it from this desk.` : 'Store a source URL. Playback stays unavailable until a stream runtime answers.'}
-              />
+              {playbackUrl ? (
+                <video className="w-full rounded border border-hairline" controls src={playbackUrl} />
+              ) : (
+                <ConsoleEmpty title="Playback unavailable" hint="Upload an MP4, WebM, or audio file for this asset." />
+              )}
               <ConsoleBtn variant="danger" onClick={() => void remove(selected)}>Delete asset</ConsoleBtn>
             </div>
           ) : null}

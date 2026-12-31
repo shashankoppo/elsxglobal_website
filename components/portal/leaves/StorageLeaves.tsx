@@ -2,8 +2,21 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
-import { Field, LeafShell, LeafTable, Unsupported, inputClass } from '@/components/portal/leaves/LeafShell';
-import { asList, dataOf, getJson, matchesQuery, sendForm, sendJson, text } from '@/components/portal/leaves/leafHttp';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { Field, LeafShell, LeafTable, inputClass } from '@/components/portal/leaves/LeafShell';
+import {
+  asList,
+  asRecord,
+  dataOf,
+  getJson,
+  honestStorageCopy,
+  matchesQuery,
+  publicObjectPath,
+  sendForm,
+  sendJson,
+  text,
+} from '@/lib/portal/desks/ai-storage-http';
+import { STORAGE_REGIONS } from '@/lib/storage/objectKeys';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 
@@ -13,9 +26,12 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
   const state = useProductLeaf('/portal/cloud/storage', '/api/cloud/storage');
   const payload = dataOf(state.payload);
   const buckets = asList(payload.buckets);
-  const stats = payload.stats && typeof payload.stats === 'object' ? (payload.stats as Record<string, unknown>) : {};
+  const stats = asRecord(payload.stats);
+  const copy = honestStorageCopy(text(payload.adapterTitle), text(payload.adapterDetail));
   const [search, setSearch] = useState('');
   const [bucketName, setBucketName] = useState('');
+  const [region, setRegion] = useState('ap_south_mumbai');
+  const [publicAccess, setPublicAccess] = useState(false);
   const [selected, setSelected] = useState('');
   const [prefix, setPrefix] = useState('');
   const [objects, setObjects] = useState<Record<string, unknown>[]>([]);
@@ -29,10 +45,10 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
   const active = filtered.find((row) => text(row.name) === selected || text(row.id) === selected) || filtered[0] || null;
 
   useEffect(() => {
-    if (active) void loadObjects(text(active.name, text(active.id)));
+    if (active) void loadObjects(text(active.id, text(active.name)));
     // Load objects for the selected bucket.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active ? text(active.name, text(active.id)) : '', state.loading]);
+  }, [active ? text(active.id, text(active.name)) : '', state.loading]);
 
   async function loadObjects(bucket: string, nextPrefix = prefix) {
     const result = await getJson(
@@ -48,23 +64,31 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
 
   async function createBucket() {
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/storage', 'POST', { action: 'create_bucket', name: bucketName.trim() });
+    const result = await sendJson('/api/cloud/storage', 'POST', {
+      action: 'create_bucket',
+      bucket: { name: bucketName.trim(), region, publicAccess },
+      publicAccess,
+    });
     state.setBusy(false);
     if (!result.ok) state.setError(result.error);
+    else {
+      setBucketName('');
+      setPublicAccess(false);
+    }
     await state.load();
   }
 
   async function upload() {
     if (!active || !file) return;
     const form = new FormData();
-    form.set('bucket', text(active.name, text(active.id)));
+    form.set('bucket', text(active.id, text(active.name)));
     form.set('file', file);
     if (objectKey.trim()) form.set('key', objectKey.trim());
     state.setBusy(true);
     const result = await sendForm('/api/cloud/storage', form);
     state.setBusy(false);
     if (!result.ok) state.setError(result.error);
-    await loadObjects(text(active.name, text(active.id)));
+    await loadObjects(text(active.id, text(active.name)));
     await state.load();
   }
 
@@ -73,12 +97,13 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
     state.setBusy(true);
     const result = await sendJson('/api/cloud/storage', 'POST', {
       action: 'delete_object',
+      bucketId: text(active.id),
       bucket: text(active.name, text(active.id)),
       key,
     });
     state.setBusy(false);
     if (!result.ok) state.setError(result.error);
-    await loadObjects(text(active.name, text(active.id)));
+    await loadObjects(text(active.id, text(active.name)));
   }
 
   return (
@@ -97,24 +122,47 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
       ]}
       onRefresh={() => void state.load()}
     >
+      <ProviderStatusBanner connected={text(payload.adapter) === 'minio'} provider="Object store adapter" detail={copy.detail} />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <HonestMeter label="Buckets" value={state.loading ? null : buckets.length} />
+        <HonestMeter label="Objects" value={state.loading ? null : text(stats.totalObjects, '0')} />
+        <HonestMeter label="Stored" value={state.loading ? null : text(stats.totalSizeLabel, '0 B')} />
+      </div>
+
       <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter buckets">
         <select
           className={inputClass}
-          value={active ? text(active.name, text(active.id)) : ''}
+          value={active ? text(active.id, text(active.name)) : ''}
           onChange={(event) => {
             setSelected(event.target.value);
             void loadObjects(event.target.value);
           }}
         >
           {filtered.map((row) => (
-            <option key={text(row.id, text(row.name))} value={text(row.name, text(row.id))}>
+            <option key={text(row.id, text(row.name))} value={text(row.id, text(row.name))}>
               {text(row.name)}
             </option>
           ))}
         </select>
       </ConsoleToolbar>
 
-      {leaf === 'objects' || leaf === 'overview' ? (
+      {leaf === 'overview' ? (
+        <div className="space-y-2 text-xs text-text-secondary-v4">
+          <p>{copy.title}. {HONESTY}</p>
+          <p>Create a bucket on Settings. Turn on public-read only when objects should answer at /s/&lt;bucket&gt;/&lt;key&gt;.</p>
+          <LeafTable
+            columns={['Bucket', 'Objects', 'Public read', 'Status']}
+            rows={filtered.map((row) => ({
+              id: text(row.id, text(row.name)),
+              cells: [text(row.name), text(row.objects, '0'), row.publicAccess ? 'yes' : 'no', text(row.status, 'active')],
+            }))}
+            emptyTitle="No buckets"
+            emptyHint="Create a bucket on Settings after an object storage plan is on the account."
+          />
+        </div>
+      ) : null}
+
+      {leaf === 'objects' ? (
         <div className="space-y-3">
           <div className="grid gap-2 md:grid-cols-3">
             <Field label="Prefix">
@@ -122,7 +170,7 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
                 className={inputClass}
                 value={prefix}
                 onChange={(event) => setPrefix(event.target.value)}
-                onBlur={() => active && void loadObjects(text(active.name, text(active.id)), prefix)}
+                onBlur={() => active && void loadObjects(text(active.id, text(active.name)), prefix)}
               />
             </Field>
             <Field label="Object key">
@@ -146,13 +194,18 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
                   text(row.sizeLabel, text(row.sizeBytes)),
                   text(row.contentType),
                   text(row.uploadedAt),
-                  <span key={text(row.key)} className="flex gap-2">
+                  <span key={text(row.key)} className="flex flex-wrap gap-2">
                     <a
                       className="console-btn"
-                      href={`/api/cloud/storage?bucket=${encodeURIComponent(text(active?.name, text(active?.id)))}&download=${encodeURIComponent(text(row.key))}`}
+                      href={`/api/cloud/storage?bucket=${encodeURIComponent(text(active?.id, text(active?.name)))}&download=${encodeURIComponent(text(row.key))}`}
                     >
                       Download
                     </a>
+                    {active?.publicAccess ? (
+                      <a className="console-btn" href={publicObjectPath(text(active.name), text(row.key))} target="_blank" rel="noreferrer">
+                        Public URL
+                      </a>
+                    ) : null}
                     <ConsoleBtn variant="danger" onClick={() => void deleteObject(text(row.key))}>
                       Delete
                     </ConsoleBtn>
@@ -183,7 +236,7 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
             columns={['Bucket', 'Region', 'Status']}
             rows={filtered.map((row) => ({
               id: text(row.id, text(row.name)),
-              cells: [text(row.name), text(row.region, '—'), text(row.status, 'active')],
+              cells: [text(row.name), text(row.regionLabel, text(row.region, '—')), text(row.status, 'active')],
             }))}
             emptyTitle="No buckets"
             emptyHint="Create a bucket to store objects."
@@ -192,6 +245,19 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
             <Field label="Bucket name">
               <input className={inputClass} value={bucketName} onChange={(event) => setBucketName(event.target.value)} />
             </Field>
+            <Field label="Inventory region">
+              <select className={inputClass} value={region} onChange={(event) => setRegion(event.target.value)}>
+                {STORAGE_REGIONS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <label className="flex items-center gap-2 text-xs text-text-muted-v4">
+              <input type="checkbox" checked={publicAccess} onChange={(event) => setPublicAccess(event.target.checked)} />
+              Public-read. Objects then answer at /s/&lt;bucket&gt;/&lt;key&gt;.
+            </label>
             <div className="flex flex-wrap gap-2">
               <ConsoleBtn variant="primary" disabled={state.busy || !bucketName.trim()} onClick={() => void createBucket()}>
                 Create bucket
@@ -201,17 +267,20 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
                   variant="danger"
                   disabled={state.busy}
                   onClick={() =>
-                    void sendJson(`/api/cloud/storage?name=${encodeURIComponent(text(active.name))}`, 'DELETE').then(() => state.load())
+                    void sendJson('/api/cloud/storage', 'POST', {
+                      action: 'delete_bucket',
+                      id: text(active.id),
+                      force: Number(active.objects || 0) > 0,
+                    }).then(() => state.load())
                   }
                 >
                   Delete selected bucket
                 </ConsoleBtn>
               ) : null}
             </div>
-            <Unsupported
-              title="Access keys stay unpublished"
-              hint="Live object-store access keys are issued only after an adapter is published. Use portal upload for objects on this account."
-            />
+            <p className="text-xs text-text-muted-v4">
+              Adapter keys stay unpublished unless the optional object-store adapter answers a probe. Portal upload stores objects on this account.
+            </p>
           </div>
         </div>
       ) : null}

@@ -1,4 +1,4 @@
-/** Stored worker bindings. Invoke still needs a later wiring pass to inject these. */
+/** Stored worker bindings. /w invoke injects the binding map as env; secret values stay hashed. */
 
 export const DESK_BINDING_TYPES = ['kv_namespace', 'queue', 'secret'] as const;
 export type DeskBindingType = (typeof DESK_BINDING_TYPES)[number];
@@ -23,9 +23,9 @@ export type AttachableResource = {
 
 export function bindingsInvokeCopy() {
   return {
-    injectedAtInvoke: false,
+    injectedAtInvoke: true,
     detail:
-      'Bindings are stored on the worker record. /w/<name>/ invoke does not pass env or bindings into the script until the invoke path loads them.',
+      'Bindings are stored on the worker record and passed into /w/<name>/ as env. Secret values are not recovered; the script receives the secret name only.',
   };
 }
 

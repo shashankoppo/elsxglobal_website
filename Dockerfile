@@ -1,13 +1,14 @@
 # ================================================================
 # ELSxGlobal / VaultHost — Production Dockerfile
-# Base: node:20-slim (Debian Bookworm)
-#   • Native @next/swc-linux-x64-gnu binary support for Next 13.5.1
+# Base: node:22-slim (Debian Bookworm)
+#   • Native @next/swc-linux-x64-gnu binary support for Next 13.5.x
+#   • node:sqlite is available natively on Node 22 for the D1 runtime
 #   • Fast builds with native glibc and no WASM fallback
 #   • Includes devDependencies (Tailwind, PostCSS, Autoprefixer) for build
 # ================================================================
 
 # ── Stage 1: Build ───────────────────────────────────────────────
-FROM node:20-slim AS builder
+FROM node:22-slim AS builder
 
 WORKDIR /app
 
@@ -29,7 +30,7 @@ COPY package.json package-lock.json ./
 COPY packages/contracts/package.json ./packages/contracts/package.json
 COPY packages/platform-kit/package.json ./packages/platform-kit/package.json
 # Lockfile-faithful install (must match CI). If this fails, regenerate lockfile
-# inside the same Node image tag: docker run --rm -v "$PWD":/app -w /app node:20-slim npm install --package-lock-only
+# inside the same Node image tag: docker run --rm -v "$PWD":/app -w /app node:22-slim npm install --package-lock-only
 RUN npm ci --include=dev
 
 # Copy workspace sources before build (transpilePackages + plain-Node dist)
@@ -49,7 +50,7 @@ ENV NODE_ENV=production
 RUN node tools/build-sdk-package.mjs && npm run build
 
 # ── Stage 2: Serve ───────────────────────────────────────────────
-FROM node:20-slim AS runner
+FROM node:22-slim AS runner
 
 WORKDIR /app
 

@@ -1,11 +1,9 @@
 import { CONTACT } from '@/lib/contact'
+import { publishedSiteOrigin } from '@/lib/platform/publicSite'
 import type { MailEventId, MailEventPayload } from '@/lib/mail/events'
 
 function siteUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') ||
-    CONTACT.website.main
-  )
+  return publishedSiteOrigin()
 }
 
 function escapeHtml(value: string): string {

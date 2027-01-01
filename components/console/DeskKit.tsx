@@ -49,10 +49,10 @@ export function DeskField({ label, hint, children }: { label: string; hint?: str
 export function DeskNotice({ tone, children }: { tone: 'error' | 'ok' | 'warn'; children: React.ReactNode }) {
   const cls =
     tone === 'error'
-      ? 'border-red-500/30 bg-red-500/10 text-red-300'
+      ? 'border-red-600/40 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300'
       : tone === 'ok'
-        ? 'border-green-500/30 bg-green-500/10 text-green-300'
-        : 'border-amber-500/30 bg-amber-500/10 text-amber-200';
+        ? 'border-green-700/40 bg-green-50 text-green-900 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-300'
+        : 'border-amber-700/40 bg-amber-50 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200';
   return (
     <div role={tone === 'error' ? 'alert' : 'status'} className={cn('rounded-xl border px-4 py-3 text-xs', cls)}>
       {children}
@@ -85,7 +85,7 @@ export function DeskCode({ value, label }: { value: string; label?: string }) {
         <p className="text-xs font-semibold text-text-primary-v4">{label || ''}</p>
         <CopyButton value={value} />
       </div>
-      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-hairline bg-ink p-3 font-mono text-[11px] text-text-secondary-v4">
+      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-hairline bg-ink-surface-2 p-3 font-mono text-[11px] text-text-primary-v4">
         {value}
       </pre>
     </div>

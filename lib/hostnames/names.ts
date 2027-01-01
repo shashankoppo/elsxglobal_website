@@ -1,14 +1,9 @@
 import net from 'net';
-import { CONTACT } from '@/lib/contact';
+import { publishedSiteHostname } from '@/lib/platform/publicSite';
 import { sanitizeHostname } from '@/lib/catalog/names';
 
 export function platformHostname(): string {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL || CONTACT.website.main;
-  try {
-    return new URL(raw).hostname.toLowerCase();
-  } catch {
-    return 'www.elsxglobal.com';
-  }
+  return publishedSiteHostname();
 }
 
 export function normalizeDnsName(raw: string): string {

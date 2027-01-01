@@ -9,7 +9,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar
 import { DeskCode, DeskField, DeskModal, DeskNotice, DeskPanel, deskError, deskInput } from '@/components/console/DeskKit';
 import { AppEditor, DECISION_LABEL, GroupEditor, IdpEditor, KIND_LABEL, ListEditor, PolicyEditor, RuleEditor, TokenEditor, UsersEditor } from '@/components/zerotrust/editors';
 import { DevicesPanel, IdentityPanel, Insights, ListsPanel, OrgSettings, PeoplePanel, RequestsPanel, Row, methodLabel, posture, when } from '@/components/zerotrust/panels';
-import { SITE_URL } from '@/lib/metadata';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 import { EVENT_KINDS } from '@/lib/zerotrust/config';
 import { list, OS_NAMES, type GatewayRule, type Group, type Policy, type Verdict, type ZtList } from '@/lib/zerotrust/policy';
 import type { ZtApp, ZtDesk, ZtIdp, ZtSettings } from '@/lib/zerotrust/store';
@@ -51,7 +51,7 @@ type Editor =
 
 const recent = (v: string | null) => Boolean(v && Date.now() - Date.parse(v) < 60_000);
 const filterSelect = 'rounded-lg border border-hairline bg-ink-surface-2 px-2 py-1.5 text-xs text-text-primary-v4';
-const callback = `${SITE_URL}/api/access/idp/callback`;
+const callback = `${publishedSiteOrigin()}/api/access/idp/callback`;
 
 function policySummary(p: Policy, desk: ZtDesk): string {
   const r = p.rules;
@@ -180,7 +180,7 @@ export function ZeroTrustDesk({ initialTab = 'overview', deskId = DESK_WORKFLOW_
       if (action === 'import_config') return result;
       if (result.oidcClientSecret) {
         setSetupApp(null);
-        setSecret({ title: 'Single sign-on credentials', rows: [['Issuer', `${SITE_URL}/api/access/oidc/${result.oidcClientId}`], ['Client ID', String(result.oidcClientId)], ['Client secret', String(result.oidcClientSecret)]] });
+        setSecret({ title: 'Single sign-on credentials', rows: [['Issuer', `${publishedSiteOrigin()}/api/access/oidc/${result.oidcClientId}`], ['Client ID', String(result.oidcClientId)], ['Client secret', String(result.oidcClientSecret)]] });
       } else if (result.webhookSecret) {
         setSecret({ title: 'Webhook signing secret', rows: [['Signing secret', String(result.webhookSecret)]] });
       } else if (result.gatewayToken) {
@@ -628,7 +628,7 @@ export function ZeroTrustDesk({ initialTab = 'overview', deskId = DESK_WORKFLOW_
             {canEdit ? <div className="sm:col-span-2"><ConsoleBtn type="submit" variant="primary" disabled={busy}>Save settings</ConsoleBtn></div> : null}
           </form>
         </DeskPanel>
-        <OrgSettings key={JSON.stringify([desk.settings.slug, desk.settings.config])} {...panel} origin={SITE_URL} />
+        <OrgSettings key={JSON.stringify([desk.settings.slug, desk.settings.config])} {...panel} origin={publishedSiteOrigin()} />
         </div>
       ) : null}
 
@@ -654,15 +654,15 @@ export function ZeroTrustDesk({ initialTab = 'overview', deskId = DESK_WORKFLOW_
                 <DeskCode label="Caddy example" value={`${setupApp.publicUrl.replace(/^https?:\/\//, '').split('/')[0]} {\n  reverse_proxy 127.0.0.1:8787\n}`} />
                 {canEdit ? <ConsoleBtn variant="primary" disabled={busy} onClick={() => void call('rotate_gateway', { id: setupApp.id })}>Issue gateway token</ConsoleBtn> : null}
                 <p>Your application receives the signed-in person in the <span className="font-mono">X-VH-User-Email</span> header and a signed identity token in <span className="font-mono">X-VH-Jwt-Assertion</span>. People can sign out at <span className="font-mono">/__vh/logout</span> and check their identity at <span className="font-mono">/__vh/whoami</span>.</p>
-                <DeskCode label="Public keys for verifying the identity token" value={`${SITE_URL}/api/access/oidc/${setupApp.id}/jwks`} />
-                <DeskCode label="Forward-auth check for nginx, Traefik, or Caddy (service tokens and sessions)" value={`${SITE_URL}/api/access/forward\nX-VH-Gateway: <gateway token>\nX-VH-Client-Ip: <visitor IP>`} />
+                <DeskCode label="Public keys for verifying the identity token" value={`${publishedSiteOrigin()}/api/access/oidc/${setupApp.id}/jwks`} />
+                <DeskCode label="Forward-auth check for nginx, Traefik, or Caddy (service tokens and sessions)" value={`${publishedSiteOrigin()}/api/access/forward\nX-VH-Gateway: <gateway token>\nX-VH-Client-Ip: <visitor IP>`} />
                 <p>If your proxy reports the visitor&apos;s country, start the gateway with <span className="font-mono">--country-header cf-ipcountry</span>.</p>
               </>
             ) : setupApp.kind === 'saas' ? (
               <>
                 <p>Enter these values in the application&apos;s OpenID Connect settings.</p>
-                <DeskCode label="Discovery URL" value={`${SITE_URL}/api/access/oidc/${setupApp.id}/.well-known/openid-configuration`} />
-                <DeskCode label="Issuer" value={`${SITE_URL}/api/access/oidc/${setupApp.id}`} />
+                <DeskCode label="Discovery URL" value={`${publishedSiteOrigin()}/api/access/oidc/${setupApp.id}/.well-known/openid-configuration`} />
+                <DeskCode label="Issuer" value={`${publishedSiteOrigin()}/api/access/oidc/${setupApp.id}`} />
                 <DeskCode label="Client ID" value={setupApp.id} />
                 {canEdit ? <ConsoleBtn variant="primary" disabled={busy} onClick={() => window.confirm('Replace the current client secret?') && void call('rotate_client_secret', { id: setupApp.id })}>Issue new client secret</ConsoleBtn> : null}
               </>

@@ -32,6 +32,7 @@ import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { CORE_HOSTING_PLANS } from '@/lib/data/all-plans';
 import { CLOUD_PRICING } from '@/lib/data/cloud-pricing';
 import { PLAN_MAP } from '@/lib/platform/plan-registry';
+import { checkoutReturnOrigin, publishedSiteOrigin } from '@/lib/platform/publicSite';
 import { getAnnualPricing } from '@/lib/billing/pricingMath';
 import { ok, err } from '@/lib/core/api-response';
 import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
@@ -1978,8 +1979,8 @@ export async function POST(request: Request) {
           }
           if (email.includes('@')) {
             const { emitMailEvent } = await import('@/lib/mail');
-            const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
-            const href = `${site.replace(/\/$/, '')}${checkoutHref}`;
+            const site = publishedSiteOrigin();
+            const href = `${site}${checkoutHref}`;
             const sent = await emitMailEvent('quote_sent', {
               to: email,
               subject: `Quote ${quote.quote_number}`,
@@ -2516,7 +2517,7 @@ export async function POST(request: Request) {
           return NextResponse.json({ error: 'A customer email is required to send this quote' }, { status: 400 });
         }
         const checkoutHref = quoteCheckoutHref(quote as { plan_id?: string; billing_cycle?: string; id?: string });
-        const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
+        const site = publishedSiteOrigin();
         const { emitMailEvent } = await import('@/lib/mail');
         const sent = await emitMailEvent('quote_sent', {
           to: email,
@@ -2524,7 +2525,7 @@ export async function POST(request: Request) {
           quoteNumber: String(quote.quote_number || ''),
           totalInr: `₹${(Number(quote.total_paise || 0) / 100).toLocaleString('en-IN')}`,
           planName: String(quote.plan_id || ''),
-          href: `${site.replace(/\/$/, '')}${checkoutHref}`,
+          href: `${site}${checkoutHref}`,
           message: quote.notes ? String(quote.notes) : undefined,
         });
         if (!sent.sent) {
@@ -3201,11 +3202,8 @@ export async function POST(request: Request) {
         targetEmail = authUser.user.email;
       }
 
-      const siteUrl =
-        process.env.NEXT_PUBLIC_SITE_URL ||
-        process.env.NEXT_PUBLIC_SUPABASE_URL ||
-        'https://www.elsxglobal.com';
-      const redirectTo = `${siteUrl.replace(/\/$/, '')}/portal/reset-password/`;
+      const siteUrl = checkoutReturnOrigin();
+      const redirectTo = `${siteUrl}/portal/reset-password/`;
       const supabaseUrl =
         process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://api-gw:8000';
       const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -3242,11 +3240,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'A valid customer email is required' }, { status: 400 });
       }
 
-      const siteUrl =
-        process.env.NEXT_PUBLIC_SITE_URL ||
-        process.env.NEXT_PUBLIC_SUPABASE_URL ||
-        'https://www.elsxglobal.com';
-      const redirectTo = `${siteUrl.replace(/\/$/, '')}/portal/reset-password/`;
+      const siteUrl = checkoutReturnOrigin();
+      const redirectTo = `${siteUrl}/portal/reset-password/`;
 
       const { data: invited, error: inviteErr } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
         redirectTo,
@@ -3360,7 +3355,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Customer account could not be created. Check Auth SMTP and try again.' }, { status: 503 });
       }
       if (payload.sendReset === true) {
-        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://www.elsxglobal.com';
+        const siteUrl = checkoutReturnOrigin();
         const supabaseUrl =
           process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://api-gw:8000';
         const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -3374,7 +3369,7 @@ export async function POST(request: Request) {
             },
             body: JSON.stringify({
               email,
-              redirect_to: `${siteUrl.replace(/\/$/, '')}/portal/reset-password/`,
+              redirect_to: `${siteUrl}/portal/reset-password/`,
             }),
           });
         }
@@ -3389,11 +3384,11 @@ export async function POST(request: Request) {
       });
       try {
         const { emitMailEvent } = await import('@/lib/mail');
-        const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
+        const site = publishedSiteOrigin();
         await emitMailEvent('account_onboarded', {
           to: email,
           name: fullName || email,
-          href: `${site.replace(/\/$/, '')}/portal/reset-password/`,
+          href: `${site}/portal/reset-password/`,
         });
       } catch {
         /* Auth SMTP still owns recovery mail */
@@ -8050,7 +8045,7 @@ export async function POST(request: Request) {
           plan_name: row.plan_name || null,
           status: row.status || null,
           setup_status: row.setup_status || null,
-          expires_at: registrar?.expires || row.expires_at || row.renewal_date || row.next_renewal_at || null,
+          expires_at: registrar?.expires || null,
           created_at: row.created_at || null,
           issued_at: row.issued_at || row.created_at || null,
           renewal_date: row.renewal_date || row.next_renewal_at || null,

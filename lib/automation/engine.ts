@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { publishBusEvent } from '@/lib/bus/eventBus';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 
 export type AutomationEvent = {
   trigger: string;
@@ -169,7 +170,7 @@ async function executeAction(
     const email = String(payload.email || payload.to || '').trim().toLowerCase();
     if (!email.includes('@')) return 'Signup event had no email';
     const { emitMailEvent } = await import('@/lib/mail');
-    const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
+    const site = publishedSiteOrigin();
     const sent = await emitMailEvent('account_onboarded', {
       to: email,
       name: String(payload.name || payload.full_name || email),

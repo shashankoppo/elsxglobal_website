@@ -319,13 +319,18 @@ export function DomainLeavesDesk({ leaf }: { leaf: string }) {
                 capabilities={registrar?.capabilities || null}
                 connectedMessage={registrar?.message}
                 provider={registrar?.provider}
+                focus={leaf === 'lock' || leaf === 'nameservers' || leaf === 'settings' ? leaf : 'all'}
+                showRenew={leaf === 'settings'}
+                showDnsHint={leaf === 'settings'}
                 onAction={act}
                 onDone={() => void load({ silent: true })}
               />
+              {leaf === 'settings' ? (
               <button type="button" onClick={() => setDnsOpen((open) => !open)} className="text-sm text-signal">
                 {dnsOpen ? 'Hide registrar DNS' : 'Show registrar DNS'}
               </button>
-              {dnsOpen ? (
+              ) : null}
+              {leaf === 'settings' && dnsOpen ? (
                 <DomainRegistrarPanel
                   serviceId={selected.id}
                   domain={(selected.domain || '').toLowerCase()}
@@ -341,11 +346,13 @@ export function DomainLeavesDesk({ leaf }: { leaf: string }) {
                 />
               ) : null}
             </div>
+            {leaf === 'settings' ? (
             <aside className="space-y-4">
               <div className="rounded-2xl border border-hairline p-5">
                 <TransferRequestForm embedded />
               </div>
             </aside>
+            ) : null}
           </div>
         ) : (
           <ConsoleEmpty

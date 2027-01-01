@@ -193,10 +193,10 @@ export function useLeafGatewayConfirm(opts?: { onSettled?: () => void | Promise<
               <div className="space-y-2">
                 <p className="rounded border border-hairline p-2 font-mono text-xs">{result.diffPreview.deltaSummary}</p>
                 <div className="grid gap-2 md:grid-cols-2">
-                  <pre className="max-h-40 overflow-auto rounded border border-hairline p-2 text-[11px]">
+                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded border border-hairline p-2 text-[11px]">
                     {JSON.stringify(result.diffPreview.beforeState, null, 2)}
                   </pre>
-                  <pre className="max-h-40 overflow-auto rounded border border-hairline p-2 text-[11px]">
+                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded border border-hairline p-2 text-[11px]">
                     {JSON.stringify(result.diffPreview.afterState, null, 2)}
                   </pre>
                 </div>

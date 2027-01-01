@@ -9,9 +9,15 @@ describe('platform event bus', () => {
     const admin = {
       from(table: string) {
         return {
-          insert: async (row: unknown) => {
+          insert: (row: unknown) => {
             if (table === 'platform_bus_events') inserts.push(row);
-            return { error: null };
+            const result = { data: { id: 'evt-1' }, error: null };
+            return {
+              select: () => ({
+                maybeSingle: async () => result,
+              }),
+              then: (resolve: (value: { error: null }) => unknown) => resolve({ error: null }),
+            };
           },
           upsert: async () => ({ error: null }),
           select: () => ({

@@ -5,7 +5,7 @@
 
 import crypto from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { CONTACT } from '@/lib/contact';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 
 function secret(): string {
   return process.env.JWT_SECRET || process.env.ADMIN_SECRET || '';
@@ -42,7 +42,7 @@ export function verifyUnsubscribeToken(token: string): string | null {
 export function offerUnsubscribeUrl(email: string): string | null {
   const token = unsubscribeToken(email);
   if (!token) return null;
-  const site = (process.env.NEXT_PUBLIC_SITE_URL || CONTACT.website.main).replace(/\/+$/, '');
+  const site = publishedSiteOrigin();
   return `${site}/api/mail/unsubscribe/?token=${encodeURIComponent(token)}`;
 }
 

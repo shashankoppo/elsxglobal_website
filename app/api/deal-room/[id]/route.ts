@@ -17,6 +17,7 @@ import {
 import { bindDealRoomToOss, listRoomBindings } from '@/lib/opensource';
 import type { DealRoomStatus, DocKind, ParticipantRole } from '@/lib/modules/deal-room';
 import { DEAL_ROOM_GATE_ERROR, dealRoomOwnerMayAct } from '@/lib/partners/deal-room-access';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -149,7 +150,7 @@ export async function POST(req: Request, ctx: Ctx) {
       });
       const { invite_token, invite_token_hash, ...safe } = part as Record<string, unknown>;
       const { emitMailEvent } = await import('@/lib/mail');
-      const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') || '';
+      const site = publishedSiteOrigin();
       const token = String(invite_token || '');
       await emitMailEvent('deal_room_invite', {
         to: String(part.email || body.email || ''),

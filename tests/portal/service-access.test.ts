@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
+import { canOperateListedDomain, resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 import { customerMayReceiveCredentials } from '@/lib/portal/customerServices';
 
 const OWNER = '22222222-2222-4222-8222-222222222222';
@@ -63,5 +63,11 @@ describe('company seat service access', () => {
   it('denies a stranger', async () => {
     const access = await resolveCustomerServiceAccess(client([]) as never, delivered, STRANGER);
     expect(access.allowed).toBe(false);
+  });
+
+  it('lets an operator seat or org operator manage a listed domain', () => {
+    expect(canOperateListedDomain({ user_id: OWNER }, [OWNER], [])).toBe(true);
+    expect(canOperateListedDomain({ user_id: OWNER, org_id: 'org-1' }, [STRANGER], ['org-1'])).toBe(true);
+    expect(canOperateListedDomain({ user_id: OWNER, org_id: 'org-1' }, [STRANGER], [])).toBe(false);
   });
 });

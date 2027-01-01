@@ -59,7 +59,7 @@ export default function Page() {
             <ol className="mt-4 space-y-4">
               {[
                 ['Unlock the domain', 'Turn off the transfer lock at your current registrar.'],
-                ['Get the transfer code', 'Request the authorization or EPP code.'],
+                ['Get the transfer code', 'Request the authorization code from your current registrar.'],
                 ['Check your contact email', 'You may need to approve the transfer by email.'],
                 ['Keep DNS unchanged', 'Leave nameservers as they are until the transfer completes.'],
               ].map(([title, body], i) => (

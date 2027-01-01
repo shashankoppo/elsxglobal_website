@@ -69,19 +69,23 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Use letters, numbers, and hyphens for your domain name.' }, { status: 400 });
   }
 
-  const bootstrap = warmRdapBootstrap();
   const settings = await cachedSettings();
   const statuses = new Map<string, SearchStatus>();
   let source: 'registrar' | 'registry' = 'registry';
 
   const ready = registrarReadiness(settings);
+  const bootstrap = ready.live ? Promise.resolve() : warmRdapBootstrap();
   if (ready.live) {
+    source = 'registrar';
     const checked = await checkRegistrarAvailability(settings, domains);
-    if (checked.ok && checked.data) {
-      source = 'registrar';
-      for (const row of checked.data) {
-        statuses.set(row.domain, row.invalid ? 'invalid' : row.premium ? 'premium' : row.available ? 'available' : 'taken');
+    const byDomain = new Map((checked.data || []).map((row) => [row.domain, row]));
+    for (const domain of domains) {
+      const row = byDomain.get(domain);
+      if (!row) {
+        statuses.set(domain, 'unknown');
+        continue;
       }
+      statuses.set(domain, row.invalid ? 'invalid' : row.premium ? 'premium' : row.available ? 'available' : 'taken');
     }
   }
 

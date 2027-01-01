@@ -128,7 +128,7 @@ export async function extendPaidRenewal(
 ) {
   const { data: service, error } = await admin
     .from('hosting_services')
-    .select('id,user_id,org_id,plan_name,billing_cycle,next_renewal_at,renewal_date,order_id')
+    .select('id,user_id,org_id,plan_id,plan_name,tier,billing_cycle,next_renewal_at,renewal_date,order_id')
     .eq('id', input.serviceId)
     .maybeSingle();
   if (error || !service) return { success: false, error: 'Renewal server was not found' };
@@ -137,8 +137,9 @@ export async function extendPaidRenewal(
   }
 
   const cycle = String(input.order.billing_cycle || service.billing_cycle || 'monthly');
+  const { isDomainService } = await import('@/lib/domains/registrarDesk');
   const invoiceRenewal = ['wallet_auto', 'razorpay_payment_link', 'staff_recorded'].includes(input.paymentMethod)
-    && /domain registration$/i.test(String(service.plan_name || '').trim());
+    && isDomainService(service as Record<string, unknown>);
   let termMonths = Number(input.order.term_months) || 1;
   if (invoiceRenewal) {
     const { domainInvoiceRenewal } = await import('@/lib/domains/registrarDesk');
@@ -344,9 +345,12 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
     const inclusiveInr = Number(sub.amount || 0) || Math.round(Number(sub.amount_paise || 0)) / 100;
     const buyer = await loadUsageInvoiceBuyerTax(admin as never, String(sub.user_id));
     let domainRenewal: { paise: number } | null = null;
-    if (sub.service_id && /domain registration$/i.test(String(sub.plan_name || '').trim())) {
-      const { domainInvoiceRenewal } = await import('@/lib/domains/registrarDesk');
-      domainRenewal = await domainInvoiceRenewal(admin, String(sub.service_id)).catch(() => null);
+    if (sub.service_id) {
+      const { data: billed } = await admin.from('hosting_services').select('id, plan_id, plan_name, tier').eq('id', sub.service_id).maybeSingle();
+      const { isDomainService, domainInvoiceRenewal } = await import('@/lib/domains/registrarDesk');
+      if (billed && isDomainService(billed as Record<string, unknown>)) {
+        domainRenewal = await domainInvoiceRenewal(admin, String(sub.service_id)).catch(() => null);
+      }
     }
     const quote = domainRenewal ? quoteUsageInvoiceTax(domainRenewal.paise / 100, buyer) : quoteInclusivePeriodTax(inclusiveInr, buyer);
     const { data: created, error } = await admin.from('hosting_invoices').insert({

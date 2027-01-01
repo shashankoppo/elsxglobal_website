@@ -13,6 +13,7 @@ import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServices';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { listAccessibleOwnerIds, resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 import { withDeskEvents } from '@/lib/bus/wrapDesk';
+import { customerFacingIp } from '@/lib/platform/publicSite';
 
 
 function getSupabaseAdmin() {
@@ -198,7 +199,7 @@ async function deskGet(req: NextRequest) {
           name: svc.domain || svc.plan_name || 'Cloud VPS',
           planName: svc.plan_name,
           domain: svc.domain || '',
-          ip: svc.ip_address || 'Unassigned',
+          ip: customerFacingIp(svc.ip_address) || 'Not assigned yet',
           status: isRunning ? 'running' : (svc.status === 'stopped' || svc.status === 'suspended' ? 'stopped' : svc.status),
           location: svc.location || null,
           specs: {

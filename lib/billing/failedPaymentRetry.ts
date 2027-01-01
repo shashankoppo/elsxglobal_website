@@ -7,6 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveRazorpayCredentials } from '@/lib/billing/paymentSettings';
 import { inrToPaise } from '@/lib/billing/paymentAmount';
 import { findOpenCollectionLink, persistCollectionLink } from '@/lib/billing/collectionLinks';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 
 export async function createFailedPaymentCollectionLink(
   admin: SupabaseClient,
@@ -38,7 +39,7 @@ export async function createFailedPaymentCollectionLink(
     return { ok: false, error: 'Order amount is missing' };
   }
   const authHeader = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
-  const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
+  const site = publishedSiteOrigin();
   const referenceId = `fail-${String(order.id).replace(/-/g, '').slice(0, 12)}`;
   const linkRes = await fetch('https://api.razorpay.com/v1/payment_links', {
     method: 'POST',

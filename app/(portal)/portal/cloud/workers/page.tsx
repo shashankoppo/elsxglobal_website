@@ -8,6 +8,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/C
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
+import { publishedBrowserOrigin } from '@/lib/platform/publicSite';
 import { ProductConnect } from '@/components/console/ProductConnect';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
@@ -520,7 +521,7 @@ export default function WorkersManagementPage() {
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <ConsoleBtn onClick={() => void copyText('invoke', `${window.location.origin}/w/${selected.name}/`)}>
+                      <ConsoleBtn onClick={() => void copyText('invoke', `${publishedBrowserOrigin(window.location.origin)}/w/${selected.name}/`)}>
                         <Copy className="h-3.5 w-3.5" /> {copied === 'invoke' ? 'Copied URL' : 'Copy invoke URL'}
                       </ConsoleBtn>
                       <ConsoleBtn onClick={() => void invokeWorker()} disabled={busy || selected.inventoryStatus === 'suspended'}>

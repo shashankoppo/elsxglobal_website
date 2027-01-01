@@ -20,6 +20,7 @@ import {
 } from '@/components/domains/domain-account';
 import type { DomainLifecycle } from '@/lib/domains/lifecycle';
 import { DEFAULT_DOMAIN_PREFERENCES, type DomainPreferences, type PortfolioReport } from '@/lib/domains/portfolio';
+import { registrarProviderLabel } from '@/lib/domains/lifecycleDesk';
 import { formatPaise } from '@/lib/i18n/format';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
@@ -110,7 +111,7 @@ function matchesFilter(row: DomainRow, filter: (typeof FILTERS)[number]['id']) {
 }
 
 function expiryOf(row: DomainRow) {
-  return row.registrar?.expires || row.renewal_date || null;
+  return row.registrar?.expires || null;
 }
 
 function formatDate(value?: string | null) {
@@ -264,13 +265,13 @@ export default function PortalDomainsPage() {
     >
       <ProviderStatusBanner
         connected={Boolean(registrar?.connected)}
-        provider={registrar?.provider === 'namecheap' ? 'Namecheap' : registrar?.provider === 'resellerclub' ? 'ResellerClub' : 'NameSilo'}
+        provider={registrarProviderLabel(registrar?.provider)}
         detail={registrar?.message || 'Registrar status is loading. Local domain inventory stays visible.'}
       />
       <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
       <div className="grid gap-2 sm:grid-cols-4">
         <HonestMeter label="Domains" value={rows.length} />
-        <HonestMeter label="Registrar" value={registrar?.provider || null} />
+        <HonestMeter label="Registrar" value={registrar ? registrarProviderLabel(registrar.provider) : null} />
         <HonestMeter label="Lock actions" value={registrar?.capabilities.lock.supported ? 'Available' : registrar ? 'Unavailable' : null} />
         <HonestMeter label="Transfer code" value={registrar?.capabilities['email-auth-code'].supported ? 'Available' : registrar ? 'Unavailable' : null} />
       </div>
@@ -304,7 +305,7 @@ export default function PortalDomainsPage() {
               {selected.frozen ? <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-500">Changes are paused by staff: {selected.frozen}</p> : null}
               {selected.registrar?.verification_required ? <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-500">The registrant email for this domain still needs verification.</p> : null}
               {selected.manageable === false ? (
-                <p className="text-sm text-text-muted-v4">Only the account owner can change this domain&apos;s settings.</p>
+                <p className="text-sm text-text-muted-v4">An operator seat is required to change this domain&apos;s settings.</p>
               ) : (
                 <>
                   {registrar?.provider === 'namesilo' || !registrar?.provider ? (
@@ -321,6 +322,8 @@ export default function PortalDomainsPage() {
                       locked={selected.registrar?.locked ?? null}
                       privacy={selected.registrar?.privacy ?? null}
                       registered={selected.registrar?.status === 'registered'}
+                      connected={Boolean(registrar?.connected)}
+                      connectedMessage={registrar?.message}
                       onDone={() => void load()}
                     />
                   ) : (

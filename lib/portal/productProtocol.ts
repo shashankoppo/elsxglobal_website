@@ -1,5 +1,6 @@
 /** On-deployment communication protocols for portal product desks. Client-safe. */
 
+import { publishedBrowserOrigin } from '@/lib/platform/publicSite';
 import { publishedTunnelOrigin, publishedTunnelUrl } from '@/lib/tunnel/publicOrigin';
 
 export type ProductProtocolId =
@@ -29,7 +30,7 @@ export type ProductProtocol = {
 };
 
 function originOf(origin: string): string {
-  return origin.replace(/\/+$/, '');
+  return publishedBrowserOrigin(origin);
 }
 
 export function productProtocol(id: ProductProtocolId, origin: string, resource = ''): ProductProtocol {

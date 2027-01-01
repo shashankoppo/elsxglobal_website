@@ -364,7 +364,7 @@ export function AnalyticsLeaves({ contract, leaf }: { contract: DeskContract; le
           <ConsoleBtn variant="primary" disabled={!selected} onClick={() => void querySite()}>
             Query last 24 hours
           </ConsoleBtn>
-          {summary ? <pre className="overflow-x-auto rounded border border-hairline p-3 text-xs">{JSON.stringify(summary, null, 2)}</pre> : null}
+          {summary ? <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded border border-hairline p-3 text-xs">{JSON.stringify(summary, null, 2)}</pre> : null}
         </div>
       ) : null}
       {leaf === 'funnel' ? (

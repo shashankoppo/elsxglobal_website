@@ -14,4 +14,11 @@ describe('service product desks', () => {
     expect(serviceProductKind({ planId: 'backup-daily' })).toBe('backup');
     expect(serviceProductDesk({ id: 'svc-4', planId: 'backup-daily' }).portalHref).toBe('/portal/support');
   });
+
+  it('classifies VaultPages and VaultWAF from the plan name when the order has no plan id', () => {
+    expect(serviceProductKind({ planName: 'VaultPages Starter' })).toBe('pages');
+    expect(serviceProductKind({ planName: 'VaultWAF Starter' })).toBe('waf');
+    expect(serviceProductDesk({ id: 'ord-pages', planName: 'VaultPages Starter' }).usesServerConsole).toBe(false);
+    expect(serviceProductDesk({ id: 'ord-waf', planName: 'VaultWAF Starter' }).portalHref).toBe('/portal/cloud/waf');
+  });
 });

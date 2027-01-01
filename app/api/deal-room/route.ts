@@ -5,6 +5,7 @@ import { createUserScopedClient } from '@/lib/supabase/server';
 import { createDealRoom, listDealRoomsForUser } from '@/lib/modules/deal-room';
 import type { DealRoomKind } from '@/lib/modules/deal-room';
 import { DEAL_ROOM_GATE_ERROR, dealRoomOwnerMayAct } from '@/lib/partners/deal-room-access';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 
 export async function GET() {
   const supabase = createUserScopedClient();
@@ -97,7 +98,7 @@ export async function POST(request: Request) {
     const inviteEmails = (body.invite_emails || []).map((e) => String(e).trim().toLowerCase()).filter((e) => e.includes('@'));
     if (inviteEmails.length) {
       const { emitMailEvent } = await import('@/lib/mail');
-      const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') || '';
+      const site = publishedSiteOrigin();
       for (const to of inviteEmails) {
         await emitMailEvent('deal_room_invite', {
           to,

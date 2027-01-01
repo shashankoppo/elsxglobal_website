@@ -133,7 +133,7 @@ export function TransferRequestForm({ embedded = false }: { embedded?: boolean }
             <div>
               <label htmlFor="transfer-code" className="text-sm text-text-secondary-v4">Authorization code</label>
               <div className="relative mt-1">
-                <input id="transfer-code" value={authCode} onChange={(e) => setAuthCode(e.target.value)} type={showCode ? 'text' : 'password'} autoComplete="off" placeholder="EPP or transfer code" className="w-full rounded-btn bg-ink border border-hairline px-3 py-2.5 pr-10 text-sm text-text-primary-v4" />
+                <input id="transfer-code" value={authCode} onChange={(e) => setAuthCode(e.target.value)} type={showCode ? 'text' : 'password'} autoComplete="off" placeholder="Transfer code" className="w-full rounded-btn bg-ink border border-hairline px-3 py-2.5 pr-10 text-sm text-text-primary-v4" />
                 <button type="button" onClick={() => setShowCode((v) => !v)} aria-label={showCode ? 'Hide code' : 'Show code'} className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted-v4">
                   {showCode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>

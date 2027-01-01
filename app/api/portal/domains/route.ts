@@ -17,7 +17,7 @@ import {
   addWatch, listAutoRenew, listLabels, listWatchlist, loadPreferences, loadPriceBook,
   removeWatch, saveLabel, savePreferences, serverQuote, setDomainAutoRenew,
 } from '@/lib/domains/pricingStore';
-import { ADVANCED_ACTIONS, runAdvancedDomain, type AdvancedAction } from '@/lib/domains/advanced';
+import { ADVANCED_ACTIONS, ADVANCED_READS, runAdvancedDomain, type AdvancedAction } from '@/lib/domains/advanced';
 import {
   checkDomainStatuses as watchStatuses, createDomainKey, deleteTemplate, domainApiUsage, findInventory,
   listDomainKeys, listStaffControls, listTemplates, revokeDomainKey, saveTemplate,
@@ -28,7 +28,13 @@ import { CUSTOMER_SERVICE_LIST_SELECT, CUSTOMER_SERVICE_LIST_SELECT_FALLBACK } f
 import { isDomainService, loadRegistrarSettings, registrarReadiness, registrarSummary } from '@/lib/domains/registrarDesk';
 import { registrarCapabilities } from '@/lib/domains/registrarCapabilities';
 import { domainLifecycle, domainLifecycleLabel } from '@/lib/domains/lifecycle';
-import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
+import {
+  canOperateListedDomain,
+  listAccessibleOwnerIds,
+  listOperatorOrgIds,
+  listOperatorOwnerIds,
+  resolveCustomerServiceAccess,
+} from '@/lib/portal/serviceAccess';
 import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 
@@ -36,6 +42,24 @@ export const dynamic = 'force-dynamic';
 
 const ACTIONS = new Set<DomainControlAction>(['sync', 'lock', 'unlock', 'nameservers', 'email-auth-code', 'privacy-on', 'privacy-off']);
 const DNS_ACTIONS = new Set(['dns-list', 'dns-add', 'dns-update', 'dns-delete']);
+const ADVANCED_READ_SET = new Set<string>(ADVANCED_READS);
+
+type DomainAuth = { supabase: { from: (table: string) => any }; userId: string };
+
+async function loadDomainAccess(auth: DomainAuth, serviceId: string, need: 'read' | 'operate') {
+  const id = String(serviceId || '').trim();
+  if (!id) return null;
+  const { data } = await auth.supabase.from('hosting_services').select('id, user_id, org_id, specs_json, status').eq('id', id).maybeSingle();
+  if (!data) return null;
+  const access = await resolveCustomerServiceAccess(auth.supabase, data, auth.userId);
+  if (!access.mayRead) return null;
+  if (need === 'operate' && !access.mayOperate) return null;
+  return data as { id: string; user_id: string; org_id?: string | null; specs_json?: unknown; status?: string | null };
+}
+
+function allowedOwnerIds(service: { user_id?: unknown }, operatorIds: string[]): string[] {
+  return Array.from(new Set([...operatorIds, String(service.user_id || '')].filter(Boolean)));
+}
 
 type ServiceRow = Record<string, unknown>;
 
@@ -59,9 +83,12 @@ async function deskGet() {
       listCustomerDomainActivity(auth.userId),
     ]);
   } catch {
-    return NextResponse.json({ error: 'Domain activity could not be loaded. Try again shortly.' }, { status: 503 });
+    transfers = [];
+    activity = [];
   }
   const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId);
+  const operatorIds = await listOperatorOwnerIds(auth.supabase, auth.userId);
+  const operatorOrgIds = await listOperatorOrgIds(auth.supabase, auth.userId);
   const seatOwnerIds = ownerIds.filter((id) => id !== auth.userId);
   const { data: memberships } = await auth.supabase
     .from('organization_members')
@@ -104,7 +131,7 @@ async function deskGet() {
         id: row.id,
         domain: row.domain || row.hostname || null,
         plan_id: row.plan_id || tldForDomain(domain)?.planId || null,
-        manageable: ownerIds.includes(String(row.user_id || '')),
+        manageable: canOperateListedDomain(row, operatorIds, operatorOrgIds),
         plan_name: row.plan_name || null,
         status: row.status || null,
         setup_status: row.setup_status || null,
@@ -146,7 +173,7 @@ async function deskGet() {
     const id = String(row.id);
     const planId = String(row.plan_id || '');
     const rate = ctx.book.rates.find((item) => item.planId === planId);
-    const expires = (row.registrar?.expires || row.renewal_date || null) as string | null;
+    const expires = (row.registrar?.expires || null) as string | null;
     const range = rate ? termRange(rate, 'renew', remainingYears(expires)) : { min: 0, max: 0 };
     const options: Array<{ years: number; paise: number }> = [];
     for (let y = range.min; y >= 1 && y <= range.max; y += 1) {
@@ -169,7 +196,7 @@ async function deskGet() {
       id: String(row.id),
       domain: row.domain ? String(row.domain) : null,
       lifecycle: row.lifecycle,
-      expires: (row.registrar?.expires || row.renewal_date || null) as string | null,
+      expires: (row.registrar?.expires || null) as string | null,
       locked: row.registrar?.locked ?? null,
       privacy: row.registrar?.privacy ?? null,
       privacySupported: row.privacy_supported,
@@ -215,7 +242,8 @@ async function deskGet() {
 const BULK_ACTIONS = new Set<DomainControlAction>(['sync', 'lock', 'unlock', 'privacy-on', 'privacy-off', 'nameservers']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function runAccountAction(userId: string, action: string, body: Record<string, unknown>, ownerIds: string[] = [userId]): Promise<NextResponse | null> {
+async function runAccountAction(auth: DomainAuth, action: string, body: Record<string, unknown>, operatorIds: string[] = [auth.userId]): Promise<NextResponse | null> {
+  const userId = auth.userId;
   const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
   const done = (message: string, extra: Record<string, unknown> = {}) => NextResponse.json({ ok: true, message, ...extra });
   const serviceId = String(body.serviceId || '');
@@ -263,7 +291,9 @@ async function runAccountAction(userId: string, action: string, body: Record<str
     case 'health': {
       if (!UUID.test(serviceId)) return fail('Service not found.', 404);
       if (!consumeRateLimit(`domain-health:${userId}`, { limit: 10, windowMs: 60_000 }).ok) return fail('Wait a moment before checking again.', 429);
-      const row = await findInventory(serviceId, userId);
+      const service = await loadDomainAccess(auth, serviceId, 'read');
+      if (!service) return fail('Service not found.', 404);
+      const row = await findInventory(serviceId, String(service.user_id || userId));
       if (!row) return fail('Service not found.', 404);
       return done('Health check complete.', { health: await checkDomainHealth(row.domain, row.registrar?.nameservers) });
     }
@@ -275,7 +305,9 @@ async function runAccountAction(userId: string, action: string, body: Record<str
       return (await deleteTemplate(userId, String(body.templateId || ''))) ? done('Template deleted.') : fail('Template not found.', 404);
     case 'template-apply': {
       if (!UUID.test(serviceId)) return fail('Service not found.', 404);
-      const result = await applyTemplate(userId, serviceId, String(body.templateId || ''), 'customer');
+      const service = await loadDomainAccess(auth, serviceId, 'operate');
+      if (!service) return fail('Service not found.', 404);
+      const result = await applyTemplate(userId, serviceId, String(body.templateId || ''), 'customer', String(service.user_id || userId), allowedOwnerIds(service, operatorIds));
       return result.ok ? done(result.message) : fail(result.message, 409);
     }
     case 'api-key-create': {
@@ -299,7 +331,12 @@ async function runAccountAction(userId: string, action: string, body: Record<str
           results.push({ serviceId: id, ok, message: ok ? 'Updated.' : 'Renewal billing is not set up.' });
         } else if (BULK_ACTIONS.has(op as DomainControlAction)) {
           const nameservers = Array.isArray(body.nameservers) ? body.nameservers.map(String) : [];
-          const result = await runDomainControl({ serviceId: id, action: op as DomainControlAction, nameservers, actor: 'customer', userId, ownerIds });
+          const service = await loadDomainAccess(auth, id, 'operate');
+          if (!service) {
+            results.push({ serviceId: id, ok: false, message: 'Service not found.' });
+            continue;
+          }
+          const result = await runDomainControl({ serviceId: id, action: op as DomainControlAction, nameservers, actor: 'customer', userId, ownerIds: allowedOwnerIds(service, operatorIds) });
           results.push({ serviceId: id, ok: result.ok, message: result.message });
         } else {
           return fail('Unknown bulk action.');
@@ -325,6 +362,7 @@ async function deskPost(req: Request) {
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || '');
   const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId);
+  const operatorIds = await listOperatorOwnerIds(auth.supabase, auth.userId);
 
   if (action === 'transfer-request') {
     const result = await requestDomainTransfer({
@@ -339,12 +377,8 @@ async function deskPost(req: Request) {
   if (action === 'retry-renewal') {
     const serviceId = String(body.serviceId || '').trim();
     if (!serviceId) return NextResponse.json({ error: 'serviceId is required.' }, { status: 400 });
-    const { data: service } = await auth.supabase
-      .from('hosting_services')
-      .select('id, user_id, specs_json')
-      .eq('id', serviceId)
-      .maybeSingle();
-    if (!service || !ownerIds.includes(String(service.user_id || ''))) {
+    const service = await loadDomainAccess(auth, serviceId, 'operate');
+    if (!service) {
       return NextResponse.json({ error: 'Service not found.' }, { status: 404 });
     }
     const registrar = service.specs_json && typeof service.specs_json === 'object'
@@ -364,12 +398,8 @@ async function deskPost(req: Request) {
   if (action === 'retry-register') {
     const serviceId = String(body.serviceId || '').trim();
     if (!serviceId) return NextResponse.json({ error: 'serviceId is required.' }, { status: 400 });
-    const { data: service } = await auth.supabase
-      .from('hosting_services')
-      .select('id, user_id, specs_json, status')
-      .eq('id', serviceId)
-      .maybeSingle();
-    if (!service || !ownerIds.includes(String(service.user_id || ''))) {
+    const service = await loadDomainAccess(auth, serviceId, 'operate');
+    if (!service) {
       return NextResponse.json({ error: 'Service not found.' }, { status: 404 });
     }
     const registrar = service.specs_json && typeof service.specs_json === 'object'
@@ -387,7 +417,7 @@ async function deskPost(req: Request) {
   }
 
   try {
-    const handled = await runAccountAction(auth.userId, action, body, ownerIds);
+    const handled = await runAccountAction(auth, action, body, operatorIds);
     if (handled) return handled;
   } catch {
     return NextResponse.json({ error: 'That change could not be saved. Try again shortly.' }, { status: 503 });
@@ -395,11 +425,14 @@ async function deskPost(req: Request) {
 
   if (ADVANCED_ACTIONS.has(action)) {
     try {
+      const service = await loadDomainAccess(auth, String(body.serviceId || ''), ADVANCED_READ_SET.has(action) ? 'read' : 'operate');
+      if (!service) return NextResponse.json({ error: 'Service not found.' }, { status: 404 });
       const result = await runAdvancedDomain({
-        serviceId: String(body.serviceId || ''),
+        serviceId: String(service.id),
         userId: auth.userId,
         action: action as AdvancedAction,
         payload: body.data && typeof body.data === 'object' ? body.data : {},
+        ownerIds: allowedOwnerIds(service, operatorIds),
       });
       if (!result.ok) return NextResponse.json({ error: result.message }, { status: 409 });
       return NextResponse.json({ ok: true, message: result.message, data: result.data ?? null });
@@ -416,12 +449,15 @@ async function deskPost(req: Request) {
   if (!serviceId) return NextResponse.json({ error: 'serviceId is required.' }, { status: 400 });
 
   if (DNS_ACTIONS.has(action)) {
+    const service = await loadDomainAccess(auth, serviceId, action === 'dns-list' ? 'read' : 'operate');
+    if (!service) return NextResponse.json({ error: 'Service not found.' }, { status: 404 });
     const result = await runRegistrarDns({
       serviceId,
       userId: auth.userId,
       action: action as 'dns-list' | 'dns-add' | 'dns-update' | 'dns-delete',
       recordId: String(body.recordId || ''),
       record: body.record && typeof body.record === 'object' ? body.record : {},
+      ownerIds: allowedOwnerIds(service, operatorIds),
     });
     if (!result.ok) return NextResponse.json({ error: result.message }, { status: 409 });
     return NextResponse.json({ ok: true, message: result.message, records: result.records ?? null });
@@ -434,13 +470,15 @@ async function deskPost(req: Request) {
         .map((item) => item.trim())
         .filter(Boolean);
 
+  const service = await loadDomainAccess(auth, serviceId, action === 'sync' ? 'read' : 'operate');
+  if (!service) return NextResponse.json({ error: 'Service not found.' }, { status: 404 });
   const result = await runDomainControl({
     serviceId,
     action: action as DomainControlAction,
     nameservers,
     actor: 'customer',
     userId: auth.userId,
-    ownerIds,
+    ownerIds: allowedOwnerIds(service, operatorIds),
   });
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: 409 });
   return NextResponse.json({ ok: true, message: result.message, registrar: result.registrar || null });

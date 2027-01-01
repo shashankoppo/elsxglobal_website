@@ -38,6 +38,30 @@ describe('NameSilo client', () => {
     ]);
   });
 
+  it('retries availability one domain at a time when a bulk check fails', async () => {
+    const names = Array.from({ length: 9 }, (_, index) => `name-${index}.com`);
+    const fetchImpl = vi.fn(async (url: string) => {
+      const href = String(url);
+      const requested = decodeURIComponent(href.split('domains=')[1] || '').split(',').filter(Boolean);
+      if (requested.length > 1) {
+        return jsonResponse({ code: '280', detail: 'bulk timeout' });
+      }
+      return jsonResponse({
+        code: 300,
+        detail: 'success',
+        available: requested[0] === 'name-0.com' ? [{ domain: 'name-0.com', premium: 0 }] : [],
+        unavailable: requested[0] === 'name-0.com' ? [] : { domain: requested[0] },
+      });
+    });
+    const client = new NameSiloClient({ apiKey: 'k', sandbox: true }, fetchImpl as unknown as typeof fetch);
+    const checked = await client.checkAvailability(names);
+    expect(checked.ok).toBe(true);
+    expect(checked.data).toHaveLength(9);
+    expect(checked.data?.[0]).toEqual({ domain: 'name-0.com', available: true, premium: false, invalid: false });
+    expect(checked.data?.[1]?.available).toBe(false);
+    expect(fetchImpl.mock.calls.length).toBeGreaterThan(1);
+  });
+
   it('treats 301 and 302 as successful registration and turns registrar auto-renew off', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ code: '301', detail: 'success', domain: 'example.com', order_amount: '8.99' }));
     const client = new NameSiloClient({ apiKey: 'k' }, fetchImpl as unknown as typeof fetch);

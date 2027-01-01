@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { SITE_URL } from '@/lib/metadata';
+import { deploymentSiteOrigin } from '@/lib/platform/publicSite';
 import { clientIpFromHeaders, consumeRateLimit } from '@/lib/http/rateLimit';
 import { logEvent } from '@/lib/zerotrust/db';
 import { holdPending, identify, readCookie, type FlowTarget } from '@/lib/zerotrust/flow';
@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 type IdpState = { idp: string; verifier: string; nonce: string; target: FlowTarget; flow: string };
 
 function back(params: Record<string, string>) {
-  const url = new URL('/access-login', SITE_URL);
+  const url = new URL('/access-login', deploymentSiteOrigin());
   for (const [k, v] of Object.entries(params)) if (v) url.searchParams.set(k, v);
   return NextResponse.redirect(url, 303);
 }

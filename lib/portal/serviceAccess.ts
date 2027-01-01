@@ -115,6 +115,50 @@ export async function listAccessibleOwnerIds(
   return Array.from(new Set([callerId, ...grants.map((row) => row.ownerId)]));
 }
 
+export async function listOperatorOwnerIds(
+  supabase: AccessClient,
+  callerId: string
+): Promise<string[]> {
+  const grants = await listCompanySeatGrants(supabase, callerId);
+  return Array.from(
+    new Set([
+      callerId,
+      ...grants.filter((row) => row.role === 'operator').map((row) => row.ownerId),
+    ])
+  );
+}
+
+export async function listOperatorOrgIds(
+  supabase: AccessClient,
+  callerId: string
+): Promise<string[]> {
+  const { data } = await supabase
+    .from('organization_members')
+    .select('org_id, role, status')
+    .eq('user_id', callerId)
+    .eq('status', 'active');
+  return Array.from(
+    new Set(
+      (Array.isArray(data) ? data : [])
+        .filter((row) => {
+          const role = asRole(row.role);
+          return Boolean(row.org_id) && (role === 'owner' || role === 'operator');
+        })
+        .map((row) => String(row.org_id))
+    )
+  );
+}
+
+export function canOperateListedDomain(
+  row: { user_id?: unknown; org_id?: unknown },
+  operatorOwnerIds: string[],
+  operatorOrgIds: string[]
+): boolean {
+  if (operatorOwnerIds.includes(String(row.user_id || ''))) return true;
+  const orgId = String(row.org_id || '');
+  return Boolean(orgId && operatorOrgIds.includes(orgId));
+}
+
 export async function listBillingOwnerIds(
   supabase: AccessClient,
   callerId: string

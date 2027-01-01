@@ -2,15 +2,15 @@
  * Reseller customer invite mail — first-party accept path on the portal.
  */
 
-import { CONTACT } from '@/lib/contact';
 import { emitMailEvent } from '@/lib/mail/send';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 
 export function resellerInvitePath(token: string): string {
   return `/portal/reseller-invite/?token=${encodeURIComponent(token)}`;
 }
 
 export function resellerInviteHref(token: string): string {
-  const site = (process.env.NEXT_PUBLIC_SITE_URL || CONTACT.website.main).replace(/\/+$/, '');
+  const site = publishedSiteOrigin();
   return `${site}${resellerInvitePath(token)}`;
 }
 

@@ -62,7 +62,7 @@ export function toInventory(row: Row): DomainInventoryRow {
     createdAt: iso(row.created_at),
     issuedAt: iso(row.issued_at || row.created_at),
     renewalDate,
-    expires: registrar?.expires || renewalDate,
+    expires: registrar?.expires || null,
     registrar,
     lifecycle,
     lifecycleLabel: domainLifecycleLabel(lifecycle),

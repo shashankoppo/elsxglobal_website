@@ -7,6 +7,7 @@
 import type { CreateChargeInput, CreateChargeResult, PaymentProvider } from '@/lib/payments/providers/types';
 import { loadPaymentSettingsRow } from '@/lib/billing/paymentSettings';
 import { currencyMinorFactor } from '@/lib/billing/fxConvert';
+import { checkoutReturnOrigin } from '@/lib/platform/publicSite';
 
 function formBody(data: Record<string, string>): string {
   return Object.entries(data)
@@ -15,9 +16,7 @@ function formBody(data: Record<string, string>): string {
 }
 
 function siteUrl(): string {
-  return String(
-    process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://www.elsxglobal.com'
-  ).replace(/\/$/, '');
+  return checkoutReturnOrigin();
 }
 
 export const stripeProvider: PaymentProvider = {

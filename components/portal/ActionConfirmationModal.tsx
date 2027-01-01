@@ -117,20 +117,20 @@ export function ActionConfirmationModal({
           {/* TIER 1: Diff Preview Section */}
           {isTier1 && result.diffPreview && (
             <div className="space-y-3">
-              <div className="p-3 rounded-xl bg-ink-surface-2 border border-hairline text-xs font-mono text-cyan-300">
+              <div className="p-3 rounded-xl bg-ink-surface-2 border border-hairline text-xs font-mono text-cyan-800 dark:text-cyan-300">
                 {result.diffPreview.deltaSummary}
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                 <div className="p-3 rounded-xl bg-red-950/20 border border-red-500/20 space-y-1">
-                  <span className="text-red-400 block font-semibold">BEFORE</span>
-                  <pre className="text-red-200/80 overflow-x-auto max-h-32">
+                  <span className="block font-semibold text-red-800 dark:text-red-400">BEFORE</span>
+                  <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-all text-red-800 dark:text-red-200/80">
                     {JSON.stringify(result.diffPreview.beforeState, null, 2)}
                   </pre>
                 </div>
                 <div className="p-3 rounded-xl bg-green-950/20 border border-green-500/20 space-y-1">
-                  <span className="text-green-400 block font-semibold">PROPOSED AFTER</span>
-                  <pre className="text-green-200/80 overflow-x-auto max-h-32">
+                  <span className="block font-semibold text-green-800 dark:text-green-400">PROPOSED AFTER</span>
+                  <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-all text-green-900 dark:text-green-200/80">
                     {JSON.stringify(result.diffPreview.afterState, null, 2)}
                   </pre>
                 </div>
@@ -141,7 +141,7 @@ export function ActionConfirmationModal({
           {/* TIER 2: Step-Up 2FA Challenge */}
           {isTier2 && (
             <div className="space-y-3">
-              <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 leading-relaxed">
+              <div className="p-4 rounded-xl bg-amber-50 border border-amber-700/30 text-xs text-amber-950 leading-relaxed dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-200/90">
                 This mutation affects production service routing or scaling. Enter your 6-digit TOTP authenticator code or session master key to proceed.
               </div>
 
@@ -168,9 +168,9 @@ export function ActionConfirmationModal({
           {/* TIER 3: Enqueued Notice */}
           {isTier3 && (
             <div className="space-y-3">
-              <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-200/90 leading-relaxed">
+              <div className="p-4 rounded-xl bg-red-50 border border-red-700/30 text-xs text-red-900 leading-relaxed dark:bg-red-500/10 dark:border-red-500/20 dark:text-red-200/90">
                 Destructive operations (table drops, database teardowns, zone purges) cannot be self-executed. A ticket has been created in the Staff Approval Queue under ID:
-                <span className="font-mono font-bold block mt-1 text-red-300">
+                <span className="font-mono font-bold block mt-1 text-red-800 dark:text-red-300">
                   {result.approvalRequestId}
                 </span>
                 Staff review the queued ticket. A first-response clock is not published on this confirmation.
@@ -180,7 +180,7 @@ export function ActionConfirmationModal({
 
           {/* Error Message */}
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300 flex items-center gap-2">
+            <div className="p-3 rounded-xl bg-red-50 border border-red-700/30 text-xs text-red-900 flex items-center gap-2 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300">
               <XCircle className="w-4 h-4 shrink-0 text-red-400" />
               <span>{errorMsg}</span>
             </div>

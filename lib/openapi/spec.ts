@@ -43,8 +43,8 @@ export function getOpenApiSpec() {
         description: 'VaultHost API gateway for this deployment',
       },
       {
-        url: 'http://localhost:3001',
-        description: 'Local Edge Sandbox Environment',
+        url: 'https://www.elsxglobal.com/api/v1',
+        description: 'First-party portal API on this deployment',
       },
     ],
     paths: {

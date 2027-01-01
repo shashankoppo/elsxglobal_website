@@ -286,7 +286,7 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
                 ? 'Registration is paused until the registrar connector is live. Search stays available for reference. '
                 : source === 'registry'
                 ? 'Results come from public registry records. The registrar confirms availability at checkout. '
-                : 'Availability is checked with our registrar partner. '}
+                : 'Availability is checked with the registrar. Names the registrar could not confirm stay unknown. '}
               {CATALOG_TAX_CARD_NOTE}.
             </p>
           </div>

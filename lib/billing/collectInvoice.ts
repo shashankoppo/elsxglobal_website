@@ -9,6 +9,7 @@ import { resolveRazorpayCredentials } from '@/lib/billing/paymentSettings';
 import { inrToPaise } from '@/lib/billing/paymentAmount';
 import { extendPaidRenewal } from '@/lib/billing/subscriptionLifecycle';
 import { findOpenCollectionLink, persistCollectionLink, writeWalletLedger } from '@/lib/billing/collectionLinks';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 
 export type CollectResult = {
   invoiceId: string;
@@ -342,7 +343,7 @@ export async function collectPendingInvoice(
     };
   }
 
-  const site = String(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com').replace(/\/$/, '');
+  const site = publishedSiteOrigin();
   const auth = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
   const referenceId = `${invoiceId.replace(/-/g, '').slice(0, 32)}${remainderPaise}`.slice(0, 40);
   if (remainderPaise > 0 && remainderPaise < 100) {

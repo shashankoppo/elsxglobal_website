@@ -13,6 +13,7 @@ import {
   requestDomainTransfer, runDomainControl, runRegistrarDns, type DomainControlAction,
 } from '@/lib/domains/domainControl';
 import { checkDomainHealth } from '@/lib/domains/health';
+import { publishedAbsoluteUrl } from '@/lib/platform/publicSite';
 import { isHostname } from '@/lib/domains/portfolio';
 import { blockedDomainTerm, purchaseBlockReason, type DomainOperationKind } from '@/lib/domains/pricing';
 import {
@@ -26,19 +27,25 @@ const bad = (status: number, code: string, message: string): ApiOutcome => ({ st
 const conflict = (message: string) => bad(message === 'Service not found.' ? 404 : 409, message === 'Service not found.' ? 'NOT_FOUND' : 'CONFLICT', message);
 
 function absolute(path: string) {
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/+$/, '');
-  return `${site}${path}`;
+  return publishedAbsoluteUrl(path);
 }
 
-export async function applyTemplate(userId: string, serviceId: string, templateId: string, actor: string) {
+export async function applyTemplate(
+  userId: string,
+  serviceId: string,
+  templateId: string,
+  actor: string,
+  ownerId?: string,
+  ownerIds?: string[]
+) {
   const template = (await listTemplates(userId)).find((t) => t.id === templateId);
   if (!template) return { ok: false, message: 'Template not found.' };
-  const row = await findInventory(serviceId, userId);
+  const row = await findInventory(serviceId, ownerId || userId);
   if (!row) return { ok: false, message: 'Service not found.' };
   if (template.kind === 'nameservers') {
-    return runDomainControl({ serviceId: row.id, action: 'nameservers', nameservers: template.nameservers, actor, userId });
+    return runDomainControl({ serviceId: row.id, action: 'nameservers', nameservers: template.nameservers, actor, userId, ownerIds });
   }
-  return runAdvancedDomain({ serviceId: row.id, userId, action: 'dns-import', actor, payload: { records: expandPreset(row.domain, template.records) } });
+  return runAdvancedDomain({ serviceId: row.id, userId, action: 'dns-import', actor, payload: { records: expandPreset(row.domain, template.records) }, ownerIds });
 }
 
 const BULK = new Set(['sync', 'lock', 'unlock', 'privacy-on', 'privacy-off', 'nameservers', 'auto-renew-on', 'auto-renew-off']);

@@ -11,6 +11,7 @@ import { parseZoneFile, toCsv, toZoneFile } from '@/lib/domains/analytics';
 import { DOMAIN_API_BASE, DOMAIN_API_ENDPOINTS } from '@/lib/domains/apiCatalog';
 import { ownershipCost, quoteDomain, termRange, type DomainOperationKind, type DomainPriceBook } from '@/lib/domains/pricing';
 import { formatPaise } from '@/lib/i18n/format';
+import { publishedBrowserOrigin } from '@/lib/platform/publicSite';
 
 const card = 'rounded-2xl border border-hairline p-5 min-w-0';
 
@@ -187,7 +188,7 @@ export function DomainApiSection({ keys, usage, blocked, sampleDomain, onChanged
   const [origin, setOrigin] = useState('');
   const [index, setIndex] = useState(0);
   const [filter, setFilter] = useState('');
-  useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => setOrigin(publishedBrowserOrigin(window.location.origin)), []);
   const ep = DOMAIN_API_ENDPOINTS[index];
   const path = ep.path.replace('{domain}', sampleDomain || 'example.com');
   const curl = [

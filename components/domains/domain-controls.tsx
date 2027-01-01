@@ -56,6 +56,8 @@ export function DomainControls({
   forwardType = null,
   privacySupported = true,
   transferring = false,
+  connected = true,
+  connectedMessage,
 }: {
   serviceId: string;
   nameservers: string[];
@@ -70,6 +72,8 @@ export function DomainControls({
   forwardType?: string | null;
   privacySupported?: boolean;
   transferring?: boolean;
+  connected?: boolean;
+  connectedMessage?: string | null;
 }) {
   const postDomain = useCallback(({ action, ...rest }: Record<string, unknown>) => transport(String(action), rest), [transport]);
   const [picked, setPicked] = useState<string[]>([]);
@@ -134,7 +138,7 @@ export function DomainControls({
     setBusy('');
   };
 
-  const locked_out = !registered || Boolean(busy);
+  const locked_out = !registered || !connected || Boolean(busy);
   const visibleRecords = (records || []).filter((row) =>
     (!typeFilter || row.type === typeFilter) && (!recordFilter || `${row.type} ${row.host} ${row.value}`.toLowerCase().includes(recordFilter.toLowerCase())),
   );
@@ -158,11 +162,16 @@ export function DomainControls({
             </button>
           ))}
         </div>
-        <button type="button" disabled={Boolean(busy)} onClick={() => void run('sync', {}, 'Domain details refreshed.')} className="inline-flex items-center gap-1.5 text-xs text-text-secondary-v4 hover:text-text-primary-v4 disabled:opacity-50">
+        <button type="button" disabled={Boolean(busy) || !connected} onClick={() => void run('sync', {}, 'Domain details refreshed.')} className="inline-flex items-center gap-1.5 text-xs text-text-secondary-v4 hover:text-text-primary-v4 disabled:opacity-50">
           <RefreshCw className={`h-3.5 w-3.5 ${busy === 'sync' ? 'animate-spin' : ''}`} aria-hidden /> Sync
         </button>
       </div>
 
+      {!connected ? (
+        <p className="rounded-xl border border-hairline bg-ink-surface p-3 text-sm text-text-secondary-v4">
+          {connectedMessage || 'Registrar credentials are missing. Local inventory stays visible. Changes wait until the registrar is connected.'}
+        </p>
+      ) : null}
       {!registered ? (
         <p className="rounded-xl border border-hairline bg-ink-surface p-3 text-sm text-text-secondary-v4">
           These controls unlock once registration is confirmed. Use Sync to check the latest status.
@@ -173,7 +182,10 @@ export function DomainControls({
 
       {tab === 'settings' ? (
         <div className="space-y-3">
-          <Toggle label="Transfer lock" hint={locked ? 'Transfers to another registrar are blocked.' : 'This domain can be transferred away.'} checked={locked} disabled={locked_out} onChange={() => void run(locked ? 'unlock' : 'lock', {}, locked ? 'Domain unlocked.' : 'Domain locked.')} />
+          <Toggle label="Transfer lock" hint={locked ? 'Transfers to another registrar are blocked.' : 'This domain can be transferred away.'} checked={locked} disabled={locked_out} onChange={() => {
+            if (locked && !window.confirm('Unlock this domain? Transfers away become possible until you lock it again.')) return;
+            void run(locked ? 'unlock' : 'lock', {}, locked ? 'Domain unlocked.' : 'Domain locked.');
+          }} />
           <Toggle label="WHOIS privacy" hint={!privacySupported ? 'WHOIS privacy is not offered for this extension.' : privacy ? 'Your contact details are hidden where the registry allows it.' : 'Privacy is off for this domain.'} checked={privacy} disabled={locked_out || (!privacySupported && !privacy)} onChange={() => void run(privacy ? 'privacy-off' : 'privacy-on', {}, privacy ? 'WHOIS privacy turned off.' : 'WHOIS privacy turned on.')} />
         </div>
       ) : null}
@@ -237,7 +249,7 @@ export function DomainControls({
                   <option value="">All types</option>
                   {DNS_TYPES.map((t) => <option key={t}>{t}</option>)}
                 </select>
-                <button type="button" onClick={() => { setEditing(null); setDraft(EMPTY_RECORD); setShowForm(true); }} className="v4-btn-primary inline-flex items-center gap-1 px-3 py-2 text-sm"><Plus className="h-4 w-4" /> Add record</button>
+                <button type="button" disabled={locked_out} onClick={() => { setEditing(null); setDraft(EMPTY_RECORD); setShowForm(true); }} className="v4-btn-primary inline-flex items-center gap-1 px-3 py-2 text-sm disabled:opacity-50"><Plus className="h-4 w-4" /> Add record</button>
               </div>
               {domain ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -337,7 +349,10 @@ export function DomainControls({
             To move this domain to another provider, unlock it and request the transfer code. The code is emailed to the domain&apos;s administrative contact.
           </p>
           {locked ? (
-            <button type="button" disabled={locked_out} onClick={() => void run('unlock', {}, 'Domain unlocked. You can now request the transfer code.')} className="v4-btn-secondary px-4 py-2 text-sm disabled:opacity-50">Unlock domain</button>
+            <button type="button" disabled={locked_out} onClick={() => {
+              if (!window.confirm('Unlock this domain? Transfers away become possible until you lock it again.')) return;
+              void run('unlock', {}, 'Domain unlocked. You can now request the transfer code.');
+            }} className="v4-btn-secondary px-4 py-2 text-sm disabled:opacity-50">Unlock domain</button>
           ) : (
             <button type="button" disabled={locked_out} onClick={() => void run('email-auth-code')} className="v4-btn-primary px-4 py-2 text-sm disabled:opacity-50">{busy === 'email-auth-code' ? 'Sending' : 'Email transfer code'}</button>
           )}

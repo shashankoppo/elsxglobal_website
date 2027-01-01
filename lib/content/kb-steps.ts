@@ -686,7 +686,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'You need a named public path to a service on your laptop or a private port, without opening that port on the firewall.',
     steps: [
       'Purchase a plan on the account you will use.',
-      'Open Portal → VaultTunnels and create a tunnel only after that purchase. The form names the tunnel and the local URL, such as http://localhost:3000.',
+      'Open Portal → VaultTunnels and create a tunnel only after that purchase. The form names the tunnel and the origin-machine service, such as http://localhost:8080.',
       'The public name is on elsxglobal.com. There is no separate vaulthost.cloud zone.',
       'Copy the token the API returns and run the connector on the machine that hosts the local port.',
       'If create is refused, you are not entitled yet. Pay first, then create. Do not reuse a token from another account.',

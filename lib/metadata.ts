@@ -1,16 +1,14 @@
 import type { Metadata } from 'next'
 import { CONTACT } from '@/lib/contact'
+import { publishedSiteOrigin } from '@/lib/platform/publicSite'
 import {
   buildHashtagSet,
   hashtagsAsKeywords,
   type TopicHashtagKey,
 } from '@/lib/seo/hashtags'
 
-/** Public site origin — always www in production. */
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com').replace(
-  /\/+$/,
-  ''
-)
+/** Public site origin — never a loopback address. */
+export const SITE_URL = publishedSiteOrigin()
 export const SITE_NAME = 'ELSxGlobal'
 export const VAULTHOST_BRAND = 'VaultHost by ELSxGlobal'
 export const DEFAULT_OG_IMAGE = '/og-image.jpg'

@@ -1,8 +1,8 @@
-import { SITE_URL } from '@/lib/metadata';
+import { deploymentSiteOrigin } from '@/lib/platform/publicSite';
 import { signingKey, signJwt } from './secrets';
 import type { ZtApp } from './store';
 
-export const oidcIssuer = (appId: string) => `${SITE_URL}/api/access/oidc/${appId}`;
+export const oidcIssuer = (appId: string) => `${deploymentSiteOrigin()}/api/access/oidc/${appId}`;
 
 /** Short-lived signed identity that an origin can verify with the application's public keys. */
 export async function identityAssertion(app: ZtApp, claims: Record<string, unknown>): Promise<string> {

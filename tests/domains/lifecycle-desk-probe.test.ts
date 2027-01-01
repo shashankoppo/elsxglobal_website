@@ -11,6 +11,7 @@ import {
   parseNameserverInput,
   recordedExpiry,
   registrarProviderLabel,
+  mutationBlockReason,
   renewCheckoutReady,
   transferStatusLabel,
 } from '@/lib/domains/lifecycleDesk';
@@ -23,10 +24,12 @@ function jsonResponse(reply: Record<string, unknown>) {
 describe('domain lifecycle desk helpers', () => {
   it('never invents an expiry and keeps reseller honesty', () => {
     expect(recordedExpiry(null, null)).toBeNull();
-    expect(recordedExpiry('', '2027-01-01')).toBe('2027-01-01');
+    expect(recordedExpiry('', '2027-01-01')).toBeNull();
+    expect(recordedExpiry('2028-04-01', '2027-01-01')).toBe('2028-04-01');
     expect(deskHonesty('namesilo')).toMatch(/reseller/);
     expect(deskHonesty('namesilo')).not.toMatch(/ICANN registrar/i);
-    expect(registrarProviderLabel('namecheap')).toBe('Namecheap');
+    expect(registrarProviderLabel('namecheap')).toBe('Registrar partner');
+    expect(registrarProviderLabel('resellerclub')).toBe('Registrar partner');
     expect(lockLabel(null)).toBe('Unknown');
     expect(isDomainDeskLeaf('settings')).toBe(true);
     expect(isDomainDeskLeaf('ssl')).toBe(false);
@@ -45,6 +48,8 @@ describe('domain lifecycle desk helpers', () => {
   it('gates mutations and transfer-out by registrar path', () => {
     expect(canMutateRegistrar({ connected: false, registered: true })).toBe(false);
     expect(canMutateRegistrar({ connected: true, registered: true })).toBe(true);
+    expect(mutationBlockReason({ connected: false, registered: true, manageable: false })).toBe('An operator seat is required to change this domain.');
+    expect(mutationBlockReason({ connected: false, registered: true })).toMatch(/Registrar credentials are missing/);
     expect(authCodeNeedsUnlock('namesilo', true)).toBe(true);
     expect(authCodeNeedsUnlock('resellerclub', true)).toBe(false);
     expect(authCodeActionLabel(registrarCapabilities('namesilo'))).toBe('Email transfer code');

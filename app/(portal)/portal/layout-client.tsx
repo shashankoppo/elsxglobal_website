@@ -411,7 +411,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
 
           <main className={consoleScreen
             ? 'w-full min-w-0 min-h-[calc(100dvh-3rem)] lg:min-h-[calc(100dvh-2.5rem)]'
-            : 'console-page p-4 sm:p-5 lg:p-6 max-w-7xl w-full min-w-0 overflow-x-auto'}>
+            : 'console-page min-w-0 p-4 pb-32 pr-24 sm:p-5 sm:pb-32 sm:pr-28 lg:p-6 lg:pb-32 lg:pr-28 max-w-7xl w-full overflow-x-hidden'}>
             <EntitlementGate
               pathname={pathname || '/portal'}
               enabledApps={enabledApps}

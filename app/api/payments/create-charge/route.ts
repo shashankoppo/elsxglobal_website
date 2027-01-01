@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
 import { resolveCheckoutProvider } from '@/lib/payments';
+import { checkoutReturnOrigin } from '@/lib/platform/publicSite';
 
 export async function POST(request: Request) {
   const supabase = createUserScopedClient();
@@ -180,7 +181,7 @@ export async function POST(request: Request) {
         );
       }
     }
-    const site = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://www.elsxglobal.com').replace(/\/$/, '');
+    const site = checkoutReturnOrigin();
     const back = `${site}/vaulthost/checkout/?plan=${encodeURIComponent(String(order.plan_id || ''))}&order_id=${encodeURIComponent(orderId)}`;
     const charge = await provider.createCharge({
       orderId,

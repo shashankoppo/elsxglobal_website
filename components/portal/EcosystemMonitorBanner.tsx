@@ -39,7 +39,7 @@ export function EcosystemMonitorBanner() {
   if (!payload || payload.overall === 'operational' || !payload.outageCount) return null;
 
   return (
-    <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-100">
+    <div className="border-b border-amber-700/30 bg-amber-50 px-4 py-2 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold uppercase tracking-wide">{payload.overall === 'outage' ? 'Monitor outage' : 'Monitor degraded'}</span>
         <span>{payload.outageCount} check{payload.outageCount === 1 ? '' : 's'} need attention.</span>
@@ -47,7 +47,7 @@ export function EcosystemMonitorBanner() {
         <Link href="/vaulthost/status" className="underline">Open status</Link>
       </div>
       {payload.monitors?.length ? (
-        <p className="mt-1 text-amber-50/90">
+        <p className="mt-1 text-amber-900 dark:text-amber-50/90">
           {payload.monitors.map((row) => `${row.name}: ${row.detail}`).join(' · ')}
         </p>
       ) : null}

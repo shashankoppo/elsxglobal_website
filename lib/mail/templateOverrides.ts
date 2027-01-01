@@ -6,6 +6,7 @@
 
 import type { MailEventId, MailEventPayload } from '@/lib/mail/events';
 import { CONTACT } from '@/lib/contact';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 import { sanitizeMailHtml } from '@/lib/mail/sanitize';
 
 export type MailTemplateOverride = {
@@ -26,7 +27,7 @@ function escapeHtml(value: string): string {
 }
 
 function siteUrl(): string {
-  return process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') || CONTACT.website.main;
+  return publishedSiteOrigin();
 }
 
 function layout(title: string, bodyHtml: string): string {

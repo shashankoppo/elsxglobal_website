@@ -1,7 +1,7 @@
 /** Browser-side sign-in flow shared by the login, identity provider, and launcher routes. */
 
 import { cookies } from 'next/headers';
-import { SITE_URL } from '@/lib/metadata';
+import { deploymentSiteOrigin, publishedSiteOrigin } from '@/lib/platform/publicSite';
 import { newSecret, one, sql, logEvent } from './db';
 import { notifyOwner } from './notify';
 import { describeAgent } from './policy';
@@ -29,7 +29,7 @@ export type FlowResult =
   | { step: 'purpose' | 'request'; ticket: string; email: string; pending?: boolean }
   | { denied: string };
 
-const secure = SITE_URL.startsWith('https://');
+const secure = deploymentSiteOrigin().startsWith('https://');
 
 export function readCookie(name: string): string {
   return cookies().get(name)?.value || '';
@@ -142,7 +142,7 @@ export async function submitRequest(ctx: Ctx, email: string, policyId: string, r
     void notifyOwner(ctx.app.userId, ctx.settings, `Access request for ${ctx.app.name}`, [
       `${email} requested access to ${ctx.app.name}.`,
       `Reason: ${reason}`,
-      `Review it in your Zero Trust console: ${SITE_URL}/portal/zero-trust`,
+      `Review it in your Zero Trust console: ${publishedSiteOrigin()}/portal/zero-trust`,
     ]);
   }
 }

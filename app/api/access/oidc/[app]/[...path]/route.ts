@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
-import { SITE_URL } from '@/lib/metadata';
+import { deploymentSiteOrigin } from '@/lib/platform/publicSite';
 import { clientIpFromHeaders, consumeRateLimit } from '@/lib/http/rateLimit';
 import { oidcIssuer } from '@/lib/zerotrust/assertion';
 import { hashSecret, one, sameSecret } from '@/lib/zerotrust/db';
@@ -83,7 +83,7 @@ export async function GET(request: Request, { params }: Params) {
       if (challenge && (q.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(challenge))) return bounce('invalid_request');
       const context: OidcRequest = { redirectUri, clientState, nonce: (q.get('nonce') || '').slice(0, 500), challenge, scope, flow: flowKey() };
       const token = await putChallenge('oidc', { appId: ctx.app.id, state: 'request', context, minutes: 15 });
-      const login = new URL('/access-login', SITE_URL);
+      const login = new URL('/access-login', deploymentSiteOrigin());
       login.searchParams.set('app', ctx.app.id);
       login.searchParams.set('oidc', token);
       return NextResponse.redirect(login, 303);

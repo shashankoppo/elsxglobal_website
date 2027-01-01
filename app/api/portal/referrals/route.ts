@@ -9,6 +9,7 @@ import {
   publicReferralReward,
   referralRewardPaise,
 } from '@/lib/growth/referrals';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 
 /**
  * Signed-in customer referral facts use getUser() and the user-scoped client.
@@ -27,7 +28,7 @@ export async function GET() {
 
     const code = await ensureReferralCode(supabase, auth.user.id);
     const rewards = (await listReferrerRewards(supabase, auth.user.id)).map(publicReferralReward);
-    const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
+    const site = publishedSiteOrigin();
     return NextResponse.json({
       data: {
         code: code.code,

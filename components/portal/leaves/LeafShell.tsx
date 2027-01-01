@@ -130,8 +130,8 @@ export function LeafTable({
     return <ConsoleEmpty title={emptyTitle} hint={emptyHint} action={emptyAction} />;
   }
   return (
-    <div className="overflow-x-auto rounded border border-hairline">
-      <table className="w-full text-left text-sm">
+    <div className="min-w-0 overflow-x-auto rounded border border-hairline">
+      <table className="w-full min-w-0 table-fixed text-left text-sm">
         <thead className="border-b border-hairline text-xs text-text-muted-v4">
           <tr>
             {columns.map((column) => (
@@ -145,7 +145,7 @@ export function LeafTable({
           {rows.map((row) => (
             <tr key={row.id} className="border-b border-hairline last:border-0">
               {row.cells.map((cell, index) => (
-                <td key={`${row.id}-${index}`} className="px-3 py-2 align-top">
+                <td key={`${row.id}-${index}`} className="px-3 py-2 align-top break-words [overflow-wrap:anywhere]">
                   {cell}
                 </td>
               ))}

@@ -73,6 +73,8 @@ type ServiceDetail = {
     privacy?: boolean | null;
     lifecycle: { state: string; label: string } | null;
   } | null;
+  registrarLive?: boolean | null;
+  registrarMessage?: string | null;
   console: { url: string | null; mode: string; reason: string | null; bound: boolean };
   capabilities: {
     powerLive: boolean;
@@ -494,6 +496,8 @@ export default function ServiceDetailPage() {
             locked={detail.registrar?.locked ?? null}
             privacy={detail.registrar?.privacy ?? null}
             registered={detail.registrar?.status === 'registered'}
+            connected={detail.registrarLive !== false}
+            connectedMessage={detail.registrarMessage}
             onDone={() => void loadDetail({ silent: true })}
           />
         </section>

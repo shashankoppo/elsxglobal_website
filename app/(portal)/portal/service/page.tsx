@@ -18,6 +18,7 @@ import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect
 import { customerServiceKind } from '@/lib/portal/customerServiceSituation';
 import { serviceProductDesk } from '@/lib/portal/serviceProductDesk';
 import { serviceCapabilities } from '@/lib/portal/serviceDetail';
+import { customerFacingIp } from '@/lib/platform/publicSite';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 
@@ -124,7 +125,7 @@ export default function ServicesManagementPage() {
         console_password: detail.credentials?.consolePassword || null,
         manual_setup_notes: detail.credentials?.notes || null,
         ssh_port: detail.service?.sshPort ?? svc.ssh_port,
-        ip_address: detail.service?.ipAddress || svc.ip_address,
+        ip_address: customerFacingIp(detail.service?.ipAddress || svc.ip_address) || undefined,
       });
     } catch {
       /* list row stays without secrets; owner can open the service desk */
@@ -168,19 +169,26 @@ export default function ServicesManagementPage() {
             ? Promise.resolve({ data: purchases.orders })
             : supabase
                 .from('hosting_orders')
-                .select('id, plan_name, plan_tier, status, domain, total, created_at, billing_cycle')
+                .select('id, plan_id, plan_name, plan_tier, status, domain, total, created_at, billing_cycle')
                 .eq('user_id', user.id)
                 .order('created_at', { ascending: false }),
         ]);
-        if (data) dbServices = data as ServiceItem[];
+        if (data) {
+          dbServices = (data as ServiceItem[]).map((row) => ({
+            ...row,
+            ip_address: customerFacingIp(row.ip_address) || undefined,
+            ip: customerFacingIp(row.ip) || undefined,
+          }));
+        }
         const linked = new Set(dbServices.map((s) => (s as { order_id?: string }).order_id).filter(Boolean));
         const pendingOrders = ((orders || []) as Array<Record<string, unknown>>)
           .filter((o) => !linked.has(String(o.id)) && !['cancelled', 'refunded'].includes(String(o.status)))
           .filter((o) => !dbServices.some((s) => (s as { order_id?: string }).order_id === o.id))
           .map((o) => ({
             id: String(o.id),
+            plan_id: (o.plan_id as string) || null,
             plan_name: String(o.plan_name || 'Order'),
-            tier: String(o.plan_tier || ''),
+            tier: String(o.plan_tier || o.tier || ''),
             domain: (o.domain as string) || null,
             status: String(o.status || 'pending_payment'),
             location: (o.server_location as string) || null,
@@ -455,28 +463,6 @@ export default function ServicesManagementPage() {
           label="Public IP"
           value={loading || loadError ? null : services.filter((s) => Boolean(s.ip_address || s.ip)).length}
         />
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <PanelCard className="p-4">
-          <div className="text-text-muted-v4 text-xs font-medium uppercase tracking-wider">Services</div>
-          <div className="text-2xl font-bold text-text-primary-v4 mt-1">{services.length}</div>
-        </PanelCard>
-        <PanelCard className="p-4">
-          <div className="text-text-muted-v4 text-xs font-medium uppercase tracking-wider">Running &amp; Reachable</div>
-          <div className="text-2xl font-bold text-green-500 mt-1">{activeCount}</div>
-        </PanelCard>
-        <PanelCard className="p-4">
-          <div className="text-text-muted-v4 text-xs font-medium uppercase tracking-wider">Awaiting access delivery</div>
-          <div className="text-2xl font-bold text-amber-400 mt-1">{setupNeededCount}</div>
-        </PanelCard>
-        <PanelCard className="p-4">
-          <div className="text-text-muted-v4 text-xs font-medium uppercase tracking-wider">With public IP</div>
-          <div className="text-2xl font-bold text-signal mt-1">
-            {services.filter((s) => Boolean(s.ip_address || s.ip)).length}
-          </div>
-        </PanelCard>
       </div>
 
       {/* Filters */}

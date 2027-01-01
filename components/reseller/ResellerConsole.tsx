@@ -16,6 +16,7 @@ import {
   readResellerApiError,
 } from '@/lib/modules/reseller/console-session';
 import { formatInrFromPaise, presentResellerBuyerTax } from '@/lib/modules/reseller/tax-presentation';
+import { publishedBrowserOrigin } from '@/lib/platform/publicSite';
 import type {
   ResellerConsoleGate,
   ResellerConsoleSnapshot,
@@ -1108,7 +1109,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                   type="button"
                   className="underline"
                   onClick={() => {
-                    void navigator.clipboard.writeText(`${window.location.origin}${snap.storefront?.href || ''}`);
+                    void navigator.clipboard.writeText(`${publishedBrowserOrigin(window.location.origin)}${snap.storefront?.href || ''}`);
                     setMsgTone('ok');
                     setMsg('Storefront URL copied');
                   }}

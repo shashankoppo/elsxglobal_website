@@ -83,13 +83,16 @@ export async function runAdvancedDomain(input: {
   action: AdvancedAction;
   payload?: Record<string, unknown>;
   actor?: string;
+  ownerIds?: string[];
 }): Promise<AdvancedResult> {
   const { action } = input;
   const p = input.payload || {};
   const actor = input.actor || 'customer';
   if (!ADVANCED_ACTIONS.has(action)) return fail('Unknown domain action.');
   const service = await loadService(input.serviceId);
-  if (!service || !isDomainService(service) || str(service.user_id) !== input.userId) return fail('Service not found.');
+  const ownerId = str(service?.user_id);
+  const allowedOwners = input.ownerIds?.length ? input.ownerIds : input.userId ? [input.userId] : [];
+  if (!service || !isDomainService(service) || !allowedOwners.includes(ownerId)) return fail('Service not found.');
   const domain = normalizeDomainName(service.domain || service.hostname);
   const settings = await loadRegistrarSettings();
   const ready = registrarReadiness(settings);

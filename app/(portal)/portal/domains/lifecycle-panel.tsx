@@ -57,6 +57,7 @@ export function DomainLifecyclePanel({
   defaultYears = 1,
   showRenew = true,
   showDnsHint = true,
+  focus = 'all',
   onAction,
   onDone,
 }: {
@@ -68,9 +69,15 @@ export function DomainLifecyclePanel({
   defaultYears?: number;
   showRenew?: boolean;
   showDnsHint?: boolean;
+  focus?: 'all' | 'lock' | 'nameservers' | 'settings';
   onAction: (action: string, extra?: Record<string, unknown>) => Promise<{ ok: boolean; message: string }>;
   onDone: () => void;
 }) {
+  const showLock = focus === 'all' || focus === 'lock' || focus === 'settings';
+  const showNameservers = focus === 'all' || focus === 'nameservers' || focus === 'settings';
+  const showTransferOut = focus === 'all' || focus === 'settings';
+  const renewVisible = showRenew && (focus === 'all' || focus === 'settings');
+  const dnsHintVisible = showDnsHint && (focus === 'all' || focus === 'settings');
   const domain = (row.domain || '').toLowerCase();
   const registered = row.registrar?.status === 'registered';
   const locked = row.registrar?.locked ?? null;
@@ -172,26 +179,30 @@ export function DomainLifecyclePanel({
         >
           {busy === 'sync' ? 'Syncing' : 'Sync registrar'}
         </button>
-        <button
-          type="button"
-          disabled={Boolean(busy) || !mutationsOn || !lockCap.supported || locked == null}
-          title={!lockCap.supported ? lockCap.reason : locked == null ? 'Sync the domain to read the current lock.' : undefined}
-          onClick={() => setConfirm(locked ? 'unlock' : 'lock')}
-          className="v4-btn-secondary px-3 py-2 text-sm disabled:opacity-40"
-        >
-          {locked ? 'Unlock domain' : 'Lock domain'}
-        </button>
-        <button
-          type="button"
-          disabled={Boolean(busy) || !mutationsOn || !privacyCap.supported || (!privacyOffered && !privacy) || privacy == null}
-          title={!privacyCap.supported ? privacyCap.reason : !privacyOffered ? 'WHOIS privacy is not offered for this extension.' : undefined}
-          onClick={() => setConfirm(privacy ? 'privacy-off' : 'privacy-on')}
-          className="v4-btn-secondary px-3 py-2 text-sm disabled:opacity-40"
-        >
-          {privacy ? 'Turn privacy off' : 'Turn privacy on'}
-        </button>
+        {showLock ? (
+          <>
+            <button
+              type="button"
+              disabled={Boolean(busy) || !mutationsOn || !lockCap.supported || locked == null}
+              title={!lockCap.supported ? lockCap.reason : locked == null ? 'Sync the domain to read the current lock.' : undefined}
+              onClick={() => setConfirm(locked ? 'unlock' : 'lock')}
+              className="v4-btn-secondary px-3 py-2 text-sm disabled:opacity-40"
+            >
+              {locked ? 'Unlock domain' : 'Lock domain'}
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(busy) || !mutationsOn || !privacyCap.supported || (!privacyOffered && !privacy) || privacy == null}
+              title={!privacyCap.supported ? privacyCap.reason : !privacyOffered ? 'WHOIS privacy is not offered for this extension.' : undefined}
+              onClick={() => setConfirm(privacy ? 'privacy-off' : 'privacy-on')}
+              className="v4-btn-secondary px-3 py-2 text-sm disabled:opacity-40"
+            >
+              {privacy ? 'Turn privacy off' : 'Turn privacy on'}
+            </button>
+          </>
+        ) : null}
       </div>
-      {!lockCap.supported ? <p className="text-xs text-text-muted-v4">Lock: {lockCap.reason}</p> : null}
+      {showLock && !lockCap.supported ? <p className="text-xs text-text-muted-v4">Lock: {lockCap.reason}</p> : null}
 
       {confirm ? (
         <div role="dialog" aria-modal="true" className="rounded-xl border border-signal/40 bg-signal/5 p-4 space-y-3">
@@ -217,6 +228,7 @@ export function DomainLifecyclePanel({
         </div>
       ) : null}
 
+      {showNameservers ? (
       <form
         className="space-y-2 rounded-xl border border-hairline p-4"
         onSubmit={(event) => {
@@ -245,7 +257,9 @@ export function DomainLifecyclePanel({
           {busy === 'nameservers' ? 'Saving' : 'Save nameservers'}
         </button>
       </form>
+      ) : null}
 
+      {showTransferOut ? (
       <div className="space-y-2 rounded-xl border border-hairline p-4">
         <h3 className="text-sm font-semibold">Transfer out</h3>
         <p className="text-sm text-text-secondary-v4">
@@ -265,13 +279,14 @@ export function DomainLifecyclePanel({
           {busy === 'email-auth-code' ? 'Requesting' : authCodeActionLabel(capabilities)}
         </button>
       </div>
+      ) : null}
 
-      {showRenew ? (
+      {renewVisible ? (
         <div className="space-y-3 rounded-xl border border-hairline p-4">
           <h3 className="text-sm font-semibold">Renew</h3>
           <p className="text-sm text-text-secondary-v4">
             Renewal payment is collected at checkout. This desk then asks the selected registrar to extend the recorded term.
-            Expiry stays blank until a registrar or service date is stored.
+            Expiry stays blank until the registrar date is stored.
           </p>
           {row.lifecycle === 'renew_failed' && row.manageable !== false ? (
             <button
@@ -311,7 +326,7 @@ export function DomainLifecyclePanel({
         </div>
       ) : null}
 
-      {showDnsHint ? (
+      {dnsHintVisible ? (
         <p className="text-xs text-text-muted-v4">
           DNS records for this zone stay on the DNS leaf. SSL handshake belongs on the SSL desk.
           Help: <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>{CONTACT.email.support}</a>

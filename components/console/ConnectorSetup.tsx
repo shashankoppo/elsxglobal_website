@@ -29,8 +29,13 @@ export function ConnectorSetup({
   if (!origin) return null;
   const canService = mode !== 'connect';
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       <ConsoleTabs items={(Object.keys(CONNECTOR_OS_LABELS) as ConnectorOs[]).map((key) => ({ label: CONNECTOR_OS_LABELS[key], active: os === key, onClick: () => setOs(key) }))} />
+      {/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin) ? (
+        <p className="text-[11px] text-text-secondary-v4 break-words">
+          These install commands talk to this local desk so the connector can check in. Visitors open the public URL on this page, not this machine address.
+        </p>
+      ) : null}
       <DeskCode label="Run in the foreground" value={connectorCommands(origin, mode, env, os, unit)} />
       {canService ? <DeskCode label="Install as a service" value={serviceInstallCommands(origin, mode === 'gateway' ? 'gateway' : 'tunnel', env, os, unit)} /> : null}
       {mode === 'tunnel' ? <DeskCode label="Check status" value={connectorStatusCommand(origin, env, os, unit)} /> : null}

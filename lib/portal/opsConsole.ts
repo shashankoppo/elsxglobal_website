@@ -3,6 +3,7 @@
  * Resources are assembled from owned rows. Secrets stay out of this catalog.
  */
 
+import { customerFacingIp } from '@/lib/platform/publicSite'
 import { serviceProductDesk, serviceProductKind } from '@/lib/portal/serviceProductDesk'
 
 export type OpsResourceKind =
@@ -125,7 +126,7 @@ export function resourceFromService(row: Record<string, unknown>): OpsResource |
     consoleHref: kind === 'compute' ? `/portal/service/${id}/console` : undefined,
     planName: asText(row.plan_name) || undefined,
     hostname: hostname || domain || undefined,
-    ipAddress: asText(row.ip_address) || undefined,
+    ipAddress: customerFacingIp(asText(row.ip_address)) || undefined,
     relatedKey: relatedKeyFor(hostname, domain) || undefined,
   }
 }

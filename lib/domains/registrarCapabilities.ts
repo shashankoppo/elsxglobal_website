@@ -31,7 +31,7 @@ const NAMECHEAP: RegistrarCapabilities = {
   dns: { supported: true, reason: 'Namecheap DNS getHosts and setHosts. Records apply only while Namecheap DNS is in use.' },
   'email-auth-code': {
     supported: false,
-    reason: 'Namecheap XML API has no command that returns or emails a transfer code. namecheap.domains.transfer.create only accepts an EPP code for inbound transfers. Contact staff for the code.',
+    reason: 'This registrar path cannot email a transfer code from the desk. Ask staff for the authorization code.',
   },
 };
 

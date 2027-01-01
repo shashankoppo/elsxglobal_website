@@ -447,7 +447,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
             emptyHint="Request a deploy to store a deployment row."
           />
           {logs.length ? (
-            <pre className="overflow-x-auto rounded border border-hairline p-3 text-xs">{logs.join('\n')}</pre>
+            <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded border border-hairline p-3 text-xs">{logs.join('\n')}</pre>
           ) : (
             <p className="text-sm text-text-muted-v4">No stored build logs for this project.</p>
           )}
@@ -530,7 +530,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
               Invoke
             </ConsoleBtn>
           </div>
-          {invokeResult ? <pre className="overflow-x-auto rounded border border-hairline p-3 text-xs">{invokeResult}</pre> : null}
+          {invokeResult ? <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded border border-hairline p-3 text-xs">{invokeResult}</pre> : null}
         </div>
       ) : null}
 

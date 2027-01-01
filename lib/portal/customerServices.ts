@@ -7,6 +7,7 @@
 
 import { resolveConsoleAccess, resolveServerAccess } from '@/lib/console/accessFields';
 import { resolveServiceConsole } from '@/lib/console/guacamole';
+import { customerFacingIp } from '@/lib/platform/publicSite';
 import {
   asText,
   credentialState,
@@ -113,7 +114,7 @@ export function assembleCustomerServiceConsole(
     consolePassword: consoleAccess.password || null,
     sshUser: showSecrets ? asText(service.username) || 'root' : 'root',
     sshPort,
-    staticIp: asText(service.ip_address) || null,
+    staticIp: customerFacingIp(asText(service.ip_address)),
     osTemplate: asText(service.os_template) || null,
     renewsAt: asText(service.next_renewal_at) || asText(service.renewal_date) || null,
   };
@@ -124,6 +125,8 @@ export function stripCustomerServiceSecrets<T extends Record<string, unknown>>(r
   for (const key of Object.keys(out)) {
     if (LIST_SECRET_KEYS.test(key)) delete out[key];
   }
+  if ('ip_address' in out) out.ip_address = customerFacingIp(out.ip_address);
+  if ('ipv6_address' in out) out.ipv6_address = customerFacingIp(out.ipv6_address);
   return out as T;
 }
 

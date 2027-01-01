@@ -6,7 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveRazorpayCredentials } from '@/lib/billing/paymentSettings';
 import { inrToPaise } from '@/lib/billing/paymentAmount';
-import { CONTACT } from '@/lib/contact';
+import { publishedSiteOrigin } from '@/lib/platform/publicSite';
 
 type LinkResult = {
   created: number;
@@ -94,8 +94,7 @@ export async function createRenewalPaymentLinks(
 
   if (!invoices?.length) return result;
 
-  const site =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') || CONTACT.website.main;
+  const site = publishedSiteOrigin();
 
   for (const inv of invoices) {
     const { data: sub } = await admin

@@ -1,13 +1,13 @@
 /** Sign-in through a customer's OpenID Connect or GitHub identity provider. */
 
 import crypto from 'crypto';
-import { SITE_URL } from '@/lib/metadata';
+import { deploymentSiteOrigin } from '@/lib/platform/publicSite';
 import { one, sameSecret } from './db';
 import { cleanTags, isEmail } from './policy';
 import { publicJson, unseal, verifyJwt, type Jwk } from './secrets';
 import { mapIdp, type ZtIdp } from './store';
 
-export const IDP_CALLBACK = `${SITE_URL}/api/access/idp/callback`;
+export const IDP_CALLBACK = `${deploymentSiteOrigin()}/api/access/idp/callback`;
 
 type Discovery = { issuer: string; authorization_endpoint: string; token_endpoint: string; jwks_uri: string; userinfo_endpoint?: string };
 const discoveries = new Map<string, { at: number; value: Discovery; keys: Jwk[] }>();

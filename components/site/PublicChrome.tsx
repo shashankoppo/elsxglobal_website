@@ -23,8 +23,8 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
         <>
           <LeadDialog />
           {!consoleSurface && <EnterpriseAssistant />}
-          <WhatsAppButton />
-          <ScrollToTop />
+          {!consoleSurface && <WhatsAppButton />}
+          {!consoleSurface && <ScrollToTop />}
         </>
       )}
     </>

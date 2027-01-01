@@ -137,23 +137,38 @@ export async function checkSelectedAvailability(
   const provider = registrarProvider(settings);
   if (provider === 'namecheap') {
     const client = new NamecheapClient(settings);
-    const checked = await client.checkAvailability(domains);
-    if (!checked.success || !checked.data) {
-      return { ok: false, message: checked.error || 'Namecheap availability could not be confirmed.' };
-    }
-    return {
-      ok: true,
-      message: 'Namecheap availability checked.',
-      data: checked.data.map((row) => ({
+    const mapRows = (rows: Array<{ domain?: string; available?: boolean; isPremium?: boolean }>) =>
+      rows.map((row) => ({
         domain: String(row.domain || '').toLowerCase(),
         available: Boolean(row.available),
         premium: Boolean(row.isPremium),
         invalid: false,
-      })),
-    };
+      }));
+    const checked = await client.checkAvailability(domains);
+    if (checked.success && checked.data) {
+      return { ok: true, message: 'Namecheap availability checked.', data: mapRows(checked.data) };
+    }
+    const rows: LiveAvailabilityRow[] = [];
+    for (let index = 0; index < domains.length; index += 8) {
+      const chunk = domains.slice(index, index + 8);
+      const batch = await client.checkAvailability(chunk);
+      if (batch.success && batch.data) {
+        rows.push(...mapRows(batch.data));
+        continue;
+      }
+      for (const domain of chunk) {
+        const one = await client.checkAvailability([domain]);
+        if (one.success && one.data) rows.push(...mapRows(one.data));
+      }
+    }
+    if (rows.length === 0) {
+      return { ok: false, message: checked.error || 'Namecheap availability could not be confirmed.' };
+    }
+    return { ok: true, message: 'Namecheap availability checked.', data: rows };
   }
   if (provider === 'resellerclub') {
     const rows: LiveAvailabilityRow[] = [];
+    let lastFail = '';
     for (const domain of domains) {
       const { sld, tld } = splitDomain(domain);
       if (!sld || !tld) {
@@ -164,7 +179,10 @@ export async function checkSelectedAvailability(
         'domain-name': sld,
         tlds: tld,
       });
-      if (!checked.ok) return { ok: false, message: checked.message };
+      if (!checked.ok) {
+        lastFail = checked.message;
+        continue;
+      }
       const data = checked.data || {};
       const key = Object.keys(data).find((item) => item.toLowerCase() === domain.toLowerCase()) || domain;
       const entry = data[key] && typeof data[key] === 'object' ? (data[key] as Record<string, unknown>) : data;
@@ -176,6 +194,7 @@ export async function checkSelectedAvailability(
         invalid: status === 'invalid' || status === 'unknown',
       });
     }
+    if (rows.length === 0) return { ok: false, message: lastFail || 'ResellerClub availability could not be confirmed.' };
     return { ok: true, message: 'ResellerClub availability checked.', data: rows };
   }
   return { ok: false, message: 'NameSilo availability stays on the NameSilo client.' };

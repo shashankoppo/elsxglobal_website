@@ -9,6 +9,7 @@ import { domainLifecycle } from '@/lib/domains/lifecycle';
 import {
   isDomainService,
   loadRegistrarSettings,
+  registrarProvider,
   registrarReadiness,
   registrarSummary,
 } from '@/lib/domains/registrarDesk';
@@ -406,9 +407,12 @@ export async function runRegistrarDns(input: {
   recordId?: string;
   record?: Partial<Record<keyof NameSiloDnsInput, unknown>>;
   actor?: string;
+  ownerIds?: string[];
 }): Promise<{ ok: boolean; message: string; records?: NameSiloDnsRecord[] }> {
   const service = await loadService(input.serviceId);
-  if (!service || !isDomainService(service) || text(service.user_id) !== input.userId) {
+  const ownerId = text(service?.user_id);
+  const allowedOwners = input.ownerIds?.length ? input.ownerIds : input.userId ? [input.userId] : [];
+  if (!service || !isDomainService(service) || !allowedOwners.includes(ownerId)) {
     return { ok: false, message: 'Service not found.' };
   }
   const domain = normalizeDomainName(service.domain || service.hostname);
@@ -546,10 +550,13 @@ export async function requestDomainTransfer(input: {
   const settings = await loadRegistrarSettings();
   const ready = registrarReadiness(settings);
   if (!ready.live) return { ok: false, message: ready.message };
-  const client = nameSiloFromSettings(settings);
-  const checked = await client.checkTransferAvailability(domain);
-  if (!checked.ok) return { ok: false, message: checked.detail || 'Transfer eligibility could not be confirmed.' };
-  if (!checked.data?.transferable) return { ok: false, message: 'NameSilo reports that this domain is not transferable right now.' };
+  const provider = registrarProvider(settings);
+  if (provider === 'namesilo') {
+    const client = nameSiloFromSettings(settings);
+    const checked = await client.checkTransferAvailability(domain);
+    if (!checked.ok) return { ok: false, message: checked.detail || 'Transfer eligibility could not be confirmed.' };
+    if (!checked.data?.transferable) return { ok: false, message: 'The registrar reports that this domain is not transferable right now.' };
+  }
 
   const key = `transfer-request:${input.userId}:${domain}`;
   const done = (id: string, status: string) => ({
@@ -574,7 +581,7 @@ export async function requestDomainTransfer(input: {
       return { ok: false, message: 'A transfer request for this domain is already waiting for staff.' };
     }
     if (existing?.status === 'completed') {
-      return { ok: false, message: 'This transfer was already submitted to NameSilo.' };
+      return { ok: false, message: 'This transfer was already submitted to the registrar.' };
     }
     if (existing?.id && ['failed', 'awaiting_payment', 'cancelled', 'rejected'].includes(String(existing.status))) {
       const status = existing.service_id ? 'pending' : nextStatus;
@@ -677,6 +684,13 @@ export async function executeDomainTransfer(input: {
   const settings = await loadRegistrarSettings(input.admin);
   const ready = registrarReadiness(settings);
   if (!ready.live) return { ok: false, message: ready.message };
+  const provider = registrarProvider(settings);
+  if (provider !== 'namesilo') {
+    return {
+      ok: false,
+      message: 'Staff completes this inbound transfer with the selected registrar partner.',
+    };
+  }
   const domain = normalizeDomainName(row.domain);
   return withDomainLock(domain, async () => {
     const client = nameSiloFromSettings(settings);
@@ -691,13 +705,13 @@ export async function executeDomainTransfer(input: {
         completed_at: new Date().toISOString(),
       })
       .eq('id', input.operationId);
-    if (!transferred.ok) return { ok: false, message: transferred.detail || 'NameSilo did not accept the transfer.' };
+    if (!transferred.ok) return { ok: false, message: transferred.detail || 'The registrar did not accept the transfer.' };
     if (row.service_id) {
       const service = await loadService(String(row.service_id), input.admin);
       if (service) {
-        await saveRegistrar(service, { status: 'transfer_pending', message: 'Submitted to NameSilo. Sync once the registry completes the transfer.' }, input.admin);
+        await saveRegistrar(service, { status: 'transfer_pending', message: 'Submitted to the registrar. Sync once the registry completes the transfer.' }, input.admin);
       }
     }
-    return { ok: true, message: 'NameSilo accepted the transfer. Registry completion can take several days.' };
+    return { ok: true, message: 'The registrar accepted the transfer. Registry completion can take several days.' };
   });
 }

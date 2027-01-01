@@ -273,33 +273,56 @@ export class NameSiloClient {
     return { ...result, data: prices };
   }
 
-  async checkAvailability(domains: string[]): Promise<NameSiloResult<NameSiloAvailability[]>> {
-    const list = domains.map(normalizeDomainName).filter(isRegistrableDomain);
-    if (list.length === 0) {
-      return { ok: false, code: '', detail: 'Enter a valid domain name', pending: false };
-    }
-    const result = await this.call('checkRegisterAvailability', { domains: list.join(',') });
-    if (!result.ok || !result.data) return { ...result, data: undefined };
-
+  private parseAvailability(list: string[], data: Record<string, unknown>): NameSiloAvailability[] {
     const available = new Map<string, { premium: boolean }>();
-    for (const entry of asList(result.data.available)) {
+    for (const entry of asList(data.available)) {
       const name = domainName(entry);
       if (!name) continue;
       const premium = entry && typeof entry === 'object' ? truthyFlag((entry as Record<string, unknown>).premium) : false;
       available.set(name, { premium });
     }
-    const unavailable = new Set(asList(result.data.unavailable).map(domainName).filter(Boolean));
-    const invalid = new Set(asList(result.data.invalid).map(domainName).filter(Boolean));
+    const unavailable = new Set(asList(data.unavailable).map(domainName).filter(Boolean));
+    const invalid = new Set(asList(data.invalid).map(domainName).filter(Boolean));
+    return list.map((domain) => ({
+      domain,
+      available: available.has(domain),
+      premium: available.get(domain)?.premium || false,
+      invalid: invalid.has(domain) || (!available.has(domain) && !unavailable.has(domain)),
+    }));
+  }
 
-    return {
-      ...result,
-      data: list.map((domain) => ({
-        domain,
-        available: available.has(domain),
-        premium: available.get(domain)?.premium || false,
-        invalid: invalid.has(domain) || (!available.has(domain) && !unavailable.has(domain)),
-      })),
-    };
+  private async checkAvailabilityChunk(list: string[]): Promise<NameSiloResult<NameSiloAvailability[]>> {
+    const result = await this.call('checkRegisterAvailability', { domains: list.join(',') });
+    if (!result.ok || !result.data) return { ...result, data: undefined };
+    return { ...result, data: this.parseAvailability(list, result.data) };
+  }
+
+  async checkAvailability(domains: string[]): Promise<NameSiloResult<NameSiloAvailability[]>> {
+    const list = domains.map(normalizeDomainName).filter(isRegistrableDomain);
+    if (list.length === 0) {
+      return { ok: false, code: '', detail: 'Enter a valid domain name', pending: false };
+    }
+    if (list.length === 1) return this.checkAvailabilityChunk(list);
+
+    const rows: NameSiloAvailability[] = [];
+    let lastFail: NameSiloResult<NameSiloAvailability[]> | null = null;
+    for (let index = 0; index < list.length; index += 8) {
+      const chunk = list.slice(index, index + 8);
+      const checked = await this.checkAvailabilityChunk(chunk);
+      if (checked.ok && checked.data) {
+        rows.push(...checked.data);
+        continue;
+      }
+      lastFail = checked;
+      for (const domain of chunk) {
+        const one = await this.checkAvailabilityChunk([domain]);
+        if (one.ok && one.data?.[0]) rows.push(one.data[0]);
+      }
+    }
+    if (rows.length === 0) {
+      return lastFail || { ok: false, code: '', detail: 'NameSilo availability could not be confirmed.', pending: false };
+    }
+    return { ok: true, code: '300', detail: 'success', pending: false, data: rows };
   }
 
   async registerDomain(domain: string, years = 1): Promise<NameSiloResult<{ domain: string; orderAmount: string; code: string }>> {

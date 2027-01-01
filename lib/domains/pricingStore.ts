@@ -218,7 +218,7 @@ export async function priceDomainCheckout(input: {
     if (!service || servicePlan !== input.planId) return { ok: false, status: 400, error: 'This renewal does not match the domain.' };
     kind = 'renew';
     domain = serviceDomain || domain;
-    expires = service.specs_json?.registrar?.expires || (service.renewal_date || service.next_renewal_at ? new Date(service.renewal_date || service.next_renewal_at).toISOString() : null);
+    expires = service.specs_json?.registrar?.expires || null;
   } else if (input.transferId) {
     const rows = await query(
       `SELECT domain, status FROM public.domain_operations WHERE id = $1 AND user_id = ANY($2::uuid[]) AND operation = 'transfer-request'`,

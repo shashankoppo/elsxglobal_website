@@ -1,4 +1,5 @@
 import { requireAuth } from '@/lib/supabase/auth-helpers';
+import { customerFacingIp } from '@/lib/platform/publicSite';
 import { ok, err } from '@/lib/core/api-response';
 import { resolveConsoleAccess, resolveServerAccess } from '@/lib/console/accessFields';
 import { resolveServiceConsole } from '@/lib/console/guacamole';
@@ -23,6 +24,7 @@ import { CUSTOMER_SERVICE_DETAIL_SELECT_FALLBACK } from '@/lib/portal/customerSe
 import { selectCustomerServiceById } from '@/lib/portal/selectCustomerService';
 import { resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 import { domainLifecycle, domainLifecycleLabel } from '@/lib/domains/lifecycle';
+import { loadRegistrarSettings, registrarReadiness } from '@/lib/domains/registrarDesk';
 
 export const dynamic = 'force-dynamic';
 
@@ -139,6 +141,9 @@ async function assembleServiceDetail(
     specs_json: (service.specs_json as Record<string, unknown> | null) || null,
   });
   const billingCycle = service.billing_cycle || order?.billing_cycle;
+  const registrarDesk = isDomainServiceRecord(service)
+    ? registrarReadiness(await loadRegistrarSettings())
+    : null;
 
   return {
     kind: 'service' as const,
@@ -163,8 +168,8 @@ async function assembleServiceDetail(
       renewsLabel: formatIstDate(service.next_renewal_at || service.renewal_date),
       location: asText(service.location) || asText(order?.server_location) || null,
       osTemplate: asText(service.os_template) || null,
-      ipAddress: asText(service.ip_address) || null,
-      ipv6Address: asText(service.ipv6_address) || null,
+      ipAddress: customerFacingIp(asText(service.ip_address)) || null,
+      ipv6Address: customerFacingIp(asText(service.ipv6_address)) || null,
       controlPanelUrl: asText(service.control_panel_url) || null,
       sshPort: Number(service.ssh_port || 22) || 22,
       sshUser: showSecrets ? asText(service.username) || 'root' : 'root',
@@ -192,6 +197,8 @@ async function assembleServiceDetail(
       notes: showSecrets ? access.remainder || null : null,
       deliveredByStaff: credentials === 'delivered',
     },
+    registrarLive: registrarDesk ? registrarDesk.live : null,
+    registrarMessage: registrarDesk?.message || null,
     registrar: (() => {
       const specs = service.specs_json && typeof service.specs_json === 'object'
         ? (service.specs_json as Record<string, unknown>)

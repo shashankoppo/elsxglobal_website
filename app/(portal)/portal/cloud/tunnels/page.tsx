@@ -579,7 +579,7 @@ export default function TunnelsManagementPage() {
               </div>
 
               {selected.status !== 'online' ? (
-                <p className="text-[11px] text-amber-200 leading-relaxed">
+                <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
                   Run the connector on the origin machine. It reaches {connectorServiceUrl(selected.target, selected.localPort)} locally. This tunnel becomes Healthy when that connector checks in. No inbound port is required.
                 </p>
               ) : null}

@@ -523,7 +523,7 @@ export function CatalogObsConsole({ kind, leaf = 'overview' }: { kind: Kind; lea
             hint="No API on this desk returned log lines, spans, or widget rows. Stored catalog events above are the only recorded activity."
           />
         ) : (
-          <pre className="overflow-x-auto rounded border border-hairline p-3 text-xs">{JSON.stringify(tail, null, 2)}</pre>
+          <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded border border-hairline p-3 text-xs">{JSON.stringify(tail, null, 2)}</pre>
         )}
       </section>
     </div>

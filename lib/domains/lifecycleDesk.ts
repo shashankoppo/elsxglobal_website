@@ -32,13 +32,12 @@ export function isDomainDeskLeaf(value: string): value is DomainDeskLeaf {
 }
 
 export function registrarProviderLabel(provider?: string | null): string {
-  if (provider === 'namecheap') return 'Namecheap';
-  if (provider === 'resellerclub') return 'ResellerClub';
+  if (provider === 'namecheap' || provider === 'resellerclub') return 'Registrar partner';
   return 'NameSilo';
 }
 
-export function recordedExpiry(registrarExpires?: string | null, renewalDate?: string | null): string | null {
-  const recorded = String(registrarExpires || renewalDate || '').trim();
+export function recordedExpiry(registrarExpires?: string | null, _renewalDate?: string | null): string | null {
+  const recorded = String(registrarExpires || '').trim();
   return recorded || null;
 }
 
@@ -104,7 +103,7 @@ export function mutationBlockReason(input: {
   frozen?: string | null;
   connectedMessage?: string | null;
 }): string | null {
-  if (input.manageable === false) return 'Only the account owner can change this domain.';
+  if (input.manageable === false) return 'An operator seat is required to change this domain.';
   if (input.frozen) return `Changes are paused by staff: ${input.frozen}`;
   if (!input.connected) return input.connectedMessage || 'Registrar credentials are missing. Local inventory stays visible.';
   if (!input.registered) return 'Sync the domain after the registrar confirms registration.';

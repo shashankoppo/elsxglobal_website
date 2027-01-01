@@ -5,15 +5,11 @@ import {
   mutateComputeVps,
   probeComputeAgent,
 } from '@/lib/infra/computeAgent';
+import { customerFacingIp } from '@/lib/platform/publicSite';
 
 function publicHost(): string {
   const explicit = String(process.env.COMPUTE_PUBLIC_HOST || '').trim();
-  if (explicit) return explicit;
-  try {
-    return new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com').hostname;
-  } catch {
-    return 'www.elsxglobal.com';
-  }
+  return customerFacingIp(explicit) || '';
 }
 
 export class LocalComputeAdapter implements ProvisioningAdapter {
@@ -39,7 +35,7 @@ export class LocalComputeAdapter implements ProvisioningAdapter {
         data: {
           server_id: created.id,
           hostname: created.name,
-          ip: created.host || publicHost(),
+          ip: customerFacingIp(created.host) || publicHost() || null,
           ssh_port: created.sshPort,
           username: created.username,
           password: created.password,

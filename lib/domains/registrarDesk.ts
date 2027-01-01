@@ -41,7 +41,7 @@ export type RegistrarRecord = {
   forward_url?: string;
   forward_type?: string;
   verification_required?: boolean;
-  checked_at: string;
+  checked_at?: string;
   environment?: 'sandbox' | 'live';
 };
 
@@ -99,7 +99,7 @@ export function registrarSummary(row: Record<string, unknown> | null | undefined
     forward_url: text(registrar.forward_url) || undefined,
     forward_type: text(registrar.forward_type) || undefined,
     verification_required: registrar.verification_required === true || undefined,
-    checked_at: text(registrar.checked_at) || new Date().toISOString(),
+    checked_at: text(registrar.checked_at) || '',
     environment: registrar.environment === 'sandbox' ? 'sandbox' : registrar.environment === 'live' ? 'live' : undefined,
   };
 }
@@ -258,7 +258,7 @@ async function runRegistration(
     const state = await markTransferPaid(admin, transferId, serviceId);
     if (state === 'completed') return syncDomainService(admin, serviceId);
     await writeRegistrarState(admin, service, { status: 'pending_provisioning', setup_status: 'awaiting_credentials' }, {
-      provider: 'namesilo',
+      provider: registrarReadiness(await loadRegistrarSettings(admin)).provider,
       status: 'transfer_pending',
       message: 'Transfer paid and waiting for staff review.',
       checked_at: new Date().toISOString(),

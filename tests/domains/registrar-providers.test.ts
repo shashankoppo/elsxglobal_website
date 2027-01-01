@@ -33,6 +33,8 @@ describe('registrar provider selection', () => {
 
   it('routes search and availability through the selected registrar', () => {
     expect(read('app/api/domains/search/route.ts')).toMatch(/checkRegistrarAvailability/);
+    expect(read('app/api/domains/search/route.ts')).toMatch(/source = 'registrar'/);
+    expect(read('app/api/domains/search/route.ts')).toMatch(/if \(source === 'registry'\)/);
     expect(read('app/api/domains/availability/route.ts')).toMatch(/checkRegistrarAvailability/);
     expect(read('lib/domains/registrarLive.ts')).toMatch(/domains\/register\.json/);
     expect(read('lib/domains/registrarLive.ts')).not.toMatch(/customer-id': text\(settings.domains_customer_id\) \|\| '0'/);

@@ -172,7 +172,7 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
       {gateway.modal}
 
       {leaf === 'overview' || leaf === 'settings' || leaf === 'install' ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           <LeafTable
             columns={['Tunnel', 'Status', 'Service']}
             rows={filtered.map((row) => ({
@@ -196,7 +196,7 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
             emptyTitle="No tunnels"
             emptyHint="Create a named tunnel for the VaultHost connector."
           />
-          <div className="space-y-2 rounded border border-hairline p-3">
+          <div className="min-w-0 space-y-2 overflow-hidden rounded border border-hairline p-3">
             {leaf !== 'install' && canCreate ? (
               <>
                 <Field label="Name">
@@ -240,11 +240,11 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
             {token ? (
               <p className="break-all text-xs">Connector token (shown once): {token}</p>
             ) : null}
-            {frpc && backend.relay !== true ? <pre className="overflow-x-auto rounded border border-hairline p-2 text-xs">{frpc}</pre> : null}
+            {frpc && backend.relay !== true ? <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded border border-hairline p-2 text-xs">{frpc}</pre> : null}
             {leaf === 'install' && Array.isArray(connector.steps) ? (
-              <ol className="list-decimal space-y-1 pl-5 text-sm text-text-secondary-v4">
+              <ol className="list-decimal space-y-1 pl-5 text-sm text-text-secondary-v4 break-words">
                 {connector.steps.map((step) => (
-                  <li key={String(step)}>{String(step)}</li>
+                  <li key={String(step)} className="break-words [overflow-wrap:anywhere]">{String(step)}</li>
                 ))}
               </ol>
             ) : null}
@@ -289,9 +289,9 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
       ) : null}
 
       {leaf === 'connectors' && !selected && Array.isArray(connector.steps) ? (
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-text-secondary-v4">
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-text-secondary-v4 break-words">
           {connector.steps.map((step) => (
-            <li key={String(step)}>{String(step)}</li>
+            <li key={String(step)} className="break-words [overflow-wrap:anywhere]">{String(step)}</li>
           ))}
         </ol>
       ) : null}

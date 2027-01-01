@@ -26,8 +26,7 @@ export async function GET(req: Request) {
     const owner = service?.user_id ? String(service.user_id) : '';
     if (service && owner && (owner === auth.userId || (await callerMayBillOwner(auth.supabase, auth.userId, owner)))) {
       userId = owner;
-      const fallback = service.renewal_date || service.next_renewal_at;
-      expires = registrarSummary(service)?.expires || (fallback ? new Date(fallback).toISOString() : null);
+      expires = registrarSummary(service)?.expires || null;
     }
   }
 

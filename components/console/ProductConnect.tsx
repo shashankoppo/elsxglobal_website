@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { DeskCode } from '@/components/console/DeskKit';
+import { publishedBrowserOrigin } from '@/lib/platform/publicSite';
 import { productProtocol, type ProductProtocolId } from '@/lib/portal/productProtocol';
 
 export function ProductConnect({
@@ -12,7 +13,7 @@ export function ProductConnect({
   resource?: string;
 }) {
   const [origin, setOrigin] = useState('');
-  useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => setOrigin(publishedBrowserOrigin(window.location.origin)), []);
   if (!origin) return null;
   const protocol = productProtocol(product, origin, resource || '');
   return (

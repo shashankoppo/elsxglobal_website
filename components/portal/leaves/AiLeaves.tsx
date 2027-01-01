@@ -178,7 +178,7 @@ export function AiLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
               <ConsoleBtn variant="primary" disabled={state.busy || !prompt.trim()} onClick={() => void runPrompt()}>
                 Run completion
               </ConsoleBtn>
-              {completion ? <pre className="overflow-x-auto rounded border border-hairline p-3 text-xs">{completion}</pre> : null}
+              {completion ? <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded border border-hairline p-3 text-xs">{completion}</pre> : null}
             </>
           )}
         </div>

@@ -39,11 +39,16 @@ async function loadTunnel(id: string): Promise<TunnelRow | null> {
   return row;
 }
 
+function routeProtocol(protocol: string): 'tcp' | 'udp' {
+  return protocol === 'udp' ? 'udp' : 'tcp';
+}
+
 function routesFor(t: TunnelRow) {
   const main = sanitizeTarget(t.target || (t.local_port ? `127.0.0.1:${t.local_port}` : ''));
+  const protocol = routeProtocol(t.protocol);
   return [
-    ...(main ? [{ name: 'default', host: main.localIp, port: main.localPort }] : []),
-    ...readRoutes(t.routes),
+    ...(main ? [{ name: 'default', host: main.localIp, port: main.localPort, protocol }] : []),
+    ...readRoutes(t.routes).map((route) => ({ ...route, protocol })),
   ];
 }
 
@@ -118,7 +123,7 @@ export async function POST(request: Request) {
         return ok({});
       }
       const routes = routesFor(t);
-      if (op === 'hello') return ok({ name: t.name, routes });
+      if (op === 'hello') return ok({ name: t.name, protocol: t.protocol, routes });
       const frames = await receive(t.id, 'origin', peer);
       if (!frames) return err('RESET', 'Reconnect this connector replica.', { status: 409 });
       return ok({ frames, routes });
@@ -148,7 +153,7 @@ export async function POST(request: Request) {
     const routes = routesFor(t);
     if (op === 'hello') {
       await logEvent({ userId: t.user_id, appId: t.access_app_id, tunnelId: t.id, kind: 'tunnel', outcome: 'allowed', actor, ip, detail: 'Client connected' });
-      return ok({ name: t.name, routes: routes.map((r) => ({ name: r.name, port: r.port })), online: originOnline(t.id) });
+      return ok({ name: t.name, protocol: t.protocol, routes: routes.map((r) => ({ name: r.name, port: r.port, protocol: r.protocol })), online: originOnline(t.id) });
     }
     if (op === 'send') {
       fromClient(t.id, peer, parseFrames(body.frames), new Set(routes.map((r) => r.name)));

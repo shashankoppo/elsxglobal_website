@@ -11,8 +11,9 @@ import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderS
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import type { GatewayTokens } from '@/components/portal/leaves/LeafGatewayConfirm';
+import { DEFAULT_CONNECTOR_SERVICE, connectorServiceUrl } from '@/lib/tunnel/inventory';
 
-const HONESTY = 'Named tunnels check in through the VaultHost FRP connector (vh-connect) on this deployment.';
+const HONESTY = 'Named tunnels check in through the VaultHost connector on this deployment. Public HTTP uses /t/<name>/. A customer hostname carries traffic after its DNS points here.';
 
 function publishedUrl(row: Record<string, unknown>, backend: Record<string, unknown>): string {
   const url = text(row.publicUrl);
@@ -29,6 +30,7 @@ function detailTab(leaf: string): TunnelDetailTab {
   if (leaf === 'access') return 'access';
   if (leaf === 'install') return 'setup';
   if (leaf === 'logs') return 'activity';
+  if (leaf === 'settings') return 'overview';
   return 'overview';
 }
 
@@ -41,19 +43,20 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
   const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const [protocol, setProtocol] = useState('http');
-  const [target, setTarget] = useState('http://127.0.0.1:8080');
   const [token, setToken] = useState<string | null>(null);
   const [frpc, setFrpc] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
 
   const filtered = useMemo(
-    () => tunnels.filter((row) => matchesQuery(`${text(row.name)} ${text(row.hostname)} ${text(row.target)} ${text(row.status)}`, search)),
+    () => tunnels.filter((row) => matchesQuery(`${text(row.name)} ${text(row.hostname)} ${connectorServiceUrl(text(row.target), Number(row.localPort) || null)} ${text(row.status)}`, search)),
     [tunnels, search],
   );
   const selected = filtered.find((row) => text(row.id) === selectedId) || filtered[0] || null;
   const online = tunnels.filter((row) => text(row.status) === 'online').length;
   const connected = Boolean(backend.configured) || backend.relay === true;
+  const canCreate = payload.canCreate !== false;
+  const canOperate = !selected || selected.canOperate !== false;
   const tab = detailTab(leaf);
 
   async function loadTunnel(id: string) {
@@ -76,7 +79,7 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
           action: 'create_tunnel',
           name: name.trim(),
           protocol,
-          target: target.trim(),
+          target: DEFAULT_CONNECTOR_SERVICE,
         },
         tokens,
       ),
@@ -156,7 +159,7 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
     >
       <ProviderStatusBanner
         connected={connected}
-        provider="VaultHost FRP connector"
+        provider="VaultHost connector"
         detail={text(backend.detail, 'Tunnel inventory stays available when ingress is not attached.')}
       />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -171,7 +174,7 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
       {leaf === 'overview' || leaf === 'settings' || leaf === 'install' ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <LeafTable
-            columns={['Tunnel', 'Status', 'Target']}
+            columns={['Tunnel', 'Status', 'Service']}
             rows={filtered.map((row) => ({
               id: text(row.id),
               cells: [
@@ -187,14 +190,14 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
                   {text(row.name)}
                 </button>,
                 text(row.statusLabel, text(row.status)),
-                text(row.target),
+                connectorServiceUrl(text(row.target), Number(row.localPort) || null),
               ],
             }))}
             emptyTitle="No tunnels"
             emptyHint="Create a named tunnel for the VaultHost connector."
           />
           <div className="space-y-2 rounded border border-hairline p-3">
-            {leaf !== 'install' ? (
+            {leaf !== 'install' && canCreate ? (
               <>
                 <Field label="Name">
                   <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
@@ -207,21 +210,23 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
                     <option value="udp">udp</option>
                   </select>
                 </Field>
-                <Field label="Local target">
-                  <input className={inputClass} value={target} onChange={(event) => setTarget(event.target.value)} />
-                </Field>
+                <p className="text-[11px] text-text-muted-v4">Create the named tunnel, copy the token, then run the connector on the origin machine. Default service: {DEFAULT_CONNECTOR_SERVICE}.</p>
               </>
+            ) : leaf !== 'install' ? (
+              <p className="text-[11px] text-text-muted-v4">This seat can view tunnels. An operator seat is required to create or change them.</p>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              {leaf !== 'install' ? (
+              {leaf !== 'install' && canCreate ? (
                 <ConsoleBtn variant="primary" disabled={state.busy || !name.trim()} onClick={() => void createTunnel()}>
                   Create tunnel
                 </ConsoleBtn>
               ) : null}
-              <ConsoleBtn disabled={!selected || state.busy} onClick={() => void rotate()}>
-                Rotate token
-              </ConsoleBtn>
-              {selected ? (
+              {canOperate ? (
+                <ConsoleBtn disabled={!selected || state.busy} onClick={() => void rotate()}>
+                  Rotate token
+                </ConsoleBtn>
+              ) : null}
+              {selected && canOperate ? (
                 <ConsoleBtn variant="danger" disabled={state.busy} onClick={() => void revoke()}>
                   Revoke
                 </ConsoleBtn>
@@ -230,9 +235,11 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
             {selected && publishedUrl(selected, backend) ? (
               <p className="break-all text-xs">Published URL: {publishedUrl(selected, backend)}</p>
             ) : selected ? (
-              <p className="text-xs text-text-muted-v4">Public URL is unpublished until the tunnel runtime publishes it.</p>
+              <p className="text-xs text-text-muted-v4">Open the published URL after the connector is Healthy.</p>
             ) : null}
-            {token ? <p className="break-all text-xs">Connector token (shown once): {token}</p> : null}
+            {token ? (
+              <p className="break-all text-xs">Connector token (shown once): {token}</p>
+            ) : null}
             {frpc && backend.relay !== true ? <pre className="overflow-x-auto rounded border border-hairline p-2 text-xs">{frpc}</pre> : null}
             {leaf === 'install' && Array.isArray(connector.steps) ? (
               <ol className="list-decimal space-y-1 pl-5 text-sm text-text-secondary-v4">

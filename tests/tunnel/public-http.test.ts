@@ -9,7 +9,8 @@ import {
 } from '@/lib/tunnel/publicHttp';
 import { attachOrigin, dropRelay, fromOrigin, listOrigins, noteOrigin, originCount, receive } from '@/lib/tunnel/relay';
 import { exchangeHttpOverRelay } from '@/lib/tunnel/publicHttp';
-import { parseRoute } from '@/lib/tunnel/routes';
+import { parsePublicHostname, parseRoute } from '@/lib/tunnel/routes';
+import { ingressConfig, publicHostnameUrl, tunnelCnameTarget } from '@/lib/tunnel/ingressCopy';
 import {
   cleanupCommands,
   connectorCommands,
@@ -23,13 +24,43 @@ describe('tunnel public ingress', () => {
     expect(relayPublicUrl('office-api', { NEXT_PUBLIC_SITE_URL: 'https://www.elsxglobal.com' })).toBe(
       'https://www.elsxglobal.com/t/office-api/',
     );
+    expect(relayPublicUrl('office-api', { NEXT_PUBLIC_SITE_URL: 'http://127.0.0.1:3000' })).toBe(
+      'https://www.elsxglobal.com/t/office-api/',
+    );
+    expect(relayPublicUrl('office-api', { NEXT_PUBLIC_SITE_URL: 'http://localhost:3000' })).not.toMatch(/127\.0\.0\.1|localhost/);
     expect(stripTunnelPrefix('/t/office-api/health', 'office-api')).toBe('/health');
+    expect(stripTunnelPrefix('/t/office-api/', 'office-api')).toBe('/');
     expect(pickPublishedRoute('/api/users', [{ name: 'api', host: '127.0.0.1', port: 8080, path: '/api' }])).toBe('api');
     expect(pickPublishedRoute('/health', [{ name: 'api', host: '127.0.0.1', port: 8080, path: '/api' }])).toBe('default');
     expect(pickPublishedOrigin('/api/users', [{ name: 'api', host: '127.0.0.1', port: 3000, path: '/api' }], '127.0.0.1:8080')).toEqual({
       name: 'api',
       host: '127.0.0.1:3000',
     });
+    expect(
+      pickPublishedOrigin(
+        '/api/users',
+        [
+          { name: 'site', host: '127.0.0.1', port: 8080, hostname: 'app.example.com' },
+          { name: 'api', host: '127.0.0.1', port: 3000, hostname: 'app.example.com', path: '/api' },
+        ],
+        '127.0.0.1:8080',
+        'app.example.com',
+      ),
+    ).toEqual({ name: 'api', host: '127.0.0.1:3000' });
+    expect(
+      pickPublishedOrigin(
+        '/health',
+        [{ name: 'site', host: '127.0.0.1', port: 8080, hostname: 'app.example.com' }],
+        '127.0.0.1:9090',
+        'app.example.com',
+      ),
+    ).toEqual({ name: 'site', host: '127.0.0.1:8080' });
+    expect(publicHostnameUrl('app.example.com', '/api')).toBe('https://app.example.com/api');
+    expect(tunnelCnameTarget({ NEXT_PUBLIC_SITE_URL: 'https://www.elsxglobal.com' })).toBe('www.elsxglobal.com');
+    expect(tunnelCnameTarget({ NEXT_PUBLIC_SITE_URL: 'http://127.0.0.1:3000' })).toBe('www.elsxglobal.com');
+    expect(ingressConfig({ name: 'office', publicUrl: 'https://www.elsxglobal.com/t/office/', target: 'http://localhost:8080', routes: [] })).toContain('"tunnel": "office"');
+    expect(parsePublicHostname('https://app.example.com/path')).toBe('app.example.com');
+    expect(parsePublicHostname('www.elsxglobal.com')).toBeNull();
   });
 
   it('round-trips an HTTP request through the relay', async () => {
@@ -59,6 +90,12 @@ describe('tunnel public ingress', () => {
     dropRelay(tunnelId);
   });
 
+  it('decodes a chunked origin response before publishing it', () => {
+    const raw = Buffer.from('HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\nb\r\norigin-ok /\r\n0\r\n\r\n');
+    expect(decodeHttpResponse(raw)?.body.toString()).toBe('origin-ok /');
+    expect(decodeHttpResponse(raw)?.headers.get('transfer-encoding')).toBeNull();
+  });
+
   it('keeps more than one origin replica on the same tunnel', () => {
     attachOrigin('replica-tunnel', 'origin-peer-aaaa');
     attachOrigin('replica-tunnel', 'origin-peer-bbbb');
@@ -71,10 +108,26 @@ describe('tunnel public ingress', () => {
   it('builds install, status, config, and cleanup commands for each connector OS', () => {
     const env = { VH_TUNNEL: '11111111-1111-4111-8111-111111111111', VH_TOKEN: 'shown-once-token' };
     expect(connectorCommands('https://www.elsxglobal.com', 'tunnel', env, 'kubernetes', 'vh-tunnel-office')).toContain('kind: Deployment');
+    expect(connectorCommands('https://www.elsxglobal.com', 'tunnel', env, 'kubernetes', 'vh-tunnel-office')).toContain('kind: Secret');
+    expect(connectorCommands('https://www.elsxglobal.com', 'tunnel', env, 'docker', 'vh-tunnel-office')).toContain('host.docker.internal');
+    expect(connectorCommands('https://www.elsxglobal.com', 'tunnel', env, 'docker', 'vh-tunnel-office')).not.toContain('--network host');
+    expect(connectorCommands('http://127.0.0.1:3000', 'tunnel', env, 'docker', 'vh-tunnel-office')).toContain('http://host.docker.internal:3000');
+    expect(connectorCommands('http://127.0.0.1:3000', 'tunnel', env, 'docker', 'vh-tunnel-office')).not.toContain('127.0.0.1');
     expect(connectorStatusCommand('https://www.elsxglobal.com', env, 'linux')).toContain('vh-connect.mjs status');
     expect(connectorConfigFile('https://www.elsxglobal.com', 'tunnel', env)).toContain('"tunnel"');
     expect(serviceInstallCommands('https://www.elsxglobal.com', 'tunnel', env, 'windows', 'vh-tunnel-office')).toContain('Register-ScheduledTask');
+    expect(serviceInstallCommands('https://www.elsxglobal.com', 'tunnel', env, 'windows', 'vh-tunnel-office')).toContain('LOCALAPPDATA');
+    expect(serviceInstallCommands('https://www.elsxglobal.com', 'tunnel', env, 'windows', 'vh-tunnel-office')).toContain('AtLogOn');
+    expect(serviceInstallCommands('https://www.elsxglobal.com', 'tunnel', env, 'macos', 'vh-tunnel-office')).toContain('LaunchAgents');
+    expect(serviceInstallCommands('https://www.elsxglobal.com', 'tunnel', env, 'linux', 'vh-tunnel-office')).toContain('systemctl');
+    expect(serviceInstallCommands('https://www.elsxglobal.com', 'tunnel', env, 'linuxuser', 'vh-tunnel-office')).toContain('systemctl --user');
+    expect(serviceInstallCommands('https://www.elsxglobal.com', 'tunnel', env, 'freebsd', 'vh-tunnel-office')).toContain('daemon -r');
+    expect(serviceInstallCommands('https://www.elsxglobal.com', 'tunnel', env, 'docker', 'vh-tunnel-office')).toContain('docker compose');
+    expect(connectorStatusCommand('https://www.elsxglobal.com', env, 'docker', 'vh-tunnel-office')).toContain('docker exec');
+    expect(connectorStatusCommand('https://www.elsxglobal.com', env, 'kubernetes', 'vh-tunnel-office')).toContain('kubectl exec');
+    expect(connectorCommands('http://127.0.0.1:3000', 'tunnel', env, 'kubernetes', 'vh-tunnel-office')).toContain('http://host.docker.internal:3000');
     expect(cleanupCommands('docker', 'vh-tunnel-office')).toContain('docker rm -f');
+    expect(cleanupCommands('linuxuser', 'vh-tunnel-office')).toContain('systemctl --user');
     expect(connectorCommands('https://www.elsxglobal.com', 'tunnel', env, 'linux')).not.toMatch(/cloudflared|trycloudflare/i);
   });
 
@@ -86,5 +139,29 @@ describe('tunnel public ingress', () => {
       path: '/api',
     });
     expect(parseRoute({ name: 'api', host: '127.0.0.1', port: 8080, path: '../etc' })).toBeNull();
+    expect(parseRoute({ name: 'api', port: 8080, path: '/api' })).toEqual({
+      name: 'api',
+      host: '127.0.0.1',
+      port: 8080,
+      path: '/api',
+    });
+    expect(parseRoute({ name: 'api', host: 'localhost', port: 3000 })).toEqual({
+      name: 'api',
+      host: '127.0.0.1',
+      port: 3000,
+    });
+    expect(parseRoute({ name: 'nas', host: '192.168.1.20', port: 445 })).toEqual({
+      name: 'nas',
+      host: '192.168.1.20',
+      port: 445,
+    });
+    expect(parseRoute({ name: 'web', host: 'example.com', port: 443 })).toBeNull();
+    expect(parseRoute({ name: 'app', host: '127.0.0.1', port: 8080, hostname: 'app.example.com' })).toEqual({
+      name: 'app',
+      host: '127.0.0.1',
+      port: 8080,
+      hostname: 'app.example.com',
+    });
+    expect(parseRoute({ name: 'app', host: '127.0.0.1', port: 8080, hostname: 'www.elsxglobal.com' })).toBeNull();
   });
 });

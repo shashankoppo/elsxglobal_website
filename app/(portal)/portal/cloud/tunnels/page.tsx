@@ -14,9 +14,10 @@ import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderS
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
+  DEFAULT_CONNECTOR_SERVICE,
   FRP_RELEASES_URL,
+  connectorServiceUrl,
   sanitizeProtocol,
-  sanitizeTarget,
   sanitizeTunnelName,
   type TunnelProtocol,
 } from '@/lib/tunnel/inventory';
@@ -25,7 +26,7 @@ const DESK_WORKFLOW_ID = 'tunnels';
 
 const TUNNEL_DESK_PATH = '/portal/cloud/tunnels';
 const TUNNEL_HONESTY =
-  'Named tunnels check in through the VaultHost connector on this deployment. Isolate fleets are not attached.';
+  'Named tunnels check in through the VaultHost connector on this deployment. Public HTTP uses /t/<name>/, or a customer hostname after DNS points here.';
 
 type Tunnel = {
   id: string;
@@ -43,6 +44,7 @@ type Tunnel = {
   tokenHashed: boolean;
   createdAt: string;
   connectedAt: string | null;
+  canOperate?: boolean;
 };
 
 type Backend = {
@@ -120,12 +122,12 @@ export default function TunnelsManagementPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
   const [newProtocol, setNewProtocol] = useState('http');
-  const [newTarget, setNewTarget] = useState('http://127.0.0.1:8080');
   const [formError, setFormError] = useState('');
   const [revealed, setRevealed] = useState<RevealedSecret | null>(null);
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
   const [pending, setPending] = useState<PendingMutation | null>(null);
+  const [canCreate, setCanCreate] = useState(true);
 
   const selected = tunnels.find((tunnel) => tunnel.id === selectedId) || null;
 
@@ -146,6 +148,7 @@ export default function TunnelsManagementPage() {
       const data = json.data || json;
       const list = Array.isArray(data.tunnels) ? data.tunnels : [];
       setTunnels(list);
+      setCanCreate(data.canCreate !== false);
       setBackend({
         configured: Boolean(data.backend?.configured),
         reachable: Boolean(data.backend?.reachable),
@@ -236,7 +239,7 @@ export default function TunnelsManagementPage() {
     const q = search.trim().toLowerCase();
     if (!q) return tunnels;
     return tunnels.filter((tunnel) =>
-      [tunnel.name, tunnel.hostname, tunnel.target, tunnel.status, tunnel.protocol].some((value) =>
+      [tunnel.name, tunnel.hostname, connectorServiceUrl(tunnel.target, tunnel.localPort), tunnel.status, tunnel.protocol].some((value) =>
         String(value).toLowerCase().includes(q),
       ),
     );
@@ -288,7 +291,6 @@ export default function TunnelsManagementPage() {
     setFormError('');
     const name = sanitizeTunnelName(newName);
     const protocol = sanitizeProtocol(newProtocol);
-    const target = sanitizeTarget(newTarget);
     if (!name) {
       setFormError('Name must be 2–63 characters of letters, numbers, or hyphen.');
       return;
@@ -297,21 +299,17 @@ export default function TunnelsManagementPage() {
       setFormError('Protocol must be http, https, tcp, or udp.');
       return;
     }
-    if (!target) {
-      setFormError('Target must be an http(s) URL or host:port.');
-      return;
-    }
     const result = await mutate(
-      { action: 'create_tunnel', name, protocol, target: target.target },
+      { action: 'create_tunnel', name, protocol, target: DEFAULT_CONNECTOR_SERVICE },
       confirmationToken,
       intentId,
     );
     if (result && typeof result === 'object' && 'pending' in result) {
-      setPending({ action: 'create_tunnel', name, protocol, target: target.target, intentId: result.intentId });
+      setPending({ action: 'create_tunnel', name, protocol, target: DEFAULT_CONNECTOR_SERVICE, intentId: result.intentId });
       return;
     }
     if (!result) {
-      setFormError('The tunnel was not created. Check the name, target, and plan on this account.');
+      setFormError('The tunnel was not created. Check the name and plan on this account.');
       return;
     }
     const data = result as { token?: string; frpcConfig?: string; tunnel?: Tunnel };
@@ -373,8 +371,24 @@ export default function TunnelsManagementPage() {
     if (pending.action === 'create_tunnel') {
       setNewName(pending.name);
       setNewProtocol(pending.protocol);
-      setNewTarget(pending.target);
-      await createTunnel(token, intentId);
+      const result = await mutate(
+        { action: 'create_tunnel', name: pending.name, protocol: pending.protocol, target: pending.target },
+        token,
+        intentId,
+      );
+      if (!result || (typeof result === 'object' && 'pending' in result)) return;
+      const data = result as { token?: string; frpcConfig?: string; tunnel?: Tunnel };
+      setShowCreate(false);
+      setNewName('');
+      setNotice(`Tunnel ${pending.name} saved. Copy the token now; it will not be shown in full again.`);
+      if (data.token) {
+        setRevealed({
+          token: data.token,
+          frpcConfig: data.frpcConfig || '',
+          tunnelName: data.tunnel?.name || pending.name,
+        });
+      }
+      await loadDesk(data.tunnel?.id || selectedId);
     }
     if (pending.action === 'rotate_token') await rotateToken(token, intentId);
     if (pending.action === 'delete_tunnel') await revokeTunnel(token, intentId);
@@ -388,7 +402,7 @@ export default function TunnelsManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="VaultTunnel"
-        description={`Create a named tunnel, run the VaultHost FRP connector (vh-connect) on the origin machine, then publish a public URL only when this runtime publishes it. ${TUNNEL_HONESTY}`}
+        description={`Create a named tunnel, run the connector on the origin machine, then open /t/<name>/ or a mapped hostname. The connector reaches localhost on that machine. ${TUNNEL_HONESTY}`}
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { label: 'VaultTunnel' },
@@ -398,15 +412,17 @@ export default function TunnelsManagementPage() {
             <ConsoleBtn onClick={() => void loadDesk(selectedId)} disabled={loading || busy}>
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </ConsoleBtn>
-            <ConsoleBtn
-              variant="primary"
-              onClick={() => {
-                setFormError('');
-                setShowCreate(true);
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" /> Create tunnel
-            </ConsoleBtn>
+            {canCreate ? (
+              <ConsoleBtn
+                variant="primary"
+                onClick={() => {
+                  setFormError('');
+                  setShowCreate(true);
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" /> Create tunnel
+              </ConsoleBtn>
+            ) : null}
           </>
         }
       />
@@ -415,15 +431,17 @@ export default function TunnelsManagementPage() {
 
       <ProviderStatusBanner
         connected={backend.configured || backend.relay === true}
-        provider="VaultHost FRP connector"
+        provider="VaultHost connector"
         detail={
           backend.relay
             ? 'Named tunnels publish through the in-process relay on this deployment when the connector checks in.'
+            : backend.relay
+            ? 'Run the connector on the origin machine. Public HTTP is served at /t/<name>/ after that connector checks in.'
             : backend.configured
               ? backend.reachable
                 ? 'FRP ingress answered the last probe. Public hostnames appear only when DNS for this deployment resolves.'
                 : 'FRP ingress is configured but did not answer the last probe. Tunnels stay saved on this desk.'
-              : 'FRP ingress is not configured. The in-process relay still accepts VaultHost connector check-ins.'
+              : 'The in-process relay accepts VaultHost connector check-ins on this deployment.'
         }
       />
       <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
@@ -490,9 +508,11 @@ export default function TunnelsManagementPage() {
               title={tunnels.length === 0 ? 'No tunnels yet' : 'No tunnels match this filter'}
               hint="Create a named tunnel, copy the connector command, and run it beside the local service. The public URL becomes Healthy when the connector checks in."
               action={
-                <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
-                  Create tunnel
-                </ConsoleBtn>
+                canCreate ? (
+                  <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
+                    Create tunnel
+                  </ConsoleBtn>
+                ) : undefined
               }
             />
           ) : (
@@ -510,7 +530,7 @@ export default function TunnelsManagementPage() {
                     <span className="text-xs font-semibold text-text-primary-v4">{tunnel.name}</span>
                     <span className={`text-[10px] font-mono ${statusTone(tunnel.status)}`}>{tunnel.statusLabel}</span>
                   </div>
-                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{publishedUrl(tunnel, backend) || tunnel.target}</p>
+                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{publishedUrl(tunnel, backend) || connectorServiceUrl(tunnel.target, tunnel.localPort)}</p>
                 </button>
               ))}
             </div>
@@ -531,13 +551,13 @@ export default function TunnelsManagementPage() {
                   {publishedUrl(selected, backend) ? (
                     <p className="text-[11px] font-mono text-text-secondary-v4 mt-1 break-all">{publishedUrl(selected, backend)}</p>
                   ) : (
-                    <p className="text-[11px] text-text-muted-v4 mt-1">Public URL is unpublished until the tunnel runtime publishes it.</p>
+                    <p className="text-[11px] text-text-muted-v4 mt-1">Open /t/{selected.name}/ after the connector is Healthy.</p>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {publishedUrl(selected, backend) ? (
                     <>
-                      <a href={publishedUrl(selected, backend)} target="_blank" rel="noreferrer">
+                      <a href={`/t/${encodeURIComponent(selected.name)}/`} target="_blank" rel="noreferrer">
                         <ConsoleBtn>Open public URL</ConsoleBtn>
                       </a>
                       <ConsoleBtn onClick={() => void copyText('public-url', publishedUrl(selected, backend))}>
@@ -545,18 +565,22 @@ export default function TunnelsManagementPage() {
                       </ConsoleBtn>
                     </>
                   ) : null}
-                  <ConsoleBtn onClick={() => void rotateToken()} disabled={busy}>
-                    Rotate token
-                  </ConsoleBtn>
-                  <ConsoleBtn variant="danger" onClick={() => void revokeTunnel()} disabled={busy}>
-                    <Trash2 className="h-3.5 w-3.5" /> Revoke
-                  </ConsoleBtn>
+                  {selected.canOperate !== false ? (
+                    <>
+                      <ConsoleBtn onClick={() => void rotateToken()} disabled={busy}>
+                        Rotate token
+                      </ConsoleBtn>
+                      <ConsoleBtn variant="danger" onClick={() => void revokeTunnel()} disabled={busy}>
+                        <Trash2 className="h-3.5 w-3.5" /> Revoke
+                      </ConsoleBtn>
+                    </>
+                  ) : null}
                 </div>
               </div>
 
               {selected.status !== 'online' ? (
                 <p className="text-[11px] text-amber-200 leading-relaxed">
-                  Start the connector on the machine that hosts {selected.target || 'the local service'}. This tunnel becomes Healthy when that connector checks in. No inbound port is required.
+                  Run the connector on the origin machine. It reaches {connectorServiceUrl(selected.target, selected.localPort)} locally. This tunnel becomes Healthy when that connector checks in. No inbound port is required.
                 </p>
               ) : null}
 
@@ -615,7 +639,7 @@ export default function TunnelsManagementPage() {
           <div className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4">
             <h3 className="text-sm font-semibold text-text-primary-v4">Create tunnel</h3>
             <p className="text-[11px] text-text-secondary-v4">
-              The connector token is shown once. The tunnel comes online when the connector starts.
+              Name the tunnel, copy the token, then run the connector on the origin machine. The default local service is {DEFAULT_CONNECTOR_SERVICE}.
             </p>
             {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
             {error ? (
@@ -647,15 +671,6 @@ export default function TunnelsManagementPage() {
                 <option value="tcp">tcp</option>
                 <option value="udp">udp</option>
               </select>
-            </label>
-            <label className="block text-xs text-text-primary-v4">
-              Local target
-              <input
-                value={newTarget}
-                onChange={(e) => setNewTarget(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
-                placeholder="http://127.0.0.1:8080"
-              />
             </label>
             <div className="flex justify-end gap-2">
               <ConsoleBtn onClick={() => setShowCreate(false)}>Cancel</ConsoleBtn>

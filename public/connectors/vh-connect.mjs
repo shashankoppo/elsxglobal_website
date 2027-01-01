@@ -7,10 +7,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
+import dgram from 'node:dgram';
 import os from 'node:os';
 import crypto from 'node:crypto';
 
-const VERSION = '2.0.0';
+const VERSION = '2.2.0';
 const [mode, ...rest] = process.argv.slice(2);
 const args = {};
 for (let i = 0; i < rest.length; i += 1) {
@@ -43,6 +44,12 @@ function need(key) {
     process.exit(2);
   }
   return v;
+}
+
+function originHost(host) {
+  const mapped = opt('origin-host');
+  const loopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+  return mapped && loopback ? mapped : host;
 }
 
 async function call(path, headers, body, timeout = 35000) {
@@ -86,11 +93,11 @@ function link(headers) {
       }
     }
     sending = false;
-    for (const s of sockets.values()) s.resume();
+    for (const s of sockets.values()) if (!s.udp && typeof s.resume === 'function') s.resume();
   };
   const send = (f) => {
     outbox.push(f);
-    if (outbox.length > 64) for (const s of sockets.values()) s.pause();
+    if (outbox.length > 64) for (const s of sockets.values()) if (!s.udp && typeof s.pause === 'function') s.pause();
     void flush();
   };
   const bind = (id, sock) => {
@@ -103,20 +110,24 @@ function link(headers) {
       if (sockets.delete(id)) send({ t: 'close', s: id });
     });
   };
+  const bindUdp = (id, write, close) => {
+    sockets.set(id, { udp: true, write, end: close, destroy: close });
+  };
   const handle = (f) => {
     const sock = sockets.get(f.s);
     if (!sock) return;
     if (f.t === 'data') sock.write(Buffer.from(f.d, 'base64'));
     if (f.t === 'close') {
       sockets.delete(f.s);
-      sock.end();
+      if (sock.udp) sock.end();
+      else sock.end();
     }
   };
   const reset = () => {
     for (const s of sockets.values()) s.destroy();
     sockets.clear();
   };
-  return { send, bind, handle, reset };
+  return { send, bind, bindUdp, handle, reset };
 }
 
 async function poll(headers, onData, l) {
@@ -148,7 +159,44 @@ async function status() {
   const health = probe.paused ? 'Paused' : probe.online ? 'Healthy' : 'Down';
   console.log(`tunnel ${probe.name} ${health}`);
   console.log(`replicas ${probe.replicas || 0}`);
-  for (const r of probe.routes || []) console.log(`  ${r.name} -> ${r.host}:${r.port}${r.path ? ` path ${r.path}` : ''}`);
+  for (const r of probe.routes || []) console.log(`  ${r.name} -> ${r.host}:${r.port}${r.hostname ? ` hostname ${r.hostname}` : ''}${r.path ? ` path ${r.path}` : ''}`);
+}
+
+function tcpOpen(host, port) {
+  return new Promise((resolve) => {
+    const sock = net.connect({ host: originHost(host), port });
+    const done = (ok) => {
+      sock.destroy();
+      resolve(ok);
+    };
+    sock.setTimeout(1500, () => done(false));
+    sock.on('connect', () => done(true));
+    sock.on('error', () => done(false));
+  });
+}
+
+async function logOriginHealth(list) {
+  for (const r of list || []) {
+    const label = `  ${r.name} -> ${r.host}:${r.port}${r.hostname ? ` hostname ${r.hostname}` : ''}${r.path ? ` path ${r.path}` : ''}`;
+    if (r.protocol === 'udp') {
+      log(`${label} udp`);
+      continue;
+    }
+    const ok = await tcpOpen(r.host, r.port);
+    log(`${label} ${ok ? 'reachable' : 'not reachable'}`);
+  }
+}
+
+function openOrigin(l, stream, route) {
+  if ((route.protocol || 'tcp') === 'udp') {
+    const sock = dgram.createSocket('udp4');
+    sock.on('message', (msg) => l.send({ t: 'data', s: stream, d: msg.toString('base64') }));
+    sock.on('error', () => l.send({ t: 'close', s: stream }));
+    sock.bind(0, () => undefined);
+    l.bindUdp(stream, (buf) => sock.send(buf, route.port, originHost(route.host)), () => sock.close());
+    return;
+  }
+  l.bind(stream, net.connect({ host: originHost(route.host), port: route.port }));
 }
 
 async function tunnel() {
@@ -163,7 +211,7 @@ async function tunnel() {
       const hello = await call('/api/tunnel-relay', headers, { op: 'hello', info });
       setRoutes(hello.routes);
       log(`tunnel ${hello.name} online`);
-      for (const r of hello.routes) log(`  ${r.name} -> ${r.host}:${r.port}`);
+      await logOriginHealth(hello.routes);
       break;
     } catch (e) {
       if (e.status === 401 || e.status === 400) {
@@ -186,7 +234,7 @@ async function tunnel() {
         l.send({ t: 'close', s: f.s });
         continue;
       }
-      l.bind(f.s, net.connect({ host: r.host, port: r.port }));
+      openOrigin(l, f.s, r);
     }
   }, l);
 }
@@ -213,6 +261,24 @@ async function connect() {
   const bindHost = opt('bind', '127.0.0.1');
   for (const r of chosen) {
     const port = Number(only && opt('port') ? opt('port') : r.port);
+    if ((r.protocol || hello.protocol) === 'udp') {
+      const server = dgram.createSocket('udp4');
+      const peers = new Map();
+      server.on('message', (msg, rinfo) => {
+        const key = `${rinfo.address}:${rinfo.port}`;
+        let id = peers.get(key);
+        if (!id) {
+          id = crypto.randomBytes(12).toString('hex');
+          peers.set(key, id);
+          l.send({ t: 'open', s: id, r: r.name });
+          l.bindUdp(id, (buf) => server.send(buf, rinfo.port, rinfo.address), () => peers.delete(key));
+        }
+        l.send({ t: 'data', s: id, d: msg.toString('base64') });
+      });
+      server.on('error', (e) => log(`cannot listen on ${bindHost}:${port} (${e.code}). Use --route ${r.name} --port <other>`));
+      server.bind(port, bindHost, () => log(`${r.name} available at udp://${bindHost}:${port}`));
+      continue;
+    }
     const server = net.createServer((sock) => {
       const id = crypto.randomBytes(12).toString('hex');
       l.send({ t: 'open', s: id, r: r.name });

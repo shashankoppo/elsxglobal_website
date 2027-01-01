@@ -1,12 +1,11 @@
 /**
  * Public HTTP ingress for a named tunnel.
- * Browsers hit /t/<subdomain>/ on this deployment. Traffic is forwarded
- * through the in-process relay to the origin connector. This is not a
- * global anycast fleet and it is not Cloudflare Tunnel.
+ * Browsers hit /t/<name>/ on this deployment, or a customer hostname
+ * whose DNS points here. Traffic is forwarded through the in-process
+ * relay to the origin connector. This is not a global anycast fleet.
  */
 
 import crypto from 'crypto';
-import { CONTACT } from '@/lib/contact';
 import { sanitizeProtocol, sanitizeTarget } from '@/lib/tunnel/inventory';
 import {
   attachClient,
@@ -15,7 +14,9 @@ import {
   originOnline,
   receive,
 } from '@/lib/tunnel/relay';
-import { readRoutes, type TunnelRoute } from '@/lib/tunnel/routes';
+import { isPublicRoute, readRoutes, type TunnelRoute } from '@/lib/tunnel/routes';
+import { publishedTunnelOrigin, publishedTunnelUrl } from '@/lib/tunnel/publicOrigin';
+import { bareHostname } from '@/lib/modules/reseller/hosts';
 
 const HOP = new Set([
   'connection',
@@ -43,39 +44,121 @@ export type PublicTunnelRow = {
 };
 
 export function tunnelSiteOrigin(env: Record<string, string | undefined> = process.env): string {
-  return String(env.NEXT_PUBLIC_SITE_URL || CONTACT.website.main).replace(/\/+$/, '');
+  return publishedTunnelOrigin(env);
 }
 
-export function relayPublicUrl(subdomain: string, env?: Record<string, string | undefined>): string {
-  return `${tunnelSiteOrigin(env)}/t/${encodeURIComponent(subdomain)}/`;
+export function relayPublicUrl(nameOrSubdomain: string, env?: Record<string, string | undefined>): string {
+  return publishedTunnelUrl(nameOrSubdomain, env);
 }
 
-export function stripTunnelPrefix(pathname: string, subdomain: string): string {
-  const prefix = `/t/${subdomain}`;
-  if (pathname === prefix || pathname === `${prefix}/`) return '/';
-  if (pathname.startsWith(`${prefix}/`)) return pathname.slice(prefix.length) || '/';
+export function stripTunnelPrefix(pathname: string, nameOrSubdomain: string): string {
+  const key = decodeURIComponent(nameOrSubdomain);
+  const prefix = `/t/${key}`;
+  const encoded = `/t/${encodeURIComponent(key)}`;
+  for (const candidate of [prefix, encoded]) {
+    if (pathname === candidate || pathname === `${candidate}/`) return '/';
+    if (pathname.startsWith(`${candidate}/`)) return pathname.slice(candidate.length) || '/';
+  }
   return pathname.startsWith('/') ? pathname : `/${pathname}`;
 }
 
-export function pickPublishedRoute(pathname: string, routes: TunnelRoute[]): string {
-  return pickPublishedOrigin(pathname, routes, '').name;
+function wantsHtml(request: Request): boolean {
+  return (request.headers.get('accept') || '').includes('text/html');
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function tunnelStatusResponse(
+  request: Request,
+  status: number,
+  title: string,
+  detail: string,
+): Response {
+  if (!wantsHtml(request)) {
+    return Response.json({ error: detail }, { status });
+  }
+  const safeTitle = escapeHtml(title);
+  const safeDetail = escapeHtml(detail);
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${safeTitle}</title>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; background: #0b1220; color: #e8eefc; margin: 0; }
+    main { max-width: 40rem; margin: 12vh auto; padding: 0 1.25rem; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.75rem; }
+    p { line-height: 1.5; color: #b7c3dc; }
+    a { color: #8cb4ff; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>${safeTitle}</h1>
+    <p>${safeDetail}</p>
+    <p>If you operate this tunnel, run the connector on the origin machine next to the local service, then reload. The origin service stays on <code>localhost</code> on that machine.</p>
+  </main>
+</body>
+</html>`;
+  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+function pathMatches(pathname: string, path?: string): boolean {
+  if (!path || path === '/') return true;
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+function longestPathMatch(pathname: string, routes: TunnelRoute[]): TunnelRoute | null {
+  const ranked = routes
+    .filter((route) => route.path && route.path !== '/')
+    .sort((a, b) => String(b.path).length - String(a.path).length);
+  return ranked.find((route) => pathMatches(pathname, route.path)) || null;
+}
+
+export function pickPublishedRoute(pathname: string, routes: TunnelRoute[], hostname = ''): string {
+  return pickPublishedOrigin(pathname, routes, '', hostname).name;
 }
 
 export function pickPublishedOrigin(
   pathname: string,
   routes: TunnelRoute[],
   fallbackHost: string,
+  hostname = '',
 ): { name: string; host: string } {
-  const ranked = routes
-    .filter((route) => route.path && route.path !== '/')
-    .sort((a, b) => String(b.path).length - String(a.path).length);
-  for (const route of ranked) {
-    const prefix = String(route.path);
-    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
-      return { name: route.name, host: `${route.host}:${route.port}` };
-    }
+  const host = hostname.trim().toLowerCase();
+  const hostRoutes = host ? routes.filter((route) => route.hostname === host) : [];
+  if (hostRoutes.length) {
+    const matched = longestPathMatch(pathname, hostRoutes);
+    if (matched) return { name: matched.name, host: `${matched.host}:${matched.port}` };
+    const catchAll = hostRoutes.find((route) => !route.path || route.path === '/');
+    if (catchAll) return { name: catchAll.name, host: `${catchAll.host}:${catchAll.port}` };
   }
+  const pathOnly = routes.filter((route) => !route.hostname && isPublicRoute(route));
+  const matched = longestPathMatch(pathname, pathOnly);
+  if (matched) return { name: matched.name, host: `${matched.host}:${matched.port}` };
   return { name: 'default', host: fallbackHost };
+}
+
+export function requestPublicHostname(request: Request): string {
+  return bareHostname(
+    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+      request.headers.get('host') ||
+      '',
+  );
+}
+
+export function stripIngressPrefix(pathname: string): string {
+  if (pathname === '/tunnel-ingress' || pathname === '/tunnel-ingress/') return '/';
+  if (pathname.startsWith('/tunnel-ingress/')) return pathname.slice('/tunnel-ingress'.length) || '/';
+  return pathname.startsWith('/') ? pathname : `/${pathname}`;
 }
 
 export function encodeHttpRequest(input: {
@@ -104,18 +187,18 @@ export function decodeHttpResponse(raw: Buffer): { status: number; headers: Head
   const status = Number((lines[0] || '').split(' ')[1] || 0);
   if (!Number.isInteger(status) || status < 100) return null;
   const headers = new Headers();
+  let chunked = false;
   for (const line of lines.slice(1)) {
     const idx = line.indexOf(':');
     if (idx < 1) continue;
     const key = line.slice(0, idx).trim();
+    const value = line.slice(idx + 1).trim();
+    if (key.toLowerCase() === 'transfer-encoding' && value.toLowerCase().includes('chunked')) chunked = true;
     if (HOP.has(key.toLowerCase())) continue;
-    headers.append(key, line.slice(idx + 1).trim());
+    headers.append(key, value);
   }
   let body = raw.subarray(split + 4);
-  if ((headers.get('transfer-encoding') || '').toLowerCase().includes('chunked')) {
-    body = decodeChunked(body);
-    headers.delete('transfer-encoding');
-  }
+  if (chunked) body = decodeChunked(body);
   return { status, headers, body };
 }
 
@@ -161,7 +244,7 @@ export async function exchangeHttpOverRelay(tunnelId: string, route: string, req
       );
     }
     const chunks: Buffer[] = [];
-    const deadline = Date.now() + 20_000;
+    const deadline = Date.now() + 60_000;
     let closed = false;
     while (Date.now() < deadline && !closed) {
       const frames = await receive(tunnelId, 'client', peer, 1500);
@@ -183,54 +266,72 @@ export async function exchangeHttpOverRelay(tunnelId: string, route: string, req
   }
 }
 
-export async function proxyPublicTunnel(row: PublicTunnelRow, request: Request, subdomain: string): Promise<Response> {
+export async function proxyPublicTunnel(
+  row: PublicTunnelRow,
+  request: Request,
+  pathKey: string,
+  options?: { hostIngress?: boolean },
+): Promise<Response> {
   const protocol = sanitizeProtocol(row.protocol) || 'http';
   if (protocol === 'tcp' || protocol === 'udp') {
-    return Response.json({ error: 'This tunnel publishes a TCP or UDP service. Open it with the client connector, not a browser.' }, { status: 400 });
+    return tunnelStatusResponse(request, 400, 'This tunnel is not a browser URL', 'This tunnel publishes a TCP or UDP service. Open it with the client connector.');
   }
   if (row.paused) {
-    return Response.json({ error: 'This tunnel is paused.' }, { status: 423 });
+    return tunnelStatusResponse(request, 423, 'This tunnel is paused', 'Resume the tunnel on the tunnels desk, then retry.');
   }
   if (row.access_app_id) {
-    return Response.json({ error: 'This tunnel requires Zero Trust sign-in. Use the access link from the tunnel desk.' }, { status: 403 });
+    return tunnelStatusResponse(request, 403, 'Sign-in required', 'This tunnel requires Zero Trust sign-in. Use the access link from the tunnel desk.');
   }
   if (!originOnline(row.id)) {
-    return Response.json({ error: 'The tunnel connector is offline. Start the connector on the origin machine, then retry.' }, { status: 503 });
+    return tunnelStatusResponse(
+      request,
+      503,
+      `${row.name} is waiting for its connector`,
+      'Start the VaultHost connector on the origin machine next to the local service, then reload this URL.',
+    );
   }
 
   const url = new URL(request.url);
-  const path = `${stripTunnelPrefix(url.pathname, subdomain)}${url.search}`;
+  const pathname = options?.hostIngress ? stripIngressPrefix(url.pathname) : stripTunnelPrefix(url.pathname, pathKey);
+  const path = `${pathname}${url.search}`;
   const extra = readRoutes(row.routes);
   const target = sanitizeTarget(row.target || (row.local_port ? `http://127.0.0.1:${row.local_port}` : ''));
-  const fallbackHost = target ? `${target.localIp}:${target.localPort}` : '127.0.0.1';
-  const published = pickPublishedOrigin(stripTunnelPrefix(url.pathname, subdomain), extra, fallbackHost);
+  const fallbackHost = target ? `${target.localIp}:${target.localPort}` : '127.0.0.1:8080';
+  const published = pickPublishedOrigin(pathname, extra, fallbackHost, requestPublicHostname(request));
   const route = published.name;
   const host = published.host;
   const body = Buffer.from(await request.arrayBuffer());
-  if (body.length > 1_000_000) {
-    return Response.json({ error: 'Request body is too large for this tunnel.' }, { status: 413 });
+  if (body.length > 10_000_000) {
+    return tunnelStatusResponse(request, 413, 'Request too large', 'Request body is too large for this tunnel.');
+  }
+
+  const headers = new Headers(request.headers);
+  const publicHost = request.headers.get('x-forwarded-host') || request.headers.get('host');
+  if (publicHost && !headers.has('x-forwarded-host')) headers.set('x-forwarded-host', publicHost);
+  if (!headers.has('x-forwarded-proto')) {
+    headers.set('x-forwarded-proto', url.protocol.replace(':', '') || 'https');
   }
 
   try {
     const raw = await exchangeHttpOverRelay(
       row.id,
       route,
-      encodeHttpRequest({ method: request.method, path, headers: request.headers, body, host }),
+      encodeHttpRequest({ method: request.method, path, headers, body, host }),
       new Set(['default', ...extra.map((item) => item.name)]),
     );
     const decoded = decodeHttpResponse(raw);
     if (!decoded) {
-      return Response.json({ error: 'The origin returned an unreadable response.' }, { status: 502 });
+      return tunnelStatusResponse(request, 502, 'Unreadable origin response', 'The origin returned an unreadable response.');
     }
     return new Response(new Uint8Array(decoded.body), { status: decoded.status, headers: decoded.headers });
   } catch (error) {
     const code = error instanceof Error ? error.message : '';
     if (code === 'CONNECTOR_OFFLINE') {
-      return Response.json({ error: 'The tunnel connector is offline. Start the connector on the origin machine, then retry.' }, { status: 503 });
+      return tunnelStatusResponse(request, 503, `${row.name} is waiting for its connector`, 'Start the VaultHost connector on the origin machine next to the local service, then reload this URL.');
     }
     if (code === 'BUSY') {
-      return Response.json({ error: 'This tunnel is busy. Retry shortly.' }, { status: 429 });
+      return tunnelStatusResponse(request, 429, 'This tunnel is busy', 'Retry shortly.');
     }
-    return Response.json({ error: 'The tunnel did not return a response from the origin.' }, { status: 502 });
+    return tunnelStatusResponse(request, 502, 'The origin did not answer', 'The connector is online, but the local service did not return a response. Confirm the service is listening on the origin machine.');
   }
 }

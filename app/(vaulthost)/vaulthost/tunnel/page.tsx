@@ -88,7 +88,7 @@ export default function VaultTunnelPage() {
               <div>
                 <h2 className="text-3xl font-light mb-6 v4-display">Connector notes</h2>
                 <p className="text-gray-400 mb-6">
-                  The portal shows the install command for Linux, macOS, Windows, Docker, and Kubernetes. The connector is the VaultHost process served from this site. Optional FRP ingress can still publish a hostname when ops has configured it.
+                  The portal shows the install command for Linux, Linux user, macOS, Windows, FreeBSD, Docker, and Kubernetes. The connector is the VaultHost process served from this site. Optional FRP ingress can still publish a hostname when ops has configured it.
                 </p>
                 <ul className="list-disc list-inside text-gray-400 space-y-2 text-sm">
                   <li>Create the tunnel in the portal, then run the connector command on the origin machine.</li>

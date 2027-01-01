@@ -1,5 +1,6 @@
 import { CONTACT } from '@/lib/contact';
 import { PLATFORM_APEX } from '@/lib/platform/hosts';
+import { CONNECTOR_LOOPBACK, isConnectorOriginHost } from '@/lib/tunnel/routes';
 
 export const MIN_TUNNEL_NAME = 2;
 export const MAX_TUNNEL_NAME = 63;
@@ -65,6 +66,12 @@ export function sanitizeTarget(raw: unknown): ParsedTarget | null {
   if (!input || input.length > 240) return null;
   if (/[\0\r\n\t]/.test(input)) return null;
 
+  if (/^\d{1,5}$/.test(input)) {
+    const port = Number(input);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+    return { target: `http://localhost:${port}`, localIp: CONNECTOR_LOOPBACK, localPort: port };
+  }
+
   let url: URL;
   try {
     url = new URL(input.includes('://') ? input : `http://${input}`);
@@ -82,9 +89,50 @@ export function sanitizeTarget(raw: unknown): ParsedTarget | null {
   const port = url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80;
   if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
 
-  const localIp = host === 'localhost' ? '127.0.0.1' : host;
+  const localIp = host === 'localhost' || host === '::1' ? CONNECTOR_LOOPBACK : host;
   const target = `${url.protocol}//${host}${url.port ? `:${url.port}` : ''}${url.pathname === '/' ? '' : url.pathname}`;
   return { target, localIp, localPort: port };
+}
+
+export const DEFAULT_CONNECTOR_SERVICE = 'http://localhost:8080';
+
+export function sanitizeConnectorOrigin(raw: unknown): ParsedTarget | null {
+  const parsed = sanitizeTarget(raw);
+  if (!parsed) return null;
+  if (!isConnectorOriginHost(parsed.localIp)) return null;
+  return parsed;
+}
+
+export function defaultConnectorOrigin(): ParsedTarget {
+  return sanitizeConnectorOrigin(DEFAULT_CONNECTOR_SERVICE) as ParsedTarget;
+}
+
+export function parseConnectorService(raw: unknown): ParsedTarget | null {
+  const input = String(raw || '').trim();
+  if (!input) return null;
+  return sanitizeConnectorOrigin(input.replace(/^(tcp|udp):\/\//i, 'http://'));
+}
+
+export function connectorServiceUrl(target: string, localPort?: number | null, scheme: 'http' | 'https' | 'tcp' | 'udp' = 'http'): string {
+  const parsed = sanitizeTarget(target) || (localPort ? sanitizeTarget(String(localPort)) : null) || defaultConnectorOrigin();
+  const host = parsed.localIp === CONNECTOR_LOOPBACK || parsed.localIp === 'localhost' ? 'localhost' : parsed.localIp;
+  const protocol = scheme === 'https' || scheme === 'tcp' || scheme === 'udp' ? scheme : 'http';
+  return `${protocol}://${host}:${parsed.localPort}`;
+}
+
+export function connectorLocalTarget(port: unknown, host?: unknown): string | null {
+  const parsedPort = Number(port);
+  if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) return null;
+  const rawHost = String(host || '').trim() || 'localhost';
+  const parsed = sanitizeConnectorOrigin(`${rawHost}:${parsedPort}`);
+  return parsed?.target || null;
+}
+
+export function connectorOriginCopy(target: string, localPort?: number | null): string {
+  const parsed = sanitizeTarget(target) || (localPort ? sanitizeTarget(String(localPort)) : null);
+  if (!parsed) return 'local service on the connector';
+  const shown = parsed.localIp === CONNECTOR_LOOPBACK || parsed.localIp === 'localhost' ? 'localhost' : parsed.localIp;
+  return `${shown}:${parsed.localPort} on the connector`;
 }
 
 export function tokenPrefix(token: string): string {
@@ -239,9 +287,9 @@ export function backendCopy(configured: boolean, reachable: boolean): TunnelBack
   return {
     configured: false,
     reachable: false,
-    title: 'FRP ingress is not configured',
+    title: 'Private tunnel relay is available',
     detail:
-      'Creating a tunnel stores inventory and issues a one-time token. The connector runtime is ops-dependent: until FRP_SERVER_URL is set and the ingress process is running, no connector can register and planned hostnames will not carry traffic.',
+      'Create a named tunnel, run the VaultHost connector on the origin machine, and open the public URL on this deployment. The connector reaches localhost on that machine. Public visitors never connect to the origin IP.',
   };
 }
 
@@ -250,17 +298,21 @@ export function connectorInstallSteps(opts: {
   reachable: boolean;
 }): string[] {
   const docs = `${CONTACT.website.main}${TUNNEL_DOCS_PATH}`;
+  if (!opts.configured) {
+    return [
+      'Create a named tunnel on this desk and copy the connector token when it is shown. The token is hashed after that.',
+      'On the origin machine, run the VaultHost connector next to the local service such as http://localhost:8080. Install commands cover Linux, Linux user, macOS, Windows, FreeBSD, Docker, and Kubernetes. The connector makes outbound HTTPS only. No inbound port is opened.',
+      'Wait until the tunnel is Healthy, then open the public URL /t/<name>/ on this deployment. Path routes and customer hostnames can point at other local services on the same connector.',
+      `Product notes: ${docs}. Desk: ${CONTACT.website.main}${TUNNEL_PORTAL_PATH}. Help: ${CONTACT.email.support}.`,
+    ];
+  }
   const steps = [
     `Download the frp client from ${FRP_RELEASES_URL} and keep frpc on the machine that hosts the local service.`,
     'Copy the token when it is shown. It is hashed after that and is not shown in full again.',
     'Save the generated frpc.toml on that machine, then run: frpc -c frpc.toml',
     `Product notes: ${docs}. Desk: ${CONTACT.website.main}${TUNNEL_PORTAL_PATH}. Help: ${CONTACT.email.support}.`,
   ];
-  if (!opts.configured) {
-    steps.unshift(
-      'The platform FRP ingress is not configured on this server. Inventory and tokens still save; a connector cannot register until ops starts the ingress.'
-    );
-  } else if (!opts.reachable) {
+  if (!opts.reachable) {
     steps.unshift(
       'The configured FRP ingress did not answer a status probe. Start the connector only after ops confirms the ingress process is running.'
     );

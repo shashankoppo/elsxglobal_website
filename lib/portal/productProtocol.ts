@@ -1,5 +1,7 @@
 /** On-deployment communication protocols for portal product desks. Client-safe. */
 
+import { publishedTunnelOrigin, publishedTunnelUrl } from '@/lib/tunnel/publicOrigin';
+
 export type ProductProtocolId =
   | 'storage'
   | 'database'
@@ -151,16 +153,16 @@ export function productProtocol(id: ProductProtocolId, origin: string, resource 
       return {
         id,
         title: 'Tunnel protocol',
-        endpoint: `${base}/t/${name}/`,
-        auth: 'Connector token for the origin process. Public HTTP uses /t/<name>/. Private clients use the client key.',
+        endpoint: publishedTunnelUrl(name),
+        auth: 'Connector token for the origin process. Public HTTP uses the published hostname path /t/<name>/ or a mapped customer hostname. Private clients use the client key.',
         steps: [
           { title: 'Create the named tunnel', detail: 'Copy the token once.' },
-          { title: 'Run the connector', detail: 'The origin machine makes outbound HTTPS only.' },
-          { title: 'Open the public URL', detail: 'Status becomes Healthy after the connector checks in.' },
+          { title: 'Run the connector', detail: 'The origin machine makes outbound HTTPS only. Install commands cover Linux, Linux user, macOS, Windows, FreeBSD, Docker, and Kubernetes.' },
+          { title: 'Open the public URL', detail: 'HTTP and HTTPS status becomes Healthy after the connector checks in. Customer hostnames need a CNAME to this deployment. TCP and UDP stay on the private client connector.' },
         ],
         samples: [
-          { label: 'Public URL', value: `${base}/t/${name}/` },
-          { label: 'List tunnels', value: `curl -H "Authorization: Bearer $VH_API_KEY" ${base}/api/v1/tunnel` },
+          { label: 'Public URL', value: publishedTunnelUrl(name) },
+          { label: 'List tunnels', value: `curl -H "Authorization: Bearer $VH_API_KEY" ${publishedTunnelOrigin()}/api/v1/tunnel` },
         ],
       };
     case 'containers':

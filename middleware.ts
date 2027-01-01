@@ -133,6 +133,7 @@ function previouslyMatchedPath(pathname: string): boolean {
 }
 
 const resellerHosts = new Map<string, { slug: string | null; expires: number }>()
+const tunnelHosts = new Map<string, { name: string | null; expires: number }>()
 
 async function lookupResellerSlugForHost(host: string, anonKey: string | undefined): Promise<string | null> {
   if (!anonKey || !host) return null
@@ -158,6 +159,49 @@ async function lookupResellerSlugForHost(host: string, anonKey: string | undefin
   } catch {
     return null
   }
+}
+
+async function lookupTunnelNameForHost(host: string, anonKey: string | undefined, origin: string): Promise<string | null> {
+  if (!host) return null
+  const hit = tunnelHosts.get(host)
+  if (hit && hit.expires > Date.now()) return hit.name
+  let name: string | null = null
+  if (anonKey) {
+    try {
+      const res = await fetch(`${internalGateway()}/rest/v1/rpc/lookup_tunnel_public_host`, {
+        method: 'POST',
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ p_host: host }),
+        signal: AbortSignal.timeout(2000),
+      })
+      if (res.ok) {
+        const json = await res.json()
+        name = typeof json === 'string' && json ? json : null
+      }
+    } catch {
+      name = null
+    }
+  }
+  if (!name) {
+    try {
+      const lookup = new URL('/api/tunnel-ingress-lookup/', origin)
+      lookup.searchParams.set('host', host)
+      const res = await fetch(lookup, { signal: AbortSignal.timeout(2000) })
+      if (res.ok) {
+        const json = await res.json()
+        name = typeof json?.name === 'string' && json.name ? json.name : null
+      }
+    } catch {
+      name = hit?.name ?? null
+    }
+  }
+  if (tunnelHosts.size > 500) tunnelHosts.clear()
+  tunnelHosts.set(host, { name, expires: Date.now() + 15_000 })
+  return name
 }
 
 export async function middleware(request: NextRequest) {
@@ -282,12 +326,23 @@ export async function middleware(request: NextRequest) {
       pathname.startsWith('/w/') ||
       pathname.startsWith('/c/') ||
       pathname.startsWith('/p/') ||
-      pathname.startsWith('/s/')
+      pathname.startsWith('/s/') ||
+      pathname.startsWith('/tunnel-ingress')
     if (!skipRewrite) {
-      const slug = await lookupResellerSlugForHost(bareHostname(requestHost), anonKey)
+      const host = bareHostname(requestHost)
+      const slug = await lookupResellerSlugForHost(host, anonKey)
       if (slug) {
         const url = request.nextUrl.clone()
         url.pathname = `/r/${slug}/`
+        const rewritten = NextResponse.rewrite(url)
+        rewritten.headers.set(getCorrelationHeaderName(), correlationId)
+        return rewritten
+      }
+      const tunnelName = await lookupTunnelNameForHost(host, anonKey, request.nextUrl.origin)
+      if (tunnelName) {
+        const url = request.nextUrl.clone()
+        const suffix = pathname === '/' ? '/' : pathname.endsWith('/') ? pathname : `${pathname}/`
+        url.pathname = `/tunnel-ingress${suffix === '/' ? '/' : suffix}`
         const rewritten = NextResponse.rewrite(url)
         rewritten.headers.set(getCorrelationHeaderName(), correlationId)
         return rewritten

@@ -27,6 +27,9 @@ import {
   publicTunnelUrl,
   sanitizeProtocol,
   sanitizeSubdomain,
+  defaultConnectorOrigin,
+  parseConnectorService,
+  sanitizeConnectorOrigin,
   sanitizeTarget,
   sanitizeTunnelName,
   statusLabel,
@@ -178,6 +181,7 @@ async function probeIngress(): Promise<IngressProbe> {
 function mapTunnel(row: TunnelRow, probe: IngressProbe): Tunnel {
   const protocol = sanitizeProtocol(row.protocol) || 'http';
   const subdomain = String(row.subdomain || row.name);
+  const publicName = String(row.name || subdomain);
   const relayed = originOnline(row.id);
   const status: TunnelStatus = relayed
     ? 'online'
@@ -209,7 +213,7 @@ function mapTunnel(row: TunnelRow, probe: IngressProbe): Tunnel {
     subdomain,
     hostname:
       !probe.configured && protocol !== 'tcp' && protocol !== 'udp'
-        ? relayPublicUrl(subdomain).replace(/^https?:\/\//, '').replace(/\/$/, '')
+        ? relayPublicUrl(publicName).replace(/^https?:\/\//, '').replace(/\/$/, '')
         : protocol === 'tcp' || protocol === 'udp'
           ? publicTunnelUrl(protocol, subdomain, tunnelBaseDomain(), row.remote_port)
           : publicHostname(subdomain),
@@ -217,7 +221,7 @@ function mapTunnel(row: TunnelRow, probe: IngressProbe): Tunnel {
     localPort: parsed?.localPort || row.local_port || null,
     publicUrl:
       !probe.configured && protocol !== 'tcp' && protocol !== 'udp'
-        ? relayPublicUrl(subdomain)
+        ? relayPublicUrl(publicName)
         : publicTunnelUrl(protocol, subdomain, tunnelBaseDomain(), row.remote_port),
     tokenPrefix: row.token_prefix || null,
     tokenMasked: maskedToken(row.token_prefix),
@@ -337,7 +341,10 @@ export async function GET(req: NextRequest) {
       const tunnel = mapTunnel(data, probe);
       const parsed = sanitizeTarget(tunnel.target || (tunnel.localPort ? `http://127.0.0.1:${tunnel.localPort}` : ''));
       return ok({
-        tunnel,
+        tunnel: {
+          ...tunnel,
+          canOperate: await callerMayOperateCloudOwner(supabase, user.id, String(data.user_id || user.id)),
+        },
         frpcConfig: generateFrpcConfig({
           name: tunnel.name,
           protocol: tunnel.protocol,
@@ -363,9 +370,17 @@ export async function GET(req: NextRequest) {
       if (await callerMayOperateCloudOwner(supabase, user.id, String(row.user_id || user.id))) writable.push(row);
     }
     if (writable.length) await persistObservedStatus(supabase, user.id, writable, probe);
-    const tunnels = rows.map((row) => mapTunnel(row, probe));
+    const tunnels = [];
+    for (const row of rows) {
+      tunnels.push({
+        ...mapTunnel(row, probe),
+        canOperate: await callerMayOperateCloudOwner(supabase, user.id, String(row.user_id || user.id)),
+      });
+    }
+    const canCreate = await callerMayOperateCloudOwner(supabase, user.id, user.id);
     return ok({
       tunnels,
+      canCreate,
       stats: {
         total: tunnels.length,
         online: tunnels.filter((t) => t.status === 'online').length,
@@ -425,16 +440,16 @@ export async function POST(req: NextRequest) {
       }
       const protocol = sanitizeProtocol(body.protocol ?? 'http');
       if (!protocol) return err('BAD_REQUEST', 'Protocol must be http, https, tcp, or udp.', { status: 400 });
-      const subdomain =
-        !probe.configured && !body.subdomain
-          ? `${name.slice(0, 50).replace(/-+$/, '')}-${generateTunnelToken().slice(0, 8)}`
-          : sanitizeSubdomain(body.subdomain, name);
+      let subdomain = sanitizeSubdomain(body.subdomain, name);
       if (!subdomain) {
         return err('BAD_REQUEST', 'Subdomain must be 2–63 characters of letters, numbers, or hyphen.', { status: 400 });
       }
-      const target = sanitizeTarget(body.target);
+      const requestedOrigin = body.target ?? body.localPort ?? body.service;
+      const target = requestedOrigin == null || String(requestedOrigin).trim() === ''
+        ? defaultConnectorOrigin()
+        : sanitizeConnectorOrigin(requestedOrigin) || parseConnectorService(requestedOrigin);
       if (!target) {
-        return err('BAD_REQUEST', 'Target must be an http(s) URL or host:port on the machine that will run the connector.', {
+        return err('BAD_REQUEST', 'The local service must be on the connector machine, such as http://localhost:8080.', {
           status: 400,
         });
       }
@@ -461,7 +476,12 @@ export async function POST(req: NextRequest) {
         .select('id')
         .eq('subdomain', subdomain)
         .maybeSingle();
-      if (existingHost) return err('CONFLICT', 'That tunnel hostname is already recorded.', { status: 409 });
+      if (existingHost && body.subdomain) {
+        return err('CONFLICT', 'That tunnel hostname is already recorded.', { status: 409 });
+      }
+      if (existingHost) {
+        subdomain = `${name.slice(0, 50).replace(/-+$/, '')}-${generateTunnelToken().slice(0, 8)}`;
+      }
 
       const gate = await gatewayOrContinue(user.id, 'create_tunnel', `network://tunnels/${name}`, {
         name,
@@ -472,7 +492,10 @@ export async function POST(req: NextRequest) {
       if (gate.pending) return gate.pending;
 
       const token = generateTunnelToken();
-      const publicUrl = publicTunnelUrl(protocol, subdomain);
+      const publicUrl =
+        !probe.configured && protocol !== 'tcp' && protocol !== 'udp'
+          ? relayPublicUrl(name)
+          : publicTunnelUrl(protocol, subdomain);
       const { data: inserted, error: insertError } = await supabase
         .from('cloud_tunnels')
         .insert({

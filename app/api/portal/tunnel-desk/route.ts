@@ -1,10 +1,11 @@
 import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { err, ok } from '@/lib/core/api-response';
 import { callerMayOperateCloudOwner, listCloudDeskOwnerIds } from '@/lib/portal/cloudDeskAccess';
-import { isUuid, sanitizeProtocol, sanitizeTarget } from '@/lib/tunnel/inventory';
+import { isUuid, parseConnectorService, sanitizeConnectorOrigin, sanitizeProtocol } from '@/lib/tunnel/inventory';
 import { dropClients, dropRelay, listOrigins, relayStats } from '@/lib/tunnel/relay';
 import { relayPublicUrl } from '@/lib/tunnel/publicHttp';
-import { MAX_TUNNEL_ROUTES, parseRoute, readRoutes } from '@/lib/tunnel/routes';
+import { hostnameClaimedByOtherTunnel } from '@/lib/tunnel/hostnames';
+import { MAX_TUNNEL_ROUTES, isPublicRoute, parseRoute, readRoutes, routeMatchKey } from '@/lib/tunnel/routes';
 import { hashSecret, iso, logEvent, newSecret, one, sql } from '@/lib/zerotrust/db';
 import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
@@ -18,7 +19,7 @@ const SELECT = `id, user_id, name, subdomain, protocol, target, description, rou
 
 function view(r: Row) {
   const live = relayStats(String(r.id));
-  const subdomain = String(r.subdomain || r.name || '');
+  const publicName = String(r.name || r.subdomain || '');
   return {
     id: String(r.id),
     name: String(r.name || ''),
@@ -34,7 +35,7 @@ function view(r: Row) {
     bytesIn: Number(r.bytes_in) || 0,
     bytesOut: Number(r.bytes_out) || 0,
     connections: Number(r.connections) || 0,
-    publicUrl: subdomain ? relayPublicUrl(subdomain) : '',
+    publicUrl: publicName ? relayPublicUrl(publicName) : '',
     live,
     replicas: listOrigins(String(r.id)),
     health: r.paused === true ? 'Paused' : live.online ? 'Healthy' : r.last_seen_at ? 'Down' : 'Inactive',
@@ -61,12 +62,17 @@ async function deskGet(request: Request) {
     const owners = await listCloudDeskOwnerIds(auth.supabase, auth.userId);
     if (!id) {
       const rows = await sql(`SELECT ${SELECT} FROM public.cloud_tunnels WHERE user_id = ANY($1::uuid[])`, [owners]);
-      return ok({ tunnels: rows.map(view) });
+      const tunnels = [];
+      for (const row of rows) {
+        tunnels.push({ ...view(row), canOperate: await callerMayOperateCloudOwner(auth.supabase, auth.userId, String(row.user_id)) });
+      }
+      return ok({ tunnels });
     }
     if (!isUuid(id)) return err('NOT_FOUND', 'Tunnel not found.', { status: 404 });
     const row = await one(`SELECT ${SELECT} FROM public.cloud_tunnels WHERE id = $1 AND user_id = ANY($2::uuid[])`, [id, owners]);
     if (!row) return err('NOT_FOUND', 'Tunnel not found.', { status: 404 });
-    return ok(await detail(row));
+    const canOperate = await callerMayOperateCloudOwner(auth.supabase, auth.userId, String(row.user_id));
+    return ok({ ...(await detail(row)), canOperate });
   } catch {
     return err('UNAVAILABLE', 'Tunnel details could not be loaded.', { status: 503 });
   }
@@ -94,9 +100,11 @@ async function deskPost(request: Request) {
 
     switch (body.action) {
       case 'update': {
-        const target = sanitizeTarget(body.target);
+        const target = parseConnectorService(body.service ?? body.target ?? body.localPort) || sanitizeConnectorOrigin(body.target ?? body.localPort);
         const protocol = sanitizeProtocol(body.protocol);
-        if (!target || !protocol) return err('BAD_REQUEST', 'Enter a valid protocol and local target.', { status: 400 });
+        if (!target || !protocol) {
+          return err('BAD_REQUEST', 'Enter a valid protocol and a local service such as http://localhost:8080.', { status: 400 });
+        }
         next = await update('description = $3, target = $4, local_port = $5, protocol = $6', [
           String(body.description || '').trim().slice(0, 200), target.target, target.localPort, protocol,
         ]);
@@ -106,9 +114,20 @@ async function deskPost(request: Request) {
       case 'routes': {
         const input = Array.isArray(body.routes) ? body.routes : [];
         if (input.length > MAX_TUNNEL_ROUTES) return err('BAD_REQUEST', `A tunnel can have up to ${MAX_TUNNEL_ROUTES} extra routes.`, { status: 400 });
-        if (input.some((r) => !parseRoute(r))) return err('BAD_REQUEST', 'Each route needs a lowercase name, a host, and a port from 1 to 65535.', { status: 400 });
+        if (input.some((r) => !parseRoute(r))) {
+          return err('BAD_REQUEST', 'Each route needs a lowercase name, a local service such as http://localhost:8080, and an optional hostname or path.', { status: 400 });
+        }
         const routes = readRoutes(input);
-        if (routes.length !== input.length) return err('BAD_REQUEST', 'Route names must be unique.', { status: 400 });
+        if (routes.length !== input.length) return err('BAD_REQUEST', 'Route names and hostname-path pairs must be unique.', { status: 400 });
+        const publicKeys = new Set<string>();
+        for (const route of routes) {
+          if (!isPublicRoute(route)) continue;
+          const key = routeMatchKey(route);
+          if (publicKeys.has(key)) return err('BAD_REQUEST', 'Each public hostname and path pair must be unique.', { status: 400 });
+          publicKeys.add(key);
+        }
+        const claimed = await hostnameClaimedByOtherTunnel(id, routes.map((route) => route.hostname || '').filter(Boolean));
+        if (claimed) return err('CONFLICT', `Hostname ${claimed} is already mapped to another tunnel.`, { status: 409 });
         next = await update('routes = $3::jsonb', [JSON.stringify(routes)]);
         note = `Saved ${routes.length} routes`;
         break;
@@ -149,7 +168,7 @@ async function deskPost(request: Request) {
     }
     (globalThis as unknown as { __vhTunnelCache?: Map<string, unknown> }).__vhTunnelCache?.delete(id);
     await logEvent({ userId: owner, tunnelId: id, kind: 'tunnel', outcome: 'info', actor: auth.user.email || auth.userId, detail: note });
-    return ok({ ...(await detail(next!)), clientKey });
+    return ok({ ...(await detail(next!)), canOperate: true, clientKey });
   } catch {
     return err('UNAVAILABLE', 'The tunnel change was not saved.', { status: 503 });
   }

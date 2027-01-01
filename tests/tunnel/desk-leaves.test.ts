@@ -57,6 +57,9 @@ describe('tunnel and connector desk leaves', () => {
     expect(leaves).toMatch(/rotate_token/);
     expect(leaves).toMatch(/initialTab/);
     expect(leaves).toMatch(/\/api\/portal\/tunnel-desk|TunnelDetail/);
+    expect(leaves).toMatch(/DEFAULT_CONNECTOR_SERVICE|http:\/\/localhost:8080/);
+    expect(leaves).not.toMatch(/LAN host/);
+    expect(leaves).not.toMatch(/127\.0\.0\.1:8080/);
 
     const deskLeaf = read('app/(portal)/portal/cloud/tunnels/tunnels-desk-leaf.tsx');
     expect(deskLeaf).toMatch(/leaf === 'routes' \? 'hostnames'/);
@@ -66,6 +69,14 @@ describe('tunnel and connector desk leaves', () => {
     expect(detail).toMatch(/hideTabs/);
     expect(detail).toMatch(/Add public hostname/);
     expect(detail).toMatch(/Add private route/);
+    expect(detail).toMatch(/label="Service"/);
+    expect(detail).toMatch(/label="Hostname"/);
+    expect(detail).toMatch(/Ingress config/);
+    expect(detail).toMatch(/Check origin/);
+    expect(detail).toMatch(/http:\/\/localhost:8080/);
+    expect(detail).not.toMatch(/LAN host/);
+    expect(detail).not.toMatch(/127\.0\.0\.1:8080/);
+    expect(detail).not.toMatch(/label="Host"/);
     expect(detail).toMatch(/Issue client key/);
     expect(detail).toMatch(/TunnelRunbook/);
     expect(detail).toMatch(/No activity yet/);
@@ -75,11 +86,18 @@ describe('tunnel and connector desk leaves', () => {
     const overview = read('app/(portal)/portal/cloud/tunnels/page.tsx');
     expect(overview).toMatch(/hideTabs/);
     expect(overview).not.toMatch(/ConsoleTabs/);
+    expect(overview).toMatch(/DEFAULT_CONNECTOR_SERVICE|http:\/\/localhost:8080/);
+    expect(overview).not.toMatch(/LAN host/);
+    expect(overview).not.toMatch(/Local port/);
+    expect(overview).not.toMatch(/127\.0\.0\.1:8080/);
 
     const connectors = read('app/(portal)/portal/connectors/connectors-desk.tsx');
     expect(connectors).toMatch(/leaf === 'replicas'/);
     expect(connectors).toMatch(/leaf === 'install'/);
     expect(connectors).toMatch(/useLeafGatewayConfirm/);
+    expect(connectors).toMatch(/DEFAULT_CONNECTOR_SERVICE|http:\/\/localhost:8080/);
+    expect(connectors).not.toMatch(/LAN host/);
+    expect(connectors).not.toMatch(/127\.0\.0\.1:8080/);
     expect(connectors).not.toMatch(/Cloudflare|AWS|GCP/);
 
     const registry = read('lib/modules/intelligence/handlerRegistry.ts');

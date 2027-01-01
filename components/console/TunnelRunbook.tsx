@@ -2,6 +2,7 @@
 
 import { ConnectorSetup } from '@/components/console/ConnectorSetup';
 import { DeskCode, DeskNotice } from '@/components/console/DeskKit';
+import { connectorServiceUrl } from '@/lib/tunnel/inventory';
 
 export function TunnelRunbook({
   tunnelId,
@@ -11,6 +12,8 @@ export function TunnelRunbook({
   online,
   paused,
   target,
+  ingressConfig,
+  cnameTarget,
 }: {
   tunnelId: string;
   name: string;
@@ -19,6 +22,8 @@ export function TunnelRunbook({
   online: boolean;
   paused: boolean;
   target: string;
+  ingressConfig?: string;
+  cnameTarget?: string;
 }) {
   const unit = `vh-tunnel-${name}`.slice(0, 60);
   return (
@@ -26,12 +31,12 @@ export function TunnelRunbook({
       <ol className="space-y-3 text-xs text-text-secondary-v4">
         <li>
           <p className="font-semibold text-text-primary-v4">1. Create the named tunnel</p>
-          <p className="mt-1">The tunnel is the durable object. Connectors, routes, and the public URL all belong to it.</p>
+          <p className="mt-1">The tunnel is the durable object. Connectors, routes, and public hostnames all belong to it.</p>
         </li>
         <li>
-          <p className="font-semibold text-text-primary-v4">2. Install and run the connector on the origin machine</p>
+          <p className="font-semibold text-text-primary-v4">2. Run the connector on the origin machine</p>
           <p className="mt-1">
-            Run the command on the machine that can reach {target || 'the local service'}. The connector makes outbound HTTPS only. No inbound port is opened.
+            Copy the token and run the command on the machine that hosts {connectorServiceUrl(target)}. The connector reaches that local service and makes outbound HTTPS only. No inbound port is opened.
           </p>
         </li>
         <li>
@@ -45,8 +50,10 @@ export function TunnelRunbook({
           </p>
         </li>
         <li>
-          <p className="font-semibold text-text-primary-v4">4. Publish the application</p>
-          <p className="mt-1">Open the public URL, or add a path route for another local service on the same connector.</p>
+          <p className="font-semibold text-text-primary-v4">4. Open the public URL or add a hostname</p>
+          <p className="mt-1">
+            Open the deployment URL for the default service. Map a path to another local service such as http://localhost:3000, or point a CNAME for your hostname at {cnameTarget || 'this deployment'} after DNS is ready.
+          </p>
         </li>
         <li>
           <p className="font-semibold text-text-primary-v4">5. Add a replica if you need a second origin process</p>
@@ -61,6 +68,7 @@ export function TunnelRunbook({
       <ConnectorSetup mode="tunnel" unit={unit} env={{ VH_TUNNEL: tunnelId, VH_TOKEN: token || '<connector token>' }} />
 
       {publicUrl ? <DeskCode label="Public URL" value={publicUrl} /> : null}
+      {ingressConfig ? <DeskCode label="Ingress config" value={ingressConfig} /> : null}
     </div>
   );
 }

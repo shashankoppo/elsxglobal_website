@@ -13,6 +13,8 @@ describe('portal product protocols', () => {
       expect(protocol.steps.length).toBeGreaterThan(1);
       expect(JSON.stringify(protocol)).not.toMatch(/cloudflared|S3-compatible|live global CDN/i);
     }
+    expect(productProtocol('tunnels', 'http://127.0.0.1:3000', 'test').endpoint).toBe('https://www.elsxglobal.com/t/test/');
+    expect(productProtocol('tunnels', 'http://127.0.0.1:3000', 'test').endpoint).not.toMatch(/127\.0\.0\.1|localhost/);
   });
 
   it('invokes a stored worker script', async () => {

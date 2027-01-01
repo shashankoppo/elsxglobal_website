@@ -64,8 +64,10 @@ describe('tunnel relay', () => {
 
   it('validates routes', () => {
     expect(parseRoute({ name: 'ssh', host: '127.0.0.1', port: 22 })).toEqual({ name: 'ssh', host: '127.0.0.1', port: 22 });
+    expect(parseRoute({ name: 'ssh', port: 22 })).toEqual({ name: 'ssh', host: '127.0.0.1', port: 22 });
     expect(parseRoute({ name: 'default', host: '127.0.0.1', port: 22 })).toBeNull();
     expect(parseRoute({ name: 'x', host: 'a b', port: 22 })).toBeNull();
+    expect(parseRoute({ name: 'ssh', host: 'example.com', port: 22 })).toBeNull();
   });
 });
 

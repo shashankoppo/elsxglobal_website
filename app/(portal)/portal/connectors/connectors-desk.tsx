@@ -13,6 +13,7 @@ import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderS
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { useLeafGatewayConfirm, withGatewayOptions, type GatewayTokens } from '@/components/portal/leaves/LeafGatewayConfirm';
+import { DEFAULT_CONNECTOR_SERVICE, connectorServiceUrl } from '@/lib/tunnel/inventory';
 
 const DESK_WORKFLOW_ID = 'connectors';
 
@@ -63,7 +64,7 @@ function publishedUrl(url: string | undefined, backend: Backend): string {
 }
 
 const HONESTY =
-  'Connectors are VaultHost FRP (vh-connect) check-ins on this deployment. Named tunnels that have never checked in stay on the tunnels desk. Isolate fleets and third-party tunnel agents are not attached.';
+  'Connectors are VaultHost check-ins on this deployment. Named tunnels that have never checked in stay on the tunnels desk. Public HTTP uses /t/<name>/.';
 
 export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
   const service = catalogServiceById('connectors');
@@ -81,7 +82,6 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
   const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const [protocol, setProtocol] = useState('http');
-  const [target, setTarget] = useState('http://127.0.0.1:8080');
   const [revealed, setRevealed] = useState('');
   const gateway = useLeafGatewayConfirm({ onSettled: () => void load({ silent: true }) });
 
@@ -144,7 +144,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
     if (!q) return connectors;
     return connectors.filter((row) => {
       const named = namedById.get(row.id);
-      return [row.name, named?.name, row.target, named?.target, row.health, connectorOs(row), row.publicUrl]
+      return [row.name, named?.name, connectorServiceUrl(row.target || named?.target || ''), named?.target, row.health, connectorOs(row), row.publicUrl]
         .some((value) => String(value || '').toLowerCase().includes(q));
     });
   }, [connectors, namedById, search]);
@@ -156,7 +156,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
     const res = await fetch('/api/cloud/tunnel', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(withGatewayOptions({ action: 'create_tunnel', name, protocol, target }, tokens)),
+      body: JSON.stringify(withGatewayOptions({ action: 'create_tunnel', name, protocol, target: DEFAULT_CONNECTOR_SERVICE }, tokens)),
     });
     const json = await res.json().catch(() => null);
     setBusy(false);
@@ -227,7 +227,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
       />
       <ProviderStatusBanner
         connected={tunnelApiOk && (backend.configured || backend.relay === true)}
-        provider="VaultHost FRP connector"
+        provider="VaultHost connector"
         detail={backend.detail || HONESTY}
       />
       <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
@@ -274,10 +274,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
               <option value="udp">udp</option>
             </select>
           </label>
-          <label className="space-y-1 text-sm">
-            <span>Local target</span>
-            <input className="w-full rounded border border-hairline bg-background px-3 py-2 font-mono" value={target} onChange={(e) => setTarget(e.target.value)} />
-          </label>
+          <p className="md:col-span-3 text-[11px] text-text-muted-v4">Name the tunnel, copy the token, then run the connector on the origin machine. Default service: {DEFAULT_CONNECTOR_SERVICE}.</p>
           <div className="md:col-span-3">
             <ConsoleBtn variant="primary" type="submit" disabled={busy || !name.trim()}>Create connector tunnel</ConsoleBtn>
           </div>
@@ -287,7 +284,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
       {leaf === 'settings' || leaf === 'install' ? (
         <div className="rounded border border-hairline p-4 text-sm text-text-secondary-v4 space-y-2">
           <p>Install the VaultHost connector on the origin machine. Token rotation and public hostnames stay on the tunnels desk.</p>
-          {connector ? <p className="font-mono text-xs">Connector target: {connector.host}:{connector.port}</p> : null}
+          {connector ? <p className="font-mono text-xs">Check-in host {connector.host}:{connector.port}</p> : null}
           <ol className="list-decimal pl-4 space-y-1 text-xs">
             {(connector?.steps || []).map((step) => <li key={step}>{step}</li>)}
           </ol>
@@ -356,7 +353,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
                     <th>Health</th>
                     <th>Last seen</th>
                     <th>Check-in</th>
-                    <th>Target</th>
+                    <th>Connector service</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -374,7 +371,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
                         <td>{row.health || named?.statusLabel || named?.status || 'recorded'}</td>
                         <td>{row.lastSeenAt || '—'}</td>
                         <td>{replica?.connectedAt || (row.live?.online ? 'online now' : 'checked in')}</td>
-                        <td className="font-mono text-xs">{publishedUrl(row.publicUrl || named?.publicUrl, backend) || row.target || named?.target || '—'}</td>
+                        <td className="font-mono text-xs">{publishedUrl(row.publicUrl || named?.publicUrl, backend) || connectorServiceUrl(row.target || named?.target || '')}</td>
                         <td>
                           <ConsoleBtn variant="danger" disabled={busy} onClick={() => void revoke(row.id)}>Revoke</ConsoleBtn>
                         </td>
@@ -398,7 +395,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
                 <tr>
                   <th>Name</th>
                   <th>Health</th>
-                  <th>Target</th>
+                  <th>Connector service</th>
                 </tr>
               </thead>
               <tbody>
@@ -408,7 +405,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
                     <tr key={row.id}>
                       <td>{row.name || named?.name || row.id}</td>
                       <td>{row.health || 'Inactive'}</td>
-                      <td className="font-mono text-xs">{row.target || named?.target || '—'}</td>
+                      <td className="font-mono text-xs">{connectorServiceUrl(row.target || named?.target || '')}</td>
                     </tr>
                   );
                 })}

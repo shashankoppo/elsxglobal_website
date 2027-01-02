@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { TunnelDetail, type TunnelDetailTab } from '@/components/console/TunnelDetail';
@@ -11,16 +11,16 @@ import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderS
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import type { GatewayTokens } from '@/components/portal/leaves/LeafGatewayConfirm';
-import { DEFAULT_CONNECTOR_SERVICE, connectorServiceUrl } from '@/lib/tunnel/inventory';
+import { DEFAULT_CONNECTOR_SERVICE, connectorServiceUrl, parseConnectorService } from '@/lib/tunnel/inventory';
+import { browserTunnelUrl } from '@/lib/tunnel/publicOrigin';
+import { ConnectorSetup } from '@/components/console/ConnectorSetup';
 
 const HONESTY = 'Named tunnels check in through the VaultHost connector on this deployment. Public HTTP uses /t/<name>/. A customer hostname carries traffic after its DNS points here.';
 
-function publishedUrl(row: Record<string, unknown>, backend: Record<string, unknown>): string {
-  const url = text(row.publicUrl);
-  if (!url) return '';
-  if (backend.relay === true) return url;
-  if (backend.dnsPublished === true) return url;
-  return '';
+function publishedUrl(row: Record<string, unknown>, origin = ''): string {
+  const protocol = text(row.protocol, 'http');
+  if (protocol === 'tcp' || protocol === 'udp') return text(row.publicUrl);
+  return browserTunnelUrl(text(row.name), origin) || text(row.publicUrl);
 }
 
 function detailTab(leaf: string): TunnelDetailTab {
@@ -43,10 +43,13 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
   const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const [protocol, setProtocol] = useState('http');
+  const [target, setTarget] = useState(DEFAULT_CONNECTOR_SERVICE);
+  const [deskOrigin, setDeskOrigin] = useState('');
   const [token, setToken] = useState<string | null>(null);
   const [frpc, setFrpc] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
+  useEffect(() => setDeskOrigin(window.location.origin), []);
 
   const filtered = useMemo(
     () => tunnels.filter((row) => matchesQuery(`${text(row.name)} ${text(row.hostname)} ${connectorServiceUrl(text(row.target), Number(row.localPort) || null)} ${text(row.status)}`, search)),
@@ -70,6 +73,11 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
   }
 
   async function createTunnel(tokens?: GatewayTokens) {
+    if (!parseConnectorService(target)) {
+      state.setError('Enter a local URL such as http://localhost:8080.');
+      if (tokens) throw new Error('Enter a local URL such as http://localhost:8080.');
+      return;
+    }
     state.setBusy(true);
     const result = await sendJson(
       '/api/cloud/tunnel',
@@ -79,7 +87,7 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
           action: 'create_tunnel',
           name: name.trim(),
           protocol,
-          target: DEFAULT_CONNECTOR_SERVICE,
+          target: target.trim(),
         },
         tokens,
       ),
@@ -96,7 +104,9 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
     setFrpc(text(next.frpcConfig));
     const created = next.tunnel && typeof next.tunnel === 'object' ? (next.tunnel as Record<string, unknown>) : {};
     if (text(created.id)) setSelectedId(text(created.id));
-    state.setNotice('Tunnel recorded. Copy the connector token now; later reads omit the secret.');
+    setName('');
+    setTarget(DEFAULT_CONNECTOR_SERVICE);
+    state.setNotice('Tunnel recorded. Copy the connector command now; later reads omit the secret.');
     await state.load();
   }
 
@@ -202,6 +212,9 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
                 <Field label="Name">
                   <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
                 </Field>
+                <Field label="Local URL">
+                  <input className={inputClass} value={target} onChange={(event) => setTarget(event.target.value)} placeholder={DEFAULT_CONNECTOR_SERVICE} />
+                </Field>
                 <Field label="Protocol">
                   <select className={inputClass} value={protocol} onChange={(event) => setProtocol(event.target.value)}>
                     <option value="http">http</option>
@@ -210,7 +223,7 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
                     <option value="udp">udp</option>
                   </select>
                 </Field>
-                <p className="text-[11px] text-text-muted-v4">Create the named tunnel, copy the token, then run the connector on the origin machine. Default service: {DEFAULT_CONNECTOR_SERVICE}.</p>
+                <p className="text-[11px] text-text-muted-v4">Name the tunnel and local URL, then run one connector command on that machine. Default service: {DEFAULT_CONNECTOR_SERVICE}.</p>
               </>
             ) : leaf !== 'install' ? (
               <p className="text-[11px] text-text-muted-v4">This seat can view tunnels. An operator seat is required to create or change them.</p>
@@ -232,13 +245,25 @@ export function TunnelsLeaves({ contract, leaf }: { contract: DeskContract; leaf
                 </ConsoleBtn>
               ) : null}
             </div>
-            {selected && publishedUrl(selected, backend) ? (
-              <p className="break-all text-xs">Published URL: {publishedUrl(selected, backend)}</p>
+            {selected && publishedUrl(selected, deskOrigin) ? (
+              <p className="break-all text-xs">
+                Published URL:{' '}
+                <a className="underline" href={`/t/${encodeURIComponent(text(selected.name))}/`} target="_blank" rel="noreferrer">
+                  {publishedUrl(selected, deskOrigin)}
+                </a>
+              </p>
             ) : selected ? (
-              <p className="text-xs text-text-muted-v4">Open the published URL after the connector is Healthy.</p>
+              <p className="text-xs text-text-muted-v4">Open /t/{text(selected.name)}/ after the connector is Healthy.</p>
             ) : null}
             {token ? (
               <p className="break-all text-xs">Connector token (shown once): {token}</p>
+            ) : null}
+            {selected && token ? (
+              <ConnectorSetup
+                mode="tunnel"
+                unit={`vh-tunnel-${text(selected.name)}`.slice(0, 60)}
+                env={{ VH_TUNNEL: text(selected.id), VH_TOKEN: token }}
+              />
             ) : null}
             {frpc && backend.relay !== true ? <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded border border-hairline p-2 text-xs">{frpc}</pre> : null}
             {leaf === 'install' && Array.isArray(connector.steps) ? (

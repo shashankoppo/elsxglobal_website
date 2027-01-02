@@ -87,9 +87,12 @@ describe('tunnel and connector desk leaves', () => {
     expect(overview).toMatch(/hideTabs/);
     expect(overview).not.toMatch(/ConsoleTabs/);
     expect(overview).toMatch(/DEFAULT_CONNECTOR_SERVICE|http:\/\/localhost:8080/);
+    expect(overview).toMatch(/Local URL/);
+    expect(overview).toMatch(/useLeafGatewayConfirm/);
     expect(overview).not.toMatch(/LAN host/);
     expect(overview).not.toMatch(/Local port/);
     expect(overview).not.toMatch(/127\.0\.0\.1:8080/);
+    expect(overview).not.toMatch(/onVerifyTier2=\{async \(\) => undefined\}/);
 
     const connectors = read('app/(portal)/portal/connectors/connectors-desk.tsx');
     expect(connectors).toMatch(/leaf === 'replicas'/);
@@ -103,6 +106,7 @@ describe('tunnel and connector desk leaves', () => {
     const registry = read('lib/modules/intelligence/handlerRegistry.ts');
     expect(registry).toMatch(/registerIntentHandler\('network', 'create_tunnel', routePersists\)/);
     expect(registry).toMatch(/registerIntentHandler\('network', 'rotate_token', routePersists\)/);
-    expect(registry).toMatch(/registerIntentHandler\('network', 'delete_tunnel', routePersists\)/);
+    expect(registry).toMatch(/persistTunnelRevoke/);
+    expect(registry).toMatch(/delete_tunnel/);
   });
 });

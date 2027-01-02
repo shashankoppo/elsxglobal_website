@@ -11,7 +11,7 @@ import dgram from 'node:dgram';
 import os from 'node:os';
 import crypto from 'node:crypto';
 
-const VERSION = '2.2.0';
+const VERSION = '2.2.1';
 const [mode, ...rest] = process.argv.slice(2);
 const args = {};
 for (let i = 0; i < rest.length; i += 1) {
@@ -150,12 +150,28 @@ async function poll(headers, onData, l) {
   }
 }
 
+function originHeaders() {
+  const headers = { authorization: `Bearer ${need('token')}`, 'x-vh-peer': crypto.randomBytes(12).toString('hex'), 'x-vh-side': 'origin' };
+  const tunnel = opt('tunnel');
+  if (tunnel) headers['x-vh-tunnel'] = tunnel;
+  return headers;
+}
+
+function bindOriginTunnel(headers, id) {
+  if (id) headers['x-vh-tunnel'] = id;
+  if (!headers['x-vh-tunnel']) {
+    console.error('Missing --tunnel');
+    process.exit(2);
+  }
+}
+
 async function status() {
-  const headers = { authorization: `Bearer ${need('token')}`, 'x-vh-tunnel': need('tunnel'), 'x-vh-peer': crypto.randomBytes(12).toString('hex'), 'x-vh-side': 'origin' };
+  const headers = originHeaders();
   const probe = await call('/api/tunnel-relay', headers, { op: 'probe', info }).catch((e) => {
     console.error(e.message);
     process.exit(1);
   });
+  bindOriginTunnel(headers, probe.id);
   const health = probe.paused ? 'Paused' : probe.online ? 'Healthy' : 'Down';
   console.log(`tunnel ${probe.name} ${health}`);
   console.log(`replicas ${probe.replicas || 0}`);
@@ -200,7 +216,7 @@ function openOrigin(l, stream, route) {
 }
 
 async function tunnel() {
-  const headers = { authorization: `Bearer ${need('token')}`, 'x-vh-tunnel': need('tunnel'), 'x-vh-peer': crypto.randomBytes(12).toString('hex'), 'x-vh-side': 'origin' };
+  const headers = originHeaders();
   const l = link(headers);
   let routes = new Map();
   const setRoutes = (list) => {
@@ -209,6 +225,7 @@ async function tunnel() {
   for (;;) {
     try {
       const hello = await call('/api/tunnel-relay', headers, { op: 'hello', info });
+      bindOriginTunnel(headers, hello.id);
       setRoutes(hello.routes);
       log(`tunnel ${hello.name} online`);
       await logOriginHealth(hello.routes);
@@ -717,8 +734,8 @@ async function gateway() {
 const modes = { tunnel, connect, gateway, status };
 if (!modes[mode]) {
   console.log(`VaultHost connector ${VERSION}
-  tunnel   --tunnel <id> --token <token> [--config vh-connect.json]
-  status   --tunnel <id> --token <token>
+  tunnel   --token <token> [--tunnel <id>] [--config vh-connect.json]
+  status   --token <token> [--tunnel <id>]
   connect  --tunnel <id> (--key <key> | --session <session> | --client-id <id> --client-secret <secret>) [--route <name> --port <port>]
   gateway  --token <token> [--port 8787] [--bind 127.0.0.1] [--trust-proxy] [--country-header cf-ipcountry]`);
   process.exit(mode ? 2 : 0);

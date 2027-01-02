@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   decodeHttpResponse,
   encodeHttpRequest,
@@ -7,6 +9,8 @@ import {
   relayPublicUrl,
   stripTunnelPrefix,
 } from '@/lib/tunnel/publicHttp';
+import { browserTunnelUrl } from '@/lib/tunnel/publicOrigin';
+import { detectConnectorOs } from '@/lib/tunnel/connectorCommands';
 import { attachOrigin, dropRelay, fromOrigin, listOrigins, noteOrigin, originCount, receive } from '@/lib/tunnel/relay';
 import { exchangeHttpOverRelay } from '@/lib/tunnel/publicHttp';
 import { parsePublicHostname, parseRoute } from '@/lib/tunnel/routes';
@@ -28,6 +32,9 @@ describe('tunnel public ingress', () => {
       'https://www.elsxglobal.com/t/office-api/',
     );
     expect(relayPublicUrl('office-api', { NEXT_PUBLIC_SITE_URL: 'http://localhost:3000' })).not.toMatch(/127\.0\.0\.1|localhost/);
+    expect(browserTunnelUrl('office-api', 'http://127.0.0.1:3000')).toBe('http://127.0.0.1:3000/t/office-api/');
+    expect(browserTunnelUrl('office-api', 'https://www.elsxglobal.com')).toBe('https://www.elsxglobal.com/t/office-api/');
+    expect(detectConnectorOs('Mozilla/5.0 (Windows NT 10.0)', 'Win32')).toBe('windows');
     expect(stripTunnelPrefix('/t/office-api/health', 'office-api')).toBe('/health');
     expect(stripTunnelPrefix('/t/office-api/', 'office-api')).toBe('/');
     expect(pickPublishedRoute('/api/users', [{ name: 'api', host: '127.0.0.1', port: 8080, path: '/api' }])).toBe('api');
@@ -129,6 +136,12 @@ describe('tunnel public ingress', () => {
     expect(cleanupCommands('docker', 'vh-tunnel-office')).toContain('docker rm -f');
     expect(cleanupCommands('linuxuser', 'vh-tunnel-office')).toContain('systemctl --user');
     expect(connectorCommands('https://www.elsxglobal.com', 'tunnel', env, 'linux')).not.toMatch(/cloudflared|trycloudflare/i);
+    const connector = readFileSync(resolve(process.cwd(), 'public/connectors/vh-connect.mjs'), 'utf8');
+    expect(connector).toMatch(/--token <token> \[--tunnel <id>\]/);
+    expect(connector).toMatch(/function originHeaders/);
+    const relay = readFileSync(resolve(process.cwd(), 'app/api/tunnel-relay/route.ts'), 'utf8');
+    expect(relay).toMatch(/loadTunnelByTokenHash/);
+    expect(relay).toMatch(/originTokenOnly/);
   });
 
   it('accepts an optional public path on a published route', () => {

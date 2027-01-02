@@ -20,3 +20,10 @@ export function publishedTunnelUrl(name: string, env?: Record<string, string | u
 export function tunnelOpenPath(name: string): string {
   return `/t/${encodeURIComponent(name)}/`;
 }
+
+/** Use the current desk host when it is loopback; otherwise the published /t/ URL. */
+export function browserTunnelUrl(name: string, browserOrigin?: string): string {
+  const origin = String(browserOrigin || '').replace(/\/+$/, '');
+  if (origin && isLoopbackSiteOrigin(origin)) return `${origin}${tunnelOpenPath(name)}`;
+  return publishedTunnelUrl(name);
+}

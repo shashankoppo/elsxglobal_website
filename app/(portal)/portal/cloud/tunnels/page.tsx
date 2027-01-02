@@ -6,21 +6,23 @@ import { Copy, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { TunnelDetail } from '@/components/console/TunnelDetail';
-import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
-import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
 import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+import { TunnelRunbook } from '@/components/console/TunnelRunbook';
+import { useLeafGatewayConfirm, withGatewayOptions, type GatewayTokens } from '@/components/portal/leaves/LeafGatewayConfirm';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   DEFAULT_CONNECTOR_SERVICE,
   FRP_RELEASES_URL,
   connectorServiceUrl,
+  parseConnectorService,
   sanitizeProtocol,
   sanitizeTunnelName,
   type TunnelProtocol,
 } from '@/lib/tunnel/inventory';
+import { browserTunnelUrl } from '@/lib/tunnel/publicOrigin';
 
 const DESK_WORKFLOW_ID = 'tunnels';
 
@@ -69,11 +71,6 @@ type RevealedSecret = {
   tunnelName: string;
 };
 
-type PendingMutation =
-  | { action: 'create_tunnel'; name: string; protocol: string; target: string; intentId: string }
-  | { action: 'rotate_token'; id: string; intentId: string }
-  | { action: 'delete_tunnel'; id: string; intentId: string };
-
 function apiError(payload: unknown, fallback: string) {
   if (!payload || typeof payload !== 'object') return fallback;
   const body = payload as { error?: string | { message?: string }; checkout?: string };
@@ -82,24 +79,15 @@ function apiError(payload: unknown, fallback: string) {
   return fallback;
 }
 
-function gatewayPayload(json: Record<string, unknown>): ActionExecutionResult | null {
-  const data = (json.data || json) as ActionExecutionResult & { gateway?: ActionExecutionResult };
-  if (data?.status && data.status !== 'executed') return data;
-  if (data?.gateway?.status && data.gateway.status !== 'executed') return data.gateway;
-  return null;
-}
-
 function statusTone(status: string) {
   if (status === 'online') return 'text-good';
   if (status === 'error') return 'text-red-300';
   return 'text-amber-300';
 }
 
-function publishedUrl(tunnel: Tunnel, backend: Backend): string {
-  if (!tunnel.publicUrl) return '';
-  if (backend.relay) return tunnel.publicUrl;
-  if (backend.dnsPublished) return tunnel.publicUrl;
-  return '';
+function publishedUrl(tunnel: Tunnel, origin = ''): string {
+  if (tunnel.protocol === 'tcp' || tunnel.protocol === 'udp') return tunnel.publicUrl || '';
+  return browserTunnelUrl(tunnel.name, origin) || tunnel.publicUrl || '';
 }
 
 export default function TunnelsManagementPage() {
@@ -122,12 +110,16 @@ export default function TunnelsManagementPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
   const [newProtocol, setNewProtocol] = useState('http');
+  const [newTarget, setNewTarget] = useState(DEFAULT_CONNECTOR_SERVICE);
   const [formError, setFormError] = useState('');
   const [revealed, setRevealed] = useState<RevealedSecret | null>(null);
-  const [gatewayOpen, setGatewayOpen] = useState(false);
-  const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
-  const [pending, setPending] = useState<PendingMutation | null>(null);
   const [canCreate, setCanCreate] = useState(true);
+  const [deskOrigin, setDeskOrigin] = useState('');
+  const gateway = useLeafGatewayConfirm({
+    onSettled: async () => {
+      await loadDesk(selectedId, true);
+    },
+  });
 
   const selected = tunnels.find((tunnel) => tunnel.id === selectedId) || null;
 
@@ -204,6 +196,7 @@ export default function TunnelsManagementPage() {
   }, []);
 
   useEffect(() => {
+    setDeskOrigin(window.location.origin);
     void loadDesk();
   }, [loadDesk]);
 
@@ -251,46 +244,30 @@ export default function TunnelsManagementPage() {
     setTimeout(() => setCopied(null), 1500);
   };
 
-  const mutate = async (payload: Record<string, unknown>, confirmationToken?: string, intentId?: string) => {
+  const mutate = async (payload: Record<string, unknown>, tokens?: GatewayTokens) => {
     setBusy(true);
     setError('');
     try {
       const res = await fetch('/api/cloud/tunnel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...payload,
-          options: confirmationToken || intentId ? { confirmationToken, intentId } : undefined,
-        }),
+        body: JSON.stringify(withGatewayOptions(payload, tokens)),
       });
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 402) {
-        setError(apiError(json, 'Purchase a tunnel plan before creating a tunnel.'));
-        return false;
-      }
-      const pendingGateway = gatewayPayload(json);
-      if (pendingGateway) {
-        setGatewayResult(pendingGateway);
-        setGatewayOpen(true);
-        return { pending: true as const, intentId: pendingGateway.intentId };
-      }
-      if (!res.ok || json.success === false) {
-        setError(apiError(json, 'The tunnel change was not saved.'));
-        return false;
-      }
-      return json.data || json;
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      return { res, json };
     } catch {
       setError('The tunnel change was not saved.');
-      return false;
+      return null;
     } finally {
       setBusy(false);
     }
   };
 
-  const createTunnel = async (confirmationToken?: string, intentId?: string) => {
+  const createTunnel = async (tokens?: GatewayTokens) => {
     setFormError('');
     const name = sanitizeTunnelName(newName);
     const protocol = sanitizeProtocol(newProtocol);
+    const target = parseConnectorService(newTarget);
     if (!name) {
       setFormError('Name must be 2–63 characters of letters, numbers, or hyphen.');
       return;
@@ -299,23 +276,32 @@ export default function TunnelsManagementPage() {
       setFormError('Protocol must be http, https, tcp, or udp.');
       return;
     }
-    const result = await mutate(
-      { action: 'create_tunnel', name, protocol, target: DEFAULT_CONNECTOR_SERVICE },
-      confirmationToken,
-      intentId,
-    );
-    if (result && typeof result === 'object' && 'pending' in result) {
-      setPending({ action: 'create_tunnel', name, protocol, target: DEFAULT_CONNECTOR_SERVICE, intentId: result.intentId });
+    if (!target) {
+      setFormError('Enter a local URL such as http://localhost:8080.');
       return;
     }
-    if (!result) {
-      setFormError('The tunnel was not created. Check the name and plan on this account.');
+    const result = await mutate({ action: 'create_tunnel', name, protocol, target: newTarget.trim() }, tokens);
+    if (!result) return;
+    if (gateway.capture(result.json, (next) => createTunnel(next))) {
+      setShowCreate(false);
       return;
     }
-    const data = result as { token?: string; frpcConfig?: string; tunnel?: Tunnel };
+    if (result.res.status === 402) {
+      setError(apiError(result.json, 'Purchase a tunnel plan before creating a tunnel.'));
+      if (tokens) throw new Error('Purchase a tunnel plan before creating a tunnel.');
+      return;
+    }
+    if (!result.res.ok || result.json.success === false) {
+      const message = apiError(result.json, 'The tunnel was not created. Check the name and plan on this account.');
+      setFormError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    const data = (result.json.data || result.json) as { token?: string; frpcConfig?: string; tunnel?: Tunnel };
     setShowCreate(false);
     setNewName('');
-    setNotice(`Tunnel ${name} saved. Copy the token now; it will not be shown in full again.`);
+    setNewTarget(DEFAULT_CONNECTOR_SERVICE);
+    setNotice(`Tunnel ${name} saved. Run the connector command now. The token will not be shown in full again.`);
     if (data.token) {
       setRevealed({
         token: data.token,
@@ -326,18 +312,21 @@ export default function TunnelsManagementPage() {
     await loadDesk(data.tunnel?.id || selectedId);
   };
 
-  const rotateToken = async (confirmationToken?: string, intentId?: string) => {
+  const rotateToken = async (tokens?: GatewayTokens) => {
     if (!selected) return;
-    if (!confirmationToken && !window.confirm('Rotate this tunnel token? The previous token stops working after the connector restarts.')) {
+    if (!tokens && !window.confirm('Rotate this tunnel token? The previous token stops working after the connector restarts.')) {
       return;
     }
-    const result = await mutate({ action: 'rotate_token', id: selected.id }, confirmationToken, intentId);
-    if (result && typeof result === 'object' && 'pending' in result) {
-      setPending({ action: 'rotate_token', id: selected.id, intentId: result.intentId });
-      return;
-    }
+    const result = await mutate({ action: 'rotate_token', id: selected.id }, tokens);
     if (!result) return;
-    const data = result as { token?: string; frpcConfig?: string; tunnel?: Tunnel };
+    if (gateway.capture(result.json, (next) => rotateToken(next))) return;
+    if (!result.res.ok || result.json.success === false) {
+      const message = apiError(result.json, 'The tunnel token was not rotated.');
+      setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
+    const data = (result.json.data || result.json) as { token?: string; frpcConfig?: string; tunnel?: Tunnel };
     if (data.token) {
       setRevealed({
         token: data.token,
@@ -345,55 +334,27 @@ export default function TunnelsManagementPage() {
         tunnelName: data.tunnel?.name || selected.name,
       });
     }
-    setNotice('New token issued. Copy it now; it will not be shown in full again.');
+    setNotice('New token issued. Copy the connector command now; it will not be shown in full again.');
     await loadDesk(selected.id);
   };
 
-  const revokeTunnel = async (confirmationToken?: string, intentId?: string) => {
+  const revokeTunnel = async (tokens?: GatewayTokens) => {
     if (!selected) return;
-    if (!confirmationToken && !window.confirm(`Revoke tunnel ${selected.name}? The connector token will stop being accepted after inventory is deleted.`)) {
+    if (!tokens && !window.confirm(`Revoke tunnel ${selected.name}? The connector token will stop being accepted after inventory is deleted.`)) {
       return;
     }
-    const result = await mutate({ action: 'delete_tunnel', id: selected.id }, confirmationToken, intentId);
-    if (result && typeof result === 'object' && 'pending' in result) {
-      setPending({ action: 'delete_tunnel', id: selected.id, intentId: result.intentId });
-      return;
-    }
+    const result = await mutate({ action: 'delete_tunnel', id: selected.id }, tokens);
     if (!result) return;
+    if (gateway.capture(result.json, (next) => revokeTunnel(next))) return;
+    if (!result.res.ok || result.json.success === false) {
+      const message = apiError(result.json, 'The tunnel was not revoked.');
+      setError(message);
+      if (tokens) throw new Error(message);
+      return;
+    }
     setNotice(`Revoked ${selected.name}.`);
     setSelectedId(null);
     await loadDesk(null);
-  };
-
-  const confirmPending = async (token: string) => {
-    if (!pending) return;
-    const intentId = pending.intentId || gatewayResult?.intentId;
-    if (pending.action === 'create_tunnel') {
-      setNewName(pending.name);
-      setNewProtocol(pending.protocol);
-      const result = await mutate(
-        { action: 'create_tunnel', name: pending.name, protocol: pending.protocol, target: pending.target },
-        token,
-        intentId,
-      );
-      if (!result || (typeof result === 'object' && 'pending' in result)) return;
-      const data = result as { token?: string; frpcConfig?: string; tunnel?: Tunnel };
-      setShowCreate(false);
-      setNewName('');
-      setNotice(`Tunnel ${pending.name} saved. Copy the token now; it will not be shown in full again.`);
-      if (data.token) {
-        setRevealed({
-          token: data.token,
-          frpcConfig: data.frpcConfig || '',
-          tunnelName: data.tunnel?.name || pending.name,
-        });
-      }
-      await loadDesk(data.tunnel?.id || selectedId);
-    }
-    if (pending.action === 'rotate_token') await rotateToken(token, intentId);
-    if (pending.action === 'delete_tunnel') await revokeTunnel(token, intentId);
-    setPending(null);
-    setGatewayOpen(false);
   };
 
   const onlineCount = tunnels.filter((tunnel) => tunnel.status === 'online').length;
@@ -434,13 +395,11 @@ export default function TunnelsManagementPage() {
         provider="VaultHost connector"
         detail={
           backend.relay
-            ? 'Named tunnels publish through the in-process relay on this deployment when the connector checks in.'
-            : backend.relay
-            ? 'Run the connector on the origin machine. Public HTTP is served at /t/<name>/ after that connector checks in.'
+            ? 'Create a named tunnel, run the connector with the token, then open /t/<name>/.'
             : backend.configured
               ? backend.reachable
-                ? 'FRP ingress answered the last probe. Public hostnames appear only when DNS for this deployment resolves.'
-                : 'FRP ingress is configured but did not answer the last probe. Tunnels stay saved on this desk.'
+                ? 'Public HTTP still uses /t/<name>/ on this deployment. Optional hostname ingress is answering.'
+                : 'Hostname ingress is configured but did not answer the last probe. Public HTTP still uses /t/<name>/ after the connector checks in.'
               : 'The in-process relay accepts VaultHost connector check-ins on this deployment.'
         }
       />
@@ -477,6 +436,7 @@ export default function TunnelsManagementPage() {
 
       {error ? <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div> : null}
       {notice ? <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-xs text-green-300">{notice}</div> : null}
+      {gateway.modal}
 
       {revealed ? (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 space-y-2">
@@ -530,7 +490,7 @@ export default function TunnelsManagementPage() {
                     <span className="text-xs font-semibold text-text-primary-v4">{tunnel.name}</span>
                     <span className={`text-[10px] font-mono ${statusTone(tunnel.status)}`}>{tunnel.statusLabel}</span>
                   </div>
-                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{publishedUrl(tunnel, backend) || connectorServiceUrl(tunnel.target, tunnel.localPort)}</p>
+                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{publishedUrl(tunnel, deskOrigin) || connectorServiceUrl(tunnel.target, tunnel.localPort)}</p>
                 </button>
               ))}
             </div>
@@ -548,19 +508,19 @@ export default function TunnelsManagementPage() {
                 <div>
                   <h2 className="text-sm font-semibold text-text-primary-v4">{selected.name}</h2>
                   <p className={`text-[11px] mt-1 ${statusTone(selected.status)}`}>{selected.statusLabel}</p>
-                  {publishedUrl(selected, backend) ? (
-                    <p className="text-[11px] font-mono text-text-secondary-v4 mt-1 break-all">{publishedUrl(selected, backend)}</p>
+                  {publishedUrl(selected, deskOrigin) ? (
+                    <p className="text-[11px] font-mono text-text-secondary-v4 mt-1 break-all">{publishedUrl(selected, deskOrigin)}</p>
                   ) : (
                     <p className="text-[11px] text-text-muted-v4 mt-1">Open /t/{selected.name}/ after the connector is Healthy.</p>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {publishedUrl(selected, backend) ? (
+                  {publishedUrl(selected, deskOrigin) ? (
                     <>
                       <a href={`/t/${encodeURIComponent(selected.name)}/`} target="_blank" rel="noreferrer">
                         <ConsoleBtn>Open public URL</ConsoleBtn>
                       </a>
-                      <ConsoleBtn onClick={() => void copyText('public-url', publishedUrl(selected, backend))}>
+                      <ConsoleBtn onClick={() => void copyText('public-url', publishedUrl(selected, deskOrigin))}>
                         <Copy className="h-3.5 w-3.5" /> {copied === 'public-url' ? 'Copied' : 'Copy public URL'}
                       </ConsoleBtn>
                     </>
@@ -594,6 +554,17 @@ export default function TunnelsManagementPage() {
                 hideTabs
               />
 
+              {revealed?.tunnelName === selected.name ? null : (
+                <TunnelRunbook
+                  tunnelId={selected.id}
+                  name={selected.name}
+                  publicUrl={publishedUrl(selected, deskOrigin)}
+                  online={selected.status === 'online'}
+                  paused={false}
+                  target={selected.target}
+                />
+              )}
+
               {frpcConfig && !backend.relay ? (
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
@@ -610,7 +581,7 @@ export default function TunnelsManagementPage() {
             </div>
           ) : null}
 
-          {!backend.relay ? (
+          {backend.configured && !backend.relay ? (
           <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-2">
             <p className="text-xs font-semibold text-text-primary-v4">frpc connector</p>
             <p className="text-[11px] text-text-secondary-v4 leading-relaxed">
@@ -639,7 +610,7 @@ export default function TunnelsManagementPage() {
           <div className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4">
             <h3 className="text-sm font-semibold text-text-primary-v4">Create tunnel</h3>
             <p className="text-[11px] text-text-secondary-v4">
-              Name the tunnel, copy the token, then run the connector on the origin machine. The default local service is {DEFAULT_CONNECTOR_SERVICE}.
+              Name the tunnel and the local URL it should reach. After create, copy one connector command and run it on that machine.
             </p>
             {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
             {error ? (
@@ -657,6 +628,15 @@ export default function TunnelsManagementPage() {
                 onChange={(e) => setNewName(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs"
                 placeholder="office-api"
+              />
+            </label>
+            <label className="block text-xs text-text-primary-v4">
+              Local URL
+              <input
+                value={newTarget}
+                onChange={(e) => setNewTarget(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs"
+                placeholder={DEFAULT_CONNECTOR_SERVICE}
               />
             </label>
             <label className="block text-xs text-text-primary-v4">
@@ -682,16 +662,6 @@ export default function TunnelsManagementPage() {
         </div>
       ) : null}
 
-      <ActionConfirmationModal
-        isOpen={gatewayOpen}
-        result={gatewayResult}
-        onClose={() => {
-          setGatewayOpen(false);
-          setPending(null);
-        }}
-        onConfirmTier1={confirmPending}
-        onVerifyTier2={async () => undefined}
-      />
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleTabs } from '@/components/console/Cons
 import { DeskCode, DeskField, DeskNotice, deskError, deskInput } from '@/components/console/DeskKit';
 import { connectorServiceUrl, parseConnectorService } from '@/lib/tunnel/inventory';
 import { ingressConfig, publicHostnameUrl, tunnelCnameTarget } from '@/lib/tunnel/ingressCopy';
-import { tunnelOpenPath } from '@/lib/tunnel/publicOrigin';
+import { browserTunnelUrl, tunnelOpenPath } from '@/lib/tunnel/publicOrigin';
 import { CONNECTOR_LOOPBACK, formatBytes, isPublicRoute, parsePublicHostname, type TunnelRoute } from '@/lib/tunnel/routes';
 
 function routeService(route: TunnelRoute, protocol: string): string {
@@ -82,6 +82,7 @@ export function TunnelDetail({
   const [form, setForm] = useState({ description: '', target, protocol, service: connectorServiceUrl(target, null, protocol === 'https' || protocol === 'tcp' || protocol === 'udp' ? protocol : 'http') });
   const [clientKey, setClientKey] = useState('');
   const [originCheck, setOriginCheck] = useState('');
+  const [deskOrigin, setDeskOrigin] = useState('');
   const routesDirty = useRef(false);
   const formDirty = useRef(false);
 
@@ -127,6 +128,10 @@ export function TunnelDetail({
       });
     }
   }, [id, apply, target, protocol]);
+
+  useEffect(() => {
+    setDeskOrigin(window.location.origin);
+  }, []);
 
   useEffect(() => {
     setData(null);
@@ -185,7 +190,8 @@ export function TunnelDetail({
   const publicRoutes = routes.filter((r) => isPublicRoute(r) || r.hostname !== undefined);
   const privateRoutes = routes.filter((r) => !isPublicRoute(r) && r.hostname === undefined);
   const cnameTarget = tunnelCnameTarget();
-  const configText = ingressConfig({ name, publicUrl: t.publicUrl || '', target, protocol, routes });
+  const shownPublicUrl = browserTunnelUrl(name, deskOrigin) || t.publicUrl || '';
+  const configText = ingressConfig({ name, publicUrl: shownPublicUrl, target, protocol, routes });
   const health = t.health || (t.paused ? 'Paused' : t.live.online ? 'Healthy' : t.lastSeenAt ? 'Down' : 'Inactive');
   const replicas = t.replicas || [];
 
@@ -221,7 +227,7 @@ export function TunnelDetail({
             {[
               ['Status', health],
               ['Replicas', String(t.live.replicas || replicas.length || (t.live.online ? 1 : 0))],
-              ['Public URL', t.publicUrl || '—'],
+              ['Public URL', shownPublicUrl || '—'],
               ['Host', t.connector.hostname || '—'],
               ['Platform', t.connector.platform || '—'],
               ['Connector version', t.connector.version || '—'],
@@ -238,7 +244,7 @@ export function TunnelDetail({
               </div>
             ))}
           </dl>
-          {t.publicUrl ? (
+          {shownPublicUrl ? (
             <div className="space-y-2">
               <div className="flex flex-wrap gap-2">
                 <a className="inline-flex" href={tunnelOpenPath(name)} target="_blank" rel="noreferrer">
@@ -254,7 +260,7 @@ export function TunnelDetail({
                     .catch(() => setOriginCheck('The public URL could not be reached from this browser.'));
                 }}>Check origin</ConsoleBtn>
               </div>
-              <DeskCode label="Public URL" value={t.publicUrl} />
+              <DeskCode label="Public URL" value={shownPublicUrl} />
               {originCheck ? <p className="text-xs text-text-secondary-v4">{originCheck}</p> : null}
             </div>
           ) : null}
@@ -309,14 +315,14 @@ export function TunnelDetail({
           </p>
           <div className="rounded-lg border border-hairline px-3 py-2 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-text-primary-v4">{t.publicUrl || 'public URL'} · catch-all /</span>
+              <span className="font-mono text-text-primary-v4">{shownPublicUrl || 'public URL'} · catch-all /</span>
               <span className="font-mono text-text-secondary-v4">{connectorServiceUrl(target)}</span>
             </div>
             <p className="mt-1 text-text-muted-v4">CNAME target for customer hostnames: {cnameTarget}</p>
           </div>
           {publicRoutes.map((r) => {
             const i = routes.findIndex((x) => x.name === r.name);
-            const liveUrl = r.hostname ? publicHostnameUrl(r.hostname, r.path || '/') : `${(t.publicUrl || '').replace(/\/$/, '')}${r.path || '/'}`;
+            const liveUrl = r.hostname ? publicHostnameUrl(r.hostname, r.path || '/') : `${(shownPublicUrl || '').replace(/\/$/, '')}${r.path || '/'}`;
             return (
               <div key={r.name || i} className="space-y-2 rounded-lg border border-hairline p-3">
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.3fr_1.2fr_0.8fr_auto] items-end">
@@ -460,7 +466,7 @@ export function TunnelDetail({
           tunnelId={id}
           name={name}
           token={token}
-          publicUrl={t.publicUrl || ''}
+          publicUrl={shownPublicUrl}
           online={t.live.online}
           paused={t.paused}
           target={target}

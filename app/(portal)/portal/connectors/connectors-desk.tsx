@@ -13,7 +13,9 @@ import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderS
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { useLeafGatewayConfirm, withGatewayOptions, type GatewayTokens } from '@/components/portal/leaves/LeafGatewayConfirm';
-import { DEFAULT_CONNECTOR_SERVICE, connectorServiceUrl } from '@/lib/tunnel/inventory';
+import { DEFAULT_CONNECTOR_SERVICE, connectorServiceUrl, parseConnectorService } from '@/lib/tunnel/inventory';
+import { browserTunnelUrl } from '@/lib/tunnel/publicOrigin';
+import { ConnectorSetup } from '@/components/console/ConnectorSetup';
 
 const DESK_WORKFLOW_ID = 'connectors';
 
@@ -56,11 +58,9 @@ type Backend = {
   detail: string;
 };
 
-function publishedUrl(url: string | undefined, backend: Backend): string {
-  if (!url) return '';
-  if (backend.relay || url.includes('/t/')) return url;
-  if (backend.dnsPublished) return url;
-  return '';
+function publishedUrl(name: string | undefined, url: string | undefined, origin = ''): string {
+  if (name) return browserTunnelUrl(name, origin) || url || '';
+  return url || '';
 }
 
 const HONESTY =
@@ -82,7 +82,11 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
   const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const [protocol, setProtocol] = useState('http');
+  const [target, setTarget] = useState(DEFAULT_CONNECTOR_SERVICE);
+  const [deskOrigin, setDeskOrigin] = useState('');
   const [revealed, setRevealed] = useState('');
+  const [createdId, setCreatedId] = useState('');
+  const [createdName, setCreatedName] = useState('');
   const gateway = useLeafGatewayConfirm({ onSettled: () => void load({ silent: true }) });
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
@@ -120,6 +124,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
   const { live } = useDeskSync({ path: '/portal/connectors', onRemoteChange: () => void load({ silent: true }) });
 
   useEffect(() => {
+    setDeskOrigin(window.location.origin);
     void load();
   }, [load]);
 
@@ -153,10 +158,16 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
     event?.preventDefault();
     setBusy(true);
     setNotice('');
+    if (!parseConnectorService(target)) {
+      setBusy(false);
+      setError('Enter a local URL such as http://localhost:8080.');
+      if (tokens) throw new Error('Enter a local URL such as http://localhost:8080.');
+      return;
+    }
     const res = await fetch('/api/cloud/tunnel', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(withGatewayOptions({ action: 'create_tunnel', name, protocol, target: DEFAULT_CONNECTOR_SERVICE }, tokens)),
+      body: JSON.stringify(withGatewayOptions({ action: 'create_tunnel', name, protocol, target: target.trim() }, tokens)),
     });
     const json = await res.json().catch(() => null);
     setBusy(false);
@@ -168,9 +179,13 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
       return;
     }
     const token = typeof json?.data?.token === 'string' ? json.data.token : '';
+    const created = json?.data?.tunnel && typeof json.data.tunnel === 'object' ? json.data.tunnel as { id?: string; name?: string } : {};
     setRevealed(token);
-    setNotice(token ? 'Copy the connector token now. It is not shown in full again. The connector appears here after the VaultHost agent checks in.' : 'Tunnel saved.');
+    setCreatedId(typeof created.id === 'string' ? created.id : '');
+    setCreatedName(typeof created.name === 'string' ? created.name : name);
+    setNotice(token ? 'Copy the connector command now. It is not shown in full again. The connector appears here after check-in.' : 'Tunnel saved.');
     setName('');
+    setTarget(DEFAULT_CONNECTOR_SERVICE);
     await load({ silent: true });
   }
 
@@ -254,6 +269,11 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
         <div className="rounded border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
           <p className="font-medium">Copy this token now</p>
           <code className="block break-all text-xs">{revealed}</code>
+          {createdId ? (
+            <div className="mt-3">
+              <ConnectorSetup mode="tunnel" unit={`vh-tunnel-${createdName || 'tunnel'}`.slice(0, 60)} env={{ VH_TUNNEL: createdId, VH_TOKEN: revealed }} />
+            </div>
+          ) : null}
           <ConsoleBtn className="mt-2" onClick={() => setRevealed('')}>Dismiss</ConsoleBtn>
         </div>
       ) : null}
@@ -266,6 +286,10 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
             <input className="w-full rounded border border-hairline bg-background px-3 py-2" value={name} onChange={(e) => setName(e.target.value)} placeholder="office-api" />
           </label>
           <label className="space-y-1 text-sm">
+            <span>Local URL</span>
+            <input className="w-full rounded border border-hairline bg-background px-3 py-2" value={target} onChange={(e) => setTarget(e.target.value)} placeholder={DEFAULT_CONNECTOR_SERVICE} />
+          </label>
+          <label className="space-y-1 text-sm">
             <span>Protocol</span>
             <select className="w-full rounded border border-hairline bg-background px-3 py-2" value={protocol} onChange={(e) => setProtocol(e.target.value)}>
               <option value="http">http</option>
@@ -274,7 +298,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
               <option value="udp">udp</option>
             </select>
           </label>
-          <p className="md:col-span-3 text-[11px] text-text-muted-v4">Name the tunnel, copy the token, then run the connector on the origin machine. Default service: {DEFAULT_CONNECTOR_SERVICE}.</p>
+          <p className="md:col-span-3 text-[11px] text-text-muted-v4">Name the tunnel and local URL, then run one connector command. Default service: {DEFAULT_CONNECTOR_SERVICE}.</p>
           <div className="md:col-span-3">
             <ConsoleBtn variant="primary" type="submit" disabled={busy || !name.trim()}>Create connector tunnel</ConsoleBtn>
           </div>
@@ -371,7 +395,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
                         <td>{row.health || named?.statusLabel || named?.status || 'recorded'}</td>
                         <td>{row.lastSeenAt || '—'}</td>
                         <td>{replica?.connectedAt || (row.live?.online ? 'online now' : 'checked in')}</td>
-                        <td className="font-mono text-xs">{publishedUrl(row.publicUrl || named?.publicUrl, backend) || connectorServiceUrl(row.target || named?.target || '')}</td>
+                        <td className="font-mono text-xs">{publishedUrl(row.name || named?.name, row.publicUrl || named?.publicUrl, deskOrigin) || connectorServiceUrl(row.target || named?.target || '')}</td>
                         <td>
                           <ConsoleBtn variant="danger" disabled={busy} onClick={() => void revoke(row.id)}>Revoke</ConsoleBtn>
                         </td>

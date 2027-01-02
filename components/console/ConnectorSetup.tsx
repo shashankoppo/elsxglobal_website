@@ -10,6 +10,7 @@ import {
   connectorConfigFile,
   connectorOsNote,
   connectorStatusCommand,
+  detectConnectorOs,
   serviceInstallCommands,
   type ConnectorOs,
 } from '@/lib/tunnel/connectorCommands';
@@ -25,7 +26,10 @@ export function ConnectorSetup({
 }) {
   const [os, setOs] = useState<ConnectorOs>('linux');
   const [origin, setOrigin] = useState('');
-  useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => {
+    setOrigin(window.location.origin);
+    setOs(detectConnectorOs(navigator.userAgent, navigator.platform));
+  }, []);
   if (!origin) return null;
   const canService = mode !== 'connect';
   return (

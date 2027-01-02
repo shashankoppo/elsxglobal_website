@@ -7,7 +7,7 @@ import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { ArrowRight, Lock, Key, Server, Shield } from 'lucide-react';
 import { ProductPricingSection } from '@/components/hosting/ProductPricingSection';
 import { CONTACT } from '@/lib/contact';
-import { DEFAULT_TUNNEL_BASE_DOMAIN, FRP_RELEASES_URL, TUNNEL_PORTAL_PATH } from '@/lib/tunnel/inventory';
+import { DEFAULT_TUNNEL_BASE_DOMAIN, TUNNEL_PORTAL_PATH } from '@/lib/tunnel/inventory';
 
 export default function VaultTunnelPage() {
   return (
@@ -31,8 +31,8 @@ export default function VaultTunnelPage() {
                 <div className="text-sm text-gray-400">Token shown at create</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-light text-white mb-2 v4-display">FRP</div>
-                <div className="text-sm text-gray-400">Only if ingress is configured</div>
+                <div className="text-3xl font-light text-white mb-2 v4-display">/t/name/</div>
+                <div className="text-sm text-gray-400">Public URL after check-in</div>
               </div>
               <div className="text-center">
                 <div className="text-3xl font-light text-white mb-2 v4-display">Portal</div>
@@ -88,7 +88,7 @@ export default function VaultTunnelPage() {
               <div>
                 <h2 className="text-3xl font-light mb-6 v4-display">Connector notes</h2>
                 <p className="text-gray-400 mb-6">
-                  The portal shows the install command for Linux, Linux user, macOS, Windows, FreeBSD, Docker, and Kubernetes. The connector is the VaultHost process served from this site. Optional FRP ingress can still publish a hostname when ops has configured it.
+                  The portal shows the install command for Linux, Linux user, macOS, Windows, FreeBSD, Docker, and Kubernetes. The connector is the VaultHost process served from this site. Public HTTP is served at /t/&lt;name&gt;/ after that connector checks in.
                 </p>
                 <ul className="list-disc list-inside text-gray-400 space-y-2 text-sm">
                   <li>Create the tunnel in the portal, then run the connector command on the origin machine.</li>
@@ -100,9 +100,9 @@ export default function VaultTunnelPage() {
                   <Link href={`${TUNNEL_PORTAL_PATH}/`} className="inline-flex items-center gap-2 text-sm text-signal">
                     Open the tunnel desk <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <a href={FRP_RELEASES_URL} className="inline-flex items-center gap-2 text-sm text-gray-300" rel="noreferrer" target="_blank">
-                    FRP releases
-                  </a>
+                  <Link href={`${TUNNEL_PORTAL_PATH}/install`} className="inline-flex items-center gap-2 text-sm text-gray-300">
+                    Install the connector
+                  </Link>
                 </div>
               </div>
               <PanelCard className="p-6 border border-white/10 bg-white/5">

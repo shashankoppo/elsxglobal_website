@@ -23,7 +23,6 @@ import {
   maskedToken,
   observedStatus,
   parseProxyNames,
-  publicHostname,
   publicTunnelUrl,
   sanitizeProtocol,
   sanitizeSubdomain,
@@ -212,17 +211,15 @@ function mapTunnel(row: TunnelRow, probe: IngressProbe): Tunnel {
     protocol,
     subdomain,
     hostname:
-      !probe.configured && protocol !== 'tcp' && protocol !== 'udp'
-        ? relayPublicUrl(publicName).replace(/^https?:\/\//, '').replace(/\/$/, '')
-        : protocol === 'tcp' || protocol === 'udp'
-          ? publicTunnelUrl(protocol, subdomain, tunnelBaseDomain(), row.remote_port)
-          : publicHostname(subdomain),
+      protocol === 'tcp' || protocol === 'udp'
+        ? publicTunnelUrl(protocol, subdomain, tunnelBaseDomain(), row.remote_port)
+        : relayPublicUrl(publicName).replace(/^https?:\/\//, '').replace(/\/$/, ''),
     target: parsed?.target || row.target || '',
     localPort: parsed?.localPort || row.local_port || null,
     publicUrl:
-      !probe.configured && protocol !== 'tcp' && protocol !== 'udp'
-        ? relayPublicUrl(publicName)
-        : publicTunnelUrl(protocol, subdomain, tunnelBaseDomain(), row.remote_port),
+      protocol === 'tcp' || protocol === 'udp'
+        ? publicTunnelUrl(protocol, subdomain, tunnelBaseDomain(), row.remote_port)
+        : relayPublicUrl(publicName),
     tokenPrefix: row.token_prefix || null,
     tokenMasked: maskedToken(row.token_prefix),
     tokenHashed: Boolean(row.token_hash),
@@ -493,9 +490,9 @@ export async function POST(req: NextRequest) {
 
       const token = generateTunnelToken();
       const publicUrl =
-        !probe.configured && protocol !== 'tcp' && protocol !== 'udp'
-          ? relayPublicUrl(name)
-          : publicTunnelUrl(protocol, subdomain);
+        protocol === 'tcp' || protocol === 'udp'
+          ? publicTunnelUrl(protocol, subdomain)
+          : relayPublicUrl(name);
       const { data: inserted, error: insertError } = await supabase
         .from('cloud_tunnels')
         .insert({
@@ -622,7 +619,7 @@ async function revokeTunnel(
 ) {
   const { data: owned, error } = await ownedTunnel(supabase, ownerIds, tunnelKey);
   if (error) return err('PERSIST_FAILED', 'The tunnel could not be read.', { status: 503 });
-  if (!owned) return err('NOT_FOUND', 'Tunnel not found.', { status: 404 });
+  if (!owned) return ok({ status: 'executed', message: 'Tunnel already revoked.' });
   const blockedOp = await refuseUnlessCloudOperator(supabase, userId, String(owned.user_id || userId));
   if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
   const tunnelOwnerId = String(owned.user_id || userId);

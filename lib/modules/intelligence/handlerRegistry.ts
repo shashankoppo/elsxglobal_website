@@ -229,7 +229,17 @@ registerIntentHandler('network', 'update', routePersists);
 registerIntentHandler('network', 'delete', routePersists);
 registerIntentHandler('network', 'create_tunnel', routePersists);
 registerIntentHandler('network', 'rotate_token', routePersists);
-registerIntentHandler('network', 'delete_tunnel', routePersists);
+registerIntentHandler('network', 'delete_tunnel', async (intent) => {
+  const tunnelId = String((intent.parameters as { tunnelId?: string } | undefined)?.tunnelId || '');
+  if (!tunnelId) return routePersists(intent);
+  if (!canPersistComputeDeletes()) return routePersists(intent);
+  const { persistTunnelRevoke } = await import('@/lib/tunnel/archive');
+  const result = await persistTunnelRevoke(tunnelId, intent.actor.id);
+  if (!result.persisted) {
+    throw new DomainError('unavailable', 'The tunnel revoke did not complete.', 502);
+  }
+  return { ...result, executeInRoute: true };
+});
 registerIntentHandler('compute', 'create', routePersists);
 registerIntentHandler('compute', 'update', routePersists);
 registerIntentHandler('compute', 'deploy', routePersists);

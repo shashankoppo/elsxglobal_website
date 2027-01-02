@@ -4,6 +4,14 @@ export const CONNECTOR_PATH = '/connectors/vh-connect.mjs';
 
 export type ConnectorOs = 'linux' | 'linuxuser' | 'macos' | 'windows' | 'freebsd' | 'docker' | 'kubernetes';
 
+export function detectConnectorOs(userAgent = '', platform = ''): ConnectorOs {
+  const haystack = `${userAgent} ${platform}`.toLowerCase();
+  if (haystack.includes('win')) return 'windows';
+  if (haystack.includes('mac')) return 'macos';
+  if (haystack.includes('freebsd')) return 'freebsd';
+  return 'linux';
+}
+
 export const CONNECTOR_OS_LABELS: Record<ConnectorOs, string> = {
   linux: 'Linux',
   linuxuser: 'Linux user',

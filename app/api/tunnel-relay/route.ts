@@ -26,16 +26,31 @@ const g = globalThis as unknown as { __vhTunnelCache?: Map<string, { at: number;
 const cache = (g.__vhTunnelCache ||= new Map());
 const flushed = (g.__vhTunnelFlush ||= new Map());
 
+const TUNNEL_RELAY_SELECT =
+  'id, user_id, name, protocol, target, local_port, token_hash, client_hash, routes, paused, access_app_id';
+
+function rememberTunnel(id: string, row: TunnelRow | null) {
+  if (cache.size > 2000) cache.clear();
+  cache.set(id, { at: Date.now(), row });
+}
+
 async function loadTunnel(id: string): Promise<TunnelRow | null> {
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < 5_000) return hit.row;
   const row = await one<TunnelRow>(
-    `SELECT id, user_id, name, protocol, target, local_port, token_hash, client_hash, routes, paused, access_app_id
-     FROM public.cloud_tunnels WHERE id = $1`,
+    `SELECT ${TUNNEL_RELAY_SELECT} FROM public.cloud_tunnels WHERE id = $1`,
     [id],
   );
-  if (cache.size > 2000) cache.clear();
-  cache.set(id, { at: Date.now(), row });
+  rememberTunnel(id, row);
+  return row;
+}
+
+async function loadTunnelByTokenHash(tokenHash: string): Promise<TunnelRow | null> {
+  const row = await one<TunnelRow>(
+    `SELECT ${TUNNEL_RELAY_SELECT} FROM public.cloud_tunnels WHERE token_hash = $1`,
+    [tokenHash],
+  );
+  if (row) rememberTunnel(row.id, row);
   return row;
 }
 
@@ -74,7 +89,8 @@ export async function POST(request: Request) {
   const tunnelId = request.headers.get('x-vh-tunnel') || '';
   const peer = request.headers.get('x-vh-peer') || '';
   const side = request.headers.get('x-vh-side');
-  if (!/^[0-9a-f-]{36}$/i.test(tunnelId) || !/^[A-Za-z0-9_-]{16,64}$/.test(peer) || (side !== 'origin' && side !== 'client')) {
+  const originTokenOnly = side === 'origin' && !tunnelId;
+  if ((!originTokenOnly && !/^[0-9a-f-]{36}$/i.test(tunnelId)) || !/^[A-Za-z0-9_-]{16,64}$/.test(peer) || (side !== 'origin' && side !== 'client')) {
     return err('BAD_REQUEST', 'Invalid connector request.', { status: 400 });
   }
   if (Number(request.headers.get('content-length') || 0) > 2_000_000) return err('TOO_LARGE', 'Connector batch is too large.', { status: 413 });
@@ -82,20 +98,21 @@ export async function POST(request: Request) {
   const op = String(body.op || '');
 
   try {
-    const t = await loadTunnel(tunnelId);
     const deny = () => {
       const limited = consumeRateLimit(`relay-bad:${ip}`, { limit: 30, windowMs: 60_000 });
       return err('UNAUTHORIZED', 'This connector is not authorized.', { status: limited.ok ? 401 : 429 });
     };
-    if (!t) return deny();
-
+    let t = tunnelId ? await loadTunnel(tunnelId) : null;
     if (side === 'origin') {
       const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+      if (!t && originTokenOnly && token) t = await loadTunnelByTokenHash(hashSecret(token));
+      if (!t) return deny();
       if (!token || !t.token_hash || !sameSecret(hashSecret(token), t.token_hash)) return deny();
       const info = (body.info || {}) as Record<string, unknown>;
       const originInfo = { version: str(info.version, 20), hostname: str(info.hostname), platform: str(info.platform, 20), ip };
       if (op === 'probe') {
         return ok({
+          id: t.id,
           name: t.name,
           routes: routesFor(t),
           online: originOnline(t.id),
@@ -123,11 +140,13 @@ export async function POST(request: Request) {
         return ok({});
       }
       const routes = routesFor(t);
-      if (op === 'hello') return ok({ name: t.name, protocol: t.protocol, routes });
+      if (op === 'hello') return ok({ id: t.id, name: t.name, protocol: t.protocol, routes });
       const frames = await receive(t.id, 'origin', peer);
       if (!frames) return err('RESET', 'Reconnect this connector replica.', { status: 409 });
       return ok({ frames, routes });
     }
+
+    if (!t) return deny();
 
     let actor = 'client key';
     if (t.access_app_id) {

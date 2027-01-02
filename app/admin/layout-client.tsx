@@ -527,6 +527,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   };
 
   const togglePlanActive = async (planId: string, current: boolean) => {
+    if (!confirm(`${current ? 'Deactivate' : 'Activate'} this plan? Checkout and catalog listings follow this flag.`)) return;
     setActionLoading(planId);
     const plan = plans.find((p) => String(p.id) === planId);
     const res = await adminFetch('save-plan', {
@@ -552,6 +553,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   };
 
   const toggleAddonActive = async (addonId: string, current: boolean) => {
+    if (!confirm(`${current ? 'Deactivate' : 'Activate'} this addon?`)) return;
     setActionLoading(addonId);
     const addon = addons.find((a) => String(a.id) === addonId);
     const res = await adminFetch('save-addon', {

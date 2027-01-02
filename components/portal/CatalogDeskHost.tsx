@@ -2,6 +2,7 @@
 
 import { CatalogDesk } from '@/components/portal/CatalogDesk';
 import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { AbuseMitigationsConsole } from '@/components/portal/desks/abuse-mitigationsConsole';
 import { AbuseNotificationsConsole } from '@/components/portal/desks/abuse-notificationsConsole';
 import { AbuseReportsConsole } from '@/components/portal/desks/abuse-reportsConsole';
@@ -156,12 +157,20 @@ const CONSOLES: Record<string, (props: ConsoleProps) => JSX.Element> = {
   'ent-config': EntConfigConsole,
 };
 
+const INVENTORY_SKU_NOTE =
+  'This catalog desk has no dedicated plan SKU. Saved rows stay inventory. Writes need a paid cloud plan on the account.';
+
 export function CatalogDeskHost({ id, leaf }: { id: string; leaf?: string }) {
   const Console = CONSOLES[id];
+  const inventoryOnly = !catalogServiceById(id)?.existingDesk;
+  const note = inventoryOnly ? (
+    <p className="text-xs text-text-muted-v4">{INVENTORY_SKU_NOTE}</p>
+  ) : null;
   if (!Console) {
     return (
       <div className="space-y-4">
         <DeskWorkflow deskId={id} leaf={leaf} />
+        {note}
         <CatalogDesk id={id} leaf={leaf} />
       </div>
     );
@@ -169,6 +178,7 @@ export function CatalogDeskHost({ id, leaf }: { id: string; leaf?: string }) {
   return (
     <div className="space-y-4">
       <DeskWorkflow deskId={id} leaf={leaf} />
+      {note}
       <Console leaf={leaf} />
     </div>
   );

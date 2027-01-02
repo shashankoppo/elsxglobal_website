@@ -515,7 +515,7 @@ export async function DELETE(req: NextRequest) {
     const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
     const { data: owned, error: nsError } = await ownedNamespace(supabase, ownerIds, namespaceId);
     if (nsError) return err('PERSIST_FAILED', 'The namespace could not be read.', { status: 503 });
-    if (!owned) return err('NOT_FOUND', 'Namespace not found.', { status: 404 });
+    if (!owned) return ok({ status: 'executed', message: 'Namespace already deleted.' });
     const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(owned.user_id || user.id));
     if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
     const nsOwnerId = String(owned.user_id || user.id);

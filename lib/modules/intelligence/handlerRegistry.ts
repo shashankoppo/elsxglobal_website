@@ -221,12 +221,25 @@ async function persistComputeDelete(intent: ActionIntent) {
     return { ...ack, persisted: true, resourceId: data.id };
   }
 
-  return ack;
+  const { persistCloudResourceDelete } = await import('@/lib/cloud/persistDeletes');
+  return persistCloudResourceDelete(intent);
+}
+
+async function persistGitAutomationIntent(intent: ActionIntent) {
+  const { persistGitAutomation } = await import('@/lib/cloud/persistGitAutomation');
+  return persistGitAutomation(intent);
+}
+
+async function persistApprovedDelete(intent: ActionIntent) {
+  const ack = await routePersists(intent);
+  if (!canPersistComputeDeletes()) return ack;
+  const { persistCloudResourceDelete } = await import('@/lib/cloud/persistDeletes');
+  return persistCloudResourceDelete(intent);
 }
 
 registerIntentHandler('network', 'create', routePersists);
 registerIntentHandler('network', 'update', routePersists);
-registerIntentHandler('network', 'delete', routePersists);
+registerIntentHandler('network', 'delete', persistApprovedDelete);
 registerIntentHandler('network', 'create_tunnel', routePersists);
 registerIntentHandler('network', 'rotate_token', routePersists);
 registerIntentHandler('network', 'delete_tunnel', async (intent) => {
@@ -278,6 +291,21 @@ registerIntentHandler('dns', 'delete_record', async () => {
 registerIntentHandler('dns', 'purge_zone', async () => {
   throw new DomainError('forbidden', 'DNS zone archive stays on /api/cloud/dns after staff approval.', 403);
 });
+registerIntentHandler('storage', 'create', routePersists);
+registerIntentHandler('storage', 'create_bucket', routePersists);
+registerIntentHandler('storage', 'create_repository', persistGitAutomationIntent);
+registerIntentHandler('storage', 'create_organization', persistGitAutomationIntent);
+registerIntentHandler('storage', 'update', routePersists);
+registerIntentHandler('storage', 'insert', routePersists);
+registerIntentHandler('storage', 'delete', persistApprovedDelete);
+registerIntentHandler('storage', 'delete_bucket', persistApprovedDelete);
+registerIntentHandler('compute', 'create_workflow', persistGitAutomationIntent);
+registerIntentHandler('compute', 'activate', persistGitAutomationIntent);
+registerIntentHandler('compute', 'deactivate', persistGitAutomationIntent);
+registerIntentHandler('database', 'create', routePersists);
+registerIntentHandler('database', 'update', routePersists);
+registerIntentHandler('database', 'delete', persistApprovedDelete);
+registerIntentHandler('database', 'delete_database', persistApprovedDelete);
 
 /** AI gateway chat — AG audits; LiteLLM runs in /api/cloud/ai-gateway after executed. */
 async function aiGatewayPassthrough(intent: ActionIntent) {
@@ -316,6 +344,17 @@ async function ensureAssistantWriteHandlers(): Promise<void> {
 export async function dispatchRegisteredHandler(intent: ActionIntent): Promise<unknown> {
   await ensureMcpReadHandlers();
   await ensureAssistantWriteHandlers();
+  registerIntentHandler('storage', 'create', routePersists);
+  registerIntentHandler('storage', 'create_bucket', routePersists);
+  registerIntentHandler('storage', 'update', routePersists);
+  registerIntentHandler('storage', 'insert', routePersists);
+  registerIntentHandler('storage', 'delete', persistApprovedDelete);
+  registerIntentHandler('storage', 'delete_bucket', persistApprovedDelete);
+  registerIntentHandler('storage', 'create_repository', persistGitAutomationIntent);
+  registerIntentHandler('storage', 'create_organization', persistGitAutomationIntent);
+  registerIntentHandler('compute', 'create_workflow', persistGitAutomationIntent);
+  registerIntentHandler('compute', 'activate', persistGitAutomationIntent);
+  registerIntentHandler('compute', 'deactivate', persistGitAutomationIntent);
   const handler = handlers.get(keyFor(intent));
   if (handler) return handler(intent);
 

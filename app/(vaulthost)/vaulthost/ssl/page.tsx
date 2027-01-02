@@ -75,16 +75,16 @@ export default function SslPage() {
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
-            href="/portal/service/"
+            href="/vaulthost/checkout/?plan=ssl-dv-starter&billing=annual"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
           >
-            Open your services <ArrowRight className="h-4 w-4" />
+            Buy ssl-dv-starter <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
-            href="/portal/support/"
+            href="/portal/service/"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
           >
-            Ask staff to issue
+            Request on a paid service
           </Link>
         </div>
       </PageHeroV4>

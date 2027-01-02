@@ -120,6 +120,7 @@ const DESK_LEAVES: Record<string, LeafDef[]> = {
   ],
   dns: [
     { id: 'overview', label: 'Overview', action: 'list' },
+    { id: 'zones', label: 'Zones', action: 'list' },
     { id: 'records', label: 'Records', action: 'list' },
     { id: 'dnssec', label: 'DNSSEC', action: 'settings' },
     { id: 'events', label: 'Events', action: 'logs' },

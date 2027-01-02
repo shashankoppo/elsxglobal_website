@@ -62,5 +62,12 @@ describe('customer portal entitlements', () => {
     expect(appIdForPortalPath('/portal/partners')).toBeNull();
     expect(appIdForPortalPath('/portal/partners/ops')).toBe('partners');
     expect(appIdForPortalPath('/portal/service')).toBeNull();
+    expect(appIdForPortalPath('/portal/desk/waf')).toBe('waf');
+    expect(appIdForPortalPath('/portal/desk/waf/rules')).toBe('waf');
+    expect(appIdForPortalPath('/portal/desk/durable-objects')).toBe('cloud');
+    expect(appIdForPortalPath('/portal/zero-trust')).toBe('tunnel');
+    expect(appIdForPortalPath('/portal/desk/gateway')).toBe('tunnel');
+    expect(appIdForPortalPath('/portal/cloud/git')).toBe('pages');
+    expect(appIdForPortalPath('/portal/cloud/automation')).toBe('cloud');
   });
 });

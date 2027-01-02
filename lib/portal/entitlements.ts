@@ -205,6 +205,24 @@ export function openPaidDesks(platformEnabled: Iterable<string>, entitled: Set<s
   return allowed
 }
 
+const DESK_PATH_APP_IDS: Record<string, string> = {
+  database: 'database',
+  storage: 'storage',
+  dns: 'dns',
+  workers: 'workers',
+  tunnels: 'tunnel',
+  tunnel: 'tunnel',
+  containers: 'containers',
+  pages: 'pages',
+  kv: 'kv',
+  queues: 'queues',
+  cdn: 'cdn',
+  waf: 'waf',
+  onion: 'onion',
+  ai: 'ai',
+  gateway: 'tunnel',
+}
+
 export function appIdForPortalPath(pathname: string): string | null {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (path.startsWith('/portal/cloud/database')) return 'database'
@@ -214,6 +232,8 @@ export function appIdForPortalPath(pathname: string): string | null {
   if (path.startsWith('/portal/cloud/tunnels')) return 'tunnel'
   if (path.startsWith('/portal/cloud/containers')) return 'containers'
   if (path.startsWith('/portal/cloud/pages')) return 'pages'
+  if (path.startsWith('/portal/cloud/git')) return 'pages'
+  if (path.startsWith('/portal/cloud/automation')) return 'cloud'
   if (path.startsWith('/portal/cloud/kv')) return 'kv'
   if (path.startsWith('/portal/cloud/queues')) return 'queues'
   if (path.startsWith('/portal/cloud/cdn')) return 'cdn'
@@ -221,6 +241,11 @@ export function appIdForPortalPath(pathname: string): string | null {
   if (path.startsWith('/portal/cloud/onion')) return 'onion'
   if (path.startsWith('/portal/cloud/ai')) return 'ai'
   if (path.startsWith('/portal/cloud')) return 'cloud'
+  if (path.startsWith('/portal/zero-trust') || path.startsWith('/portal/app-access')) return 'tunnel'
+  if (path.startsWith('/portal/desk/')) {
+    const deskId = path.slice('/portal/desk/'.length).split('/')[0] || ''
+    return DESK_PATH_APP_IDS[deskId] || 'cloud'
+  }
   if (path.startsWith('/portal/analytics')) return 'analytics'
   if (path.startsWith('/portal/vdr')) return 'vdr'
   if (path.startsWith('/portal/deal-room') || path.startsWith('/portal/data-room')) return 'deal_room'

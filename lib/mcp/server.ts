@@ -507,6 +507,19 @@ export async function handleMcpToolCall(
     ],
   });
 
+  const output = (executionResult.executionOutput || {}) as { executeInRoute?: boolean; persisted?: boolean };
+  if (
+    executionResult.status === 'executed' &&
+    output.executeInRoute &&
+    output.persisted !== true &&
+    !/^(get|list|describe|read|query|get_records|get_status)$/i.test(actionVerb)
+  ) {
+    return {
+      error: 'This mutation persists on the product HTTP desk. The gateway recorded the intent and did not write the resource.',
+      result: { ...executionResult, status: 'rejected', message: 'Desk HTTP route required to persist this mutation.' },
+    };
+  }
+
   return { result: executionResult };
 }
 

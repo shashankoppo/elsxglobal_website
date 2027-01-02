@@ -13,6 +13,7 @@ type ZoneRow = {
   nameservers?: string[] | null;
   query_count_24h?: number | null;
   query_counter?: number | null;
+  sync_status?: string | null;
 };
 
 function sameNameservers(live: string[], assigned: string[]): boolean {
@@ -31,7 +32,7 @@ export async function runDnsCollect(): Promise<{
   const admin = getServiceRoleClient();
   const { data } = await admin
     .from('cloud_dns_zones')
-    .select('id, tenant_id, domain, status, nameservers, query_count_24h, query_counter')
+    .select('id, tenant_id, domain, status, nameservers, query_count_24h, query_counter, sync_status')
     .in('status', ['pending_delegation', 'active', 'degraded'])
     .limit(500);
   const zones = (data || []) as ZoneRow[];
@@ -100,6 +101,8 @@ export async function runDnsCollect(): Promise<{
     } else if (configured && !healthy) {
       syncStatus = 'publish_failed';
       syncError = 'adapter_unreachable';
+    } else if (String(zone.sync_status || '') === 'inventory') {
+      syncStatus = 'inventory';
     }
 
     await admin

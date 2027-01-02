@@ -23,7 +23,7 @@ const FAMILIES: PricingFamily[] = [
     label: 'Cloud services',
     href: '/vaulthost/cloud/',
     note: 'Databases, storage, DNS, containers, AI, and other cloud services managed from your portal.',
-    categories: ['managed_db', 'containers', 'object_storage', 'edge_compute', 'pages', 'dns', 'kv_store', 'queues', 'analytics', 'tunnels', 'ai_services', 'cdn', 'waf', 'marketplace', 'privacy'],
+    categories: ['managed_db', 'containers', 'object_storage', 'edge_compute', 'pages', 'dns', 'kv_store', 'queues', 'analytics', 'tunnels', 'ai_services', 'cdn', 'waf', 'marketplace', 'privacy', 'ssl', 'ddos', 'static_ip'],
   },
   { id: 'reseller', label: 'Reseller', href: '/vaulthost/reseller/', note: 'Reseller hosting with a staff-issued white-label brand kit.', categories: ['reseller'] },
   { id: 'backup', label: 'Backup', href: '/vaulthost/addons/backups/', note: 'Backup add-ons fulfilled by staff after purchase.', categories: ['backup'] },
@@ -39,7 +39,7 @@ const CHECKOUT_STEPS = [
 ];
 
 function publicFeatures(features: string[]): string[] {
-  return planFeatureLabels(features.filter((feature) => !/ddos/i.test(feature)));
+  return planFeatureLabels(features);
 }
 
 function catalogPlans(): PricingPlanRow[] {

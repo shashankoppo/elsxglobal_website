@@ -52,7 +52,7 @@ export function WafLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
   const payload = dataOf(state.payload);
   const policies = asList(payload.policies);
   const rules = asList(payload.rules);
-  const gateway = useLeafGatewayConfirm();
+  const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [createName, setCreateName] = useState('');

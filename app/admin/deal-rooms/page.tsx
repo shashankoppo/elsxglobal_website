@@ -56,6 +56,7 @@ export default function AdminDealRoomsPage() {
   }
 
   async function setStatus(roomId: string, status: string) {
+    if (!window.confirm(`Move this deal room to ${status}?`)) return;
     setBusy(`st:${roomId}`);
     setMsg('');
     const res = await adminFetch('update-deal-room-status', { roomId, status });

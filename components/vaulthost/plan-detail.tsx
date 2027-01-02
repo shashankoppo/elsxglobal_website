@@ -33,7 +33,7 @@ export function PlanDetail({ plan, service }: { plan: PlanDefinition; service: S
         aside={paid ? (
           <PlanConfigurator
             title={`vaulthost / ${plan.id}`}
-            plans={[{ id: plan.id, name: plan.name, monthlyPaise: plan.price_monthly_paise, annualPaise: plan.price_annual_paise || plan.price_monthly_paise, features, summary: planSummary(plan), cycles: plan.available_billing_cycles?.filter((cycle): cycle is 'monthly' | 'annual' => cycle === 'monthly' || cycle === 'annual'), yearly: plan.category === 'ssl' }]}
+            plans={[{ id: plan.id, name: plan.name, monthlyPaise: plan.price_monthly_paise, annualPaise: plan.price_annual_paise || plan.price_monthly_paise, features, summary: planSummary(plan), cycles: plan.available_billing_cycles?.filter((cycle): cycle is 'monthly' | 'annual' => cycle === 'monthly' || cycle === 'annual') }]}
           />
         ) : undefined}
       >
@@ -67,7 +67,7 @@ export function PlanDetail({ plan, service }: { plan: PlanDefinition; service: S
               <Link key={item.id} href={`/vaulthost/plans/${item.id}/`} className="vh-card vh-card-hover group flex flex-col p-5">
                 <h3 className="font-semibold group-hover:text-signal">{item.name}</h3>
                 <p className="mt-1.5 flex-1 text-sm text-text-secondary-v4">{planSummary(item)}</p>
-                <p className="mt-4 flex items-center justify-between text-sm font-semibold">{item.price_monthly_paise > 0 ? `${formatPaise(item.price_monthly_paise)}/${item.category === 'ssl' ? 'yr' : 'mo'}` : 'Quoted'} <ArrowRight className="h-4 w-4 text-signal" aria-hidden /></p>
+                <p className="mt-4 flex items-center justify-between text-sm font-semibold">{item.price_monthly_paise > 0 ? `${formatPaise(item.price_monthly_paise)}/mo` : 'Quoted'} <ArrowRight className="h-4 w-4 text-signal" aria-hidden /></p>
               </Link>
             ))}
           </div>

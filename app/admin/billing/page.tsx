@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { PanelCard } from '@/components/ui/panel-card';
 import { adminFetch } from '../components/admin-fetch';
+import { useAdmin } from '../layout-client';
 import { AdminUserPicker } from '../components/AdminUserPicker';
 import { summarizeAdminBillingTax } from '@/lib/billing/adminBillingTaxSummary';
 import { subscriptionDisplayPaise } from '@/lib/billing/subscriptionAmount';
@@ -102,6 +103,10 @@ export interface RenewalItem {
 const BILLING_TABS: BillingTab[] = ['overview', 'subscriptions', 'credits', 'resellers', 'tax'];
 
 export default function AdminBillingPage() {
+  const adminCtx = useAdmin();
+  const permissions: string[] = adminCtx?.admin?.permissions || [];
+  const canInvoice = permissions.includes('admin.invoices.write') || adminCtx?.admin?.role === 'master';
+  const canDiagnostics = permissions.includes('admin.diagnostics') || adminCtx?.admin?.role === 'master';
   const [activeTab, setActiveTab] = useState<BillingTab>('overview');
   const [isLoading, setIsLoading] = useState(false);
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
@@ -1029,8 +1034,10 @@ export default function AdminBillingPage() {
                 <Download className="w-3.5 h-3.5" />
                 Export CSV
               </button>
+              {canDiagnostics ? (
               <button
                 onClick={async () => {
+                  if (!window.confirm('Send renewal reminders for due subscriptions?')) return;
                   const res = await adminFetch('run-renewal-reminders', {});
                   const json = await res.json().catch(() => ({}));
                   if (res.ok) {
@@ -1046,8 +1053,11 @@ export default function AdminBillingPage() {
                 <Send className="w-3.5 h-3.5" />
                 Send Reminders
               </button>
+              ) : null}
+              {canInvoice ? (
               <button
                 onClick={async () => {
+                  if (!window.confirm('Expire subscriptions whose term has ended?')) return;
                   const res = await adminFetch('expire-due-subscriptions', {});
                   const json = await res.json().catch(() => ({}));
                   if (res.ok) {
@@ -1063,6 +1073,7 @@ export default function AdminBillingPage() {
               >
                 Expire ended terms
               </button>
+              ) : null}
               <button
                 onClick={() => setOfferOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-ink-surface border border-hairline hover:border-hairline-2 text-xs font-medium text-text-primary-v4 transition-colors"

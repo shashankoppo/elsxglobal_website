@@ -118,6 +118,22 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await processActionIntent(intent, options);
+    const output = (result.executionOutput || {}) as { executeInRoute?: boolean; persisted?: boolean };
+    if (
+      result.status === 'executed' &&
+      output.executeInRoute &&
+      output.persisted !== true &&
+      !/^(get|list|describe|read|query|get_records|get_status)$/i.test(String(intent.actionVerb || ''))
+    ) {
+      return NextResponse.json(
+        {
+          ...result,
+          status: 'rejected',
+          message: 'This mutation persists on the product HTTP desk. Call that desk route so the row is written.',
+        },
+        { status: 409 },
+      );
+    }
 
     let httpStatus = 200;
     if (result.status === 'require_confirmation') httpStatus = 202;

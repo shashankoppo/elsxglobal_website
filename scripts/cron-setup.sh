@@ -85,6 +85,9 @@ CRON_CONTENT="# ================================================================
 # Orchestration drain every 5 minutes (reclaim stuck running jobs)
 */5 * * * * ORCHESTRATION_DRAIN_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/orchestration-drain.mjs >> $LOG_DIR/orchestration-drain.log 2>&1
 
+# Event bus drain every 5 minutes (retry failed deliveries)
+*/5 * * * * BUS_DRAIN_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/bus-drain.mjs >> $LOG_DIR/bus-drain.log 2>&1
+
 # Daily usage → supplemental invoice at 06:45 UTC (flip usage_records.invoiced)
 45 6 * * * USAGE_INVOICE_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/usage-invoice.mjs >> $LOG_DIR/usage-invoice.log 2>&1
 
@@ -106,11 +109,13 @@ info "  • Health monitor + auto-heal every 5 minutes → $LOG_DIR/health.log"
 info "  • Ecosystem monitors every 5 minutes → $LOG_DIR/ecosystem-collect.log"
 info "  • Hourly meter collectors (storage/tunnel) → $LOG_DIR/meter-collect.log"
 info "  • Hourly VaultDNS collect (delegation, reconcile, meter) → $LOG_DIR/dns-collect.log"
+info "  • Worker cron triggers every minute → $LOG_DIR/worker-cron-collect.log"
 info "  • Domain registrar sync every 2 hours → $LOG_DIR/domain-sync.log"
 info "  • Daily renewal notification collector (06:15 UTC) → $LOG_DIR/notification-collect.log"
 info "  • Portal alert evaluation every 15 minutes → $LOG_DIR/alert-collect.log"
 info "  • Mail outbox drain every 5 minutes → $LOG_DIR/mail-drain.log"
 info "  • Orchestration drain every 5 minutes → $LOG_DIR/orchestration-drain.log"
+info "  • Event bus drain every 5 minutes → $LOG_DIR/bus-drain.log"
 info "  • Daily usage invoice job (06:45 UTC) → $LOG_DIR/usage-invoice.log"
 info "  • Weekly safe Docker image & build-cache cleanup (Sundays 3:00 AM UTC)"
 info "  • Monthly log rotation on 1st of each month"

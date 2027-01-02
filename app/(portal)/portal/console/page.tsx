@@ -79,6 +79,13 @@ export default function OperationsConsolePage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (tabParam === 'records' || tabParam === 'inventory') setTab('inventory');
+    else if (tabParam === 'events' || tabParam === 'activity') setTab('activity');
+    else if (tabParam === 'settings' || tabParam === 'desks') setTab('desks');
+    else if (tabParam === 'access') setTab('access');
+  }, [tabParam]);
+
   const resources = useMemo(() => payload?.resources || [], [payload]);
   const groups = useMemo(() => ['All', ...Array.from(new Set(resources.map((row) => row.group)))], [resources]);
   const visible = useMemo(() => {

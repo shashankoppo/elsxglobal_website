@@ -239,12 +239,12 @@ export function renderMail(
     }
     case 'org_invite': {
       const subject = payload.subject || 'Organization invite'
-      const text = `${subject}\n\n${payload.message || ''}\n${payload.href || `${siteUrl()}/portal/organization`}`
+      const text = `${subject}\n\n${payload.message || ''}\n${payload.href || `${siteUrl()}/org-invite`}`
       const html = layout(
         subject,
         `<h1 style="margin:0 0 12px;font-size:22px;">Organization invite</h1>
          <p style="margin:0;color:#c5d2e8;line-height:1.55;white-space:pre-wrap;">${escapeHtml(payload.message || 'You were added to an agency organization.')}</p>
-         ${cta(payload.href || `${siteUrl()}/portal/organization`, 'Open organization')}`
+         ${cta(payload.href || `${siteUrl()}/org-invite`, 'Open organization invite')}`
       )
       return { subject, html, text }
     }

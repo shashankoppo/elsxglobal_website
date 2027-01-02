@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, areaClass, inputClass } from '@/components/portal/leaves/LeafShell';
-import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
+import { asList, dataOf, getJson, matchesQuery, mutationError, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
@@ -99,7 +99,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => createProject(next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The project is waiting for confirmation on this leaf.';
+      const message = mutationError(result, 'The project is waiting for confirmation on this leaf.', 'Purchase the Pages plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -130,7 +130,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => updateProject(next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The settings change is waiting for confirmation on this leaf.';
+      const message = mutationError(result, 'The settings change is waiting for confirmation on this leaf.', 'Purchase the Pages plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -157,7 +157,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => deploy(next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The deploy is waiting for step-up on this leaf.';
+      const message = mutationError(result, 'The deploy is waiting for step-up on this leaf.', 'Purchase the Pages plan before deploying.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -206,7 +206,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => publishFiles(next, payloadFiles))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The file publish is waiting for step-up on this leaf.';
+      const message = mutationError(result, 'The file publish is waiting for step-up on this leaf.', 'Purchase the Pages plan before publishing files.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -220,6 +220,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
 
   async function remove(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!selected) return;
+    if (!tokens && !window.confirm('Delete this Pages project?')) return;
     state.setBusy(true);
     const result = await sendJson(
       `/api/cloud/pages?id=${encodeURIComponent(text(selected.id))}`,
@@ -229,7 +230,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => remove(next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The delete is waiting for staff approval on this leaf.';
+      const message = mutationError(result, 'The delete is waiting for staff approval on this leaf.', 'Purchase the Pages plan before deleting a project.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -259,7 +260,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => saveFunction(next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The function save is waiting for confirmation on this leaf.';
+      const message = mutationError(result, 'The function save is waiting for confirmation on this leaf.', 'Purchase the Pages plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -287,7 +288,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => deleteFunction(nameToDelete, next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The function delete is waiting for staff approval on this leaf.';
+      const message = mutationError(result, 'The function delete is waiting for staff approval on this leaf.', 'Purchase the Pages plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -337,7 +338,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => saveEnv(next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The environment save is waiting for confirmation on this leaf.';
+      const message = mutationError(result, 'The environment save is waiting for confirmation on this leaf.', 'Purchase the Pages plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -366,7 +367,7 @@ export function PagesLeaves({ contract, leaf }: { contract: DeskContract; leaf: 
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => deleteEnv(key, next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The environment delete is waiting for staff approval on this leaf.';
+      const message = mutationError(result, 'The environment delete is waiting for staff approval on this leaf.', 'Purchase the Pages plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;

@@ -231,7 +231,10 @@ export function MailDesk() {
               <button
                 type="button"
                 disabled={Boolean(busy)}
-                onClick={() => void runMailAction('drain-mail-outbox')}
+                onClick={() => {
+                  if (!window.confirm('Drain up to 50 queued emails now?')) return;
+                  void runMailAction('drain-mail-outbox');
+                }}
                 className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40"
               >
                 Drain outbox

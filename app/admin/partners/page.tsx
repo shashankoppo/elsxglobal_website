@@ -4,6 +4,7 @@ import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { adminFetch } from '../components/admin-fetch';
+import { useAdmin } from '../layout-client';
 import { canStaffAuthorize } from '@/lib/modules/partner-apply/states';
 import { partnerTaxIdentityLabel } from '@/lib/modules/partner-apply/tax-labels';
 import type { PartnerApplicationRecord } from '@/lib/modules/partner-apply/types';
@@ -51,6 +52,10 @@ function inr(paise: number | undefined) {
 }
 
 export default function AdminPartnersPage() {
+  const adminCtx = useAdmin();
+  const canWrite = Boolean(
+    adminCtx?.admin?.permissions?.includes('admin.invoices.write') || adminCtx?.admin?.role === 'master',
+  );
   const [rows, setRows] = useState<PartnerApplicationRecord[]>([]);
   const [resellers, setResellers] = useState<ResellerRow[]>([]);
   const [ops, setOps] = useState<PartnerOpsItem[]>([]);
@@ -668,6 +673,11 @@ export default function AdminPartnersPage() {
         className="grid gap-2 sm:grid-cols-3 rounded border border-border p-4"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (!canWrite) {
+            setMsg('Your role cannot record reseller payouts.');
+            return;
+          }
+          if (!window.confirm('Record this reseller payout? No bank transfer is sent from this desk.')) return;
           if (!/^[0-9a-f-]{36}$/i.test(payout.resellerId)) {
             setMsg('Pick a reseller from the list — payouts use the reseller UUID.');
             return;

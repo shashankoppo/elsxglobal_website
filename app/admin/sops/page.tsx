@@ -77,6 +77,7 @@ export default function AdminSopsPage() {
   }, [sops, filter]);
 
   async function syncRegistry() {
+    if (!window.confirm('Sync SOP registry seeds into the database?')) return;
     setMsg('');
     const res = await fetch('/api/platform/sops', {
       method: 'POST',

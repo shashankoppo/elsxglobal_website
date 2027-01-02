@@ -54,7 +54,15 @@ const DEFAULT_MANUAL_FORM = {
   renewal_days: 30,
 };
 
-export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success' | 'error', m: string) => void; onRefresh: () => void }) {
+export function ServicesTab({
+  showToast,
+  onRefresh,
+  canReveal = false,
+}: {
+  showToast: (t: 'success' | 'error', m: string) => void;
+  onRefresh: () => void;
+  canReveal?: boolean;
+}) {
   const [services, setServices] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -146,16 +154,22 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       manual_setup_notes: '',
     });
     setCredentialsRevealed(false);
-    setRevealLoading(true);
+    setRevealLoading(false);
     setCreatedAtMsg('');
     setCustomerEditOpen(!String(service.customer_email || '').includes('@'));
     void loadServiceActivity(String(service.id || ''));
-    const res = await adminFetch('reveal-service-credentials', { serviceId: service.id });
+  };
+
+  const revealCredentials = async () => {
+    if (!editingService || !canReveal) return;
+    if (!window.confirm('Reveal stored credentials for this service? This action is audited.')) return;
+    setRevealLoading(true);
+    const res = await adminFetch('reveal-service-credentials', { serviceId: editingService.id });
     const body = await res.json().catch(() => ({} as { data?: Record<string, unknown>; error?: string }));
     if (res.ok && body.data) {
       setEditingService((prev) => (prev ? { ...prev, ...body.data } : prev));
       setCredentialsRevealed(true);
-    } else if (!res.ok) {
+    } else {
       showToast('error', body.error || 'Credentials stay hidden until a provision-capable staff reveal');
     }
     setRevealLoading(false);
@@ -824,6 +838,16 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   : credentialsRevealed
                     ? 'Stored credentials loaded for this service only. List and search never include passwords.'
                     : 'Passwords are not in the list payload. Reveal is staff-only and audited. You can still type new credentials to deliver.'}
+              {canReveal && !credentialsRevealed ? (
+                <button
+                  type="button"
+                  disabled={revealLoading}
+                  onClick={() => void revealCredentials()}
+                  className="mb-3 rounded-md border border-border px-2.5 py-1 text-[12px] hover:bg-muted/40"
+                >
+                  {revealLoading ? 'Revealing…' : 'Reveal stored credentials'}
+                </button>
+              ) : null}
               </p>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
@@ -1150,6 +1174,7 @@ export function UsersTab({
   canSuspend = true,
   canCreate = false,
   canWrite = false,
+  canReset = false,
 }: {
   users: Record<string, unknown>[];
   showToast?: (t: 'success' | 'error', m: string) => void;
@@ -1157,6 +1182,7 @@ export function UsersTab({
   canSuspend?: boolean;
   canCreate?: boolean;
   canWrite?: boolean;
+  canReset?: boolean;
 }) {
   const [usersList, setUsersList] = useState(initialUsers);
   const [listLoading, setListLoading] = useState(initialUsers.length === 0);
@@ -1714,6 +1740,7 @@ export function UsersTab({
                           )}
                         </button>
                         ) : null}
+                        {canReset ? (
                         <button
                           type="button"
                           onClick={() =>
@@ -1728,6 +1755,7 @@ export function UsersTab({
                             'Reset'
                           )}
                         </button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -1845,6 +1873,7 @@ export function UsersTab({
                       {detail.user.is_suspended ? 'Unsuspend' : 'Suspend'}
                     </button>
                     ) : null}
+                    {canReset ? (
                     <button
                       type="button"
                       onClick={() =>
@@ -1854,6 +1883,8 @@ export function UsersTab({
                     >
                       Send password reset
                     </button>
+                    ) : null}
+                    {canSuspend ? (
                     <button
                       type="button"
                       onClick={() => handleForceLogout(String(detail.user.user_id))}
@@ -1862,6 +1893,7 @@ export function UsersTab({
                     >
                       Force logout
                     </button>
+                    ) : null}
                   </div>
                 </div>
 

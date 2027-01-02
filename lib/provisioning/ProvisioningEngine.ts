@@ -212,7 +212,14 @@ export class ProvisioningEngine {
         .eq('id', planId)
         .maybeSingle();
 
-      const resolved = dbPlan || resolvePlan(planId);
+      let resolved: ReturnType<typeof resolvePlan> | null = dbPlan;
+      if (!resolved) {
+        try {
+          resolved = resolvePlan(planId);
+        } catch {
+          resolved = null;
+        }
+      }
       if (resolved) {
         return {
           vcpu: parseNum((resolved as any).cpu, 2),

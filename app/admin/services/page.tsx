@@ -14,5 +14,11 @@ export default function AdminPage() {
     updateTicketStatus, filteredOrders, statusColors
   } = context;
 
-  return <ServicesTab showToast={showToast} onRefresh={fetchStats} />;
+  return (
+    <ServicesTab
+      showToast={showToast}
+      onRefresh={fetchStats}
+      canReveal={Boolean(admin?.permissions?.includes('admin.provision') || admin?.role === 'master')}
+    />
+  );
 }

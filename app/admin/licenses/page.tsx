@@ -177,13 +177,13 @@ export default function AdminLicensesPage() {
                   <td className="px-3 py-2 font-mono text-[11px]">{(row.sku_id || '—').replace(/coneshare/gi, 'vdr')}</td>
                   <td className="px-3 py-2">
                     <div className="flex flex-wrap gap-1">
-                      <button type="button" disabled={busy} className="text-[11px] underline" onClick={() => void mutate(row.id, { extendDays: 30 })}>
+                      <button type="button" disabled={busy} className="text-[11px] underline" onClick={() => { if (!window.confirm('Extend this license by 30 days?')) return; void mutate(row.id, { extendDays: 30 }); }}>
                         +30d
                       </button>
                       <button type="button" disabled={busy} className="text-[11px] underline" onClick={() => { if (!window.confirm('Suspend this license?')) return; void mutate(row.id, { status: 'suspended' }); }}>
                         Suspend
                       </button>
-                      <button type="button" disabled={busy} className="text-[11px] underline" onClick={() => void mutate(row.id, { status: 'active' })}>
+                      <button type="button" disabled={busy} className="text-[11px] underline" onClick={() => { if (!window.confirm('Restore this license to active?')) return; void mutate(row.id, { status: 'active' }); }}>
                         Restore
                       </button>
                       <button type="button" disabled={busy} className="text-[11px] text-red-500" onClick={() => { if (!window.confirm('Revoke this license? The holder loses the module until a new license is issued.')) return; void mutate(row.id, { status: 'revoked' }); }}>

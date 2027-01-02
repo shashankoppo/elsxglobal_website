@@ -75,16 +75,16 @@ export default function VaultDDoSPage() {
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
-            href="/portal/support/"
+            href="/vaulthost/checkout/?plan=ddos-protect-starter&billing=monthly"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
           >
-            Open a support ticket <ArrowRight className="h-4 w-4" />
+            Buy ddos-protect-starter <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
-            href="/vaulthost/status/"
+            href="/portal/support/"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
           >
-            Read platform status
+            Open a support ticket
           </Link>
         </div>
       </PageHeroV4>
@@ -93,8 +93,8 @@ export default function VaultDDoSPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
             <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">No SKU</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">No DDoS plan in the registry</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Paid SKU</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">ddos-protect-starter incident plan</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Gateway</div>
@@ -237,7 +237,7 @@ export default function VaultDDoSPage() {
                 <li>Operator abuse on this website is handled with gateway rate limits, auth, and staff review of the control plane.</li>
                 <li>WAF and CDN desks keep policy inventory. They do not start live blocking when a ticket is opened.</li>
                 <li>CDN policy inventory does not place a customer hostname behind a published anycast cache.</li>
-                <li>There is no catalog DDoS checkout, no extra monthly mitigation line, and no published false-positive rate.</li>
+                <li>Checkout sells ddos-protect-starter as an incident SKU. There is no published scrubbing capacity or false-positive rate.</li>
               </ul>
             </PanelCard>
           </div>

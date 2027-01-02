@@ -19,7 +19,7 @@ export default function AdminActionsAuditPage() {
   const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null);
 
   // Test intent runner state
-  const [testVerb, setTestVerb] = useState('list_records');
+  const [testVerb, setTestVerb] = useState('get_records');
   const [testService, setTestService] = useState<TargetService>('dns');
   const [testActorType, setTestActorType] = useState<'user' | 'ai_agent'>('ai_agent');
   const [dispatching, setDispatching] = useState(false);
@@ -69,7 +69,7 @@ export default function AdminActionsAuditPage() {
         parameters: {
           timestamp: Date.now(),
           testPayload: true,
-          environment: 'production',
+          environment: 'sandbox',
         },
         idempotencyKey: `test_${Date.now()}`,
         reasoningTrace: 'Admin console manual invocation test',
@@ -202,11 +202,11 @@ export default function AdminActionsAuditPage() {
             onChange={(e) => setTestVerb(e.target.value)}
             className="px-3 py-2 rounded-lg bg-ink border border-hairline text-xs font-mono text-text-primary-v4"
           >
-            <option value="list_records">list_records (Tier 0: Read-only)</option>
-            <option value="add_dns_record">add_dns_record (Tier 1: Low Mutation)</option>
+            <option value="get_records">get_records (Tier 0: Read-only)</option>
+            <option value="create_record">create_record (Tier 1: Low Mutation)</option>
             <option value="deploy_worker">deploy_worker (Tier 2: Deployment)</option>
-            <option value="drop_table">drop_table (Tier 3: Destructive)</option>
-            <option value="delete_database">delete_database (Tier 3: Destructive)</option>
+            <option value="delete_worker">delete_worker (Tier 3: Destructive)</option>
+            <option value="delete">delete (Tier 3: Destructive)</option>
           </select>
 
           <select

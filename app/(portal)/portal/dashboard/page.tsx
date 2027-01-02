@@ -233,7 +233,49 @@ export default function PortalDashboardPage() {
       </motion.div>
 
       {loadError ? (
-        <p className="text-sm text-error">{loadError} Live account rows are hidden until this load succeeds.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-error">{loadError} Live account rows are hidden until this load succeeds.</p>
+          <button type="button" className="console-btn" onClick={() => void loadAccount()}>
+            Retry
+          </button>
+        </div>
+      ) : null}
+
+      {tab === 'records' || tab === 'events' || tab === 'settings' ? (
+        <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
+          <h2 className="text-sm font-semibold text-text-primary-v4">
+            {tab === 'records' ? 'Account records' : tab === 'events' ? 'Recent events' : 'Account settings'}
+          </h2>
+          {tab === 'records' ? (
+            <ul className="space-y-2 text-sm">
+              {services.map((row) => (
+                <li key={row.id}>
+                  <Link href={`/portal/service/${row.id}`} className="text-signal hover:underline">
+                    {row.plan_name || row.name || row.id}
+                  </Link>
+                </li>
+              ))}
+              {services.length === 0 ? <li className="text-text-muted-v4">No services on this account yet.</li> : null}
+            </ul>
+          ) : null}
+          {tab === 'events' ? (
+            <ul className="space-y-2 text-sm">
+              {recentEvents.map((row, index) => (
+                <li key={`${row.created_at || 'event'}-${index}`} className="text-text-secondary-v4">
+                  {row.created_at || 'Unknown time'} · {row.outcome || 'recorded'}
+                </li>
+              ))}
+              {recentEvents.length === 0 ? <li className="text-text-muted-v4">No recent desk events.</li> : null}
+            </ul>
+          ) : null}
+          {tab === 'settings' ? (
+            <div className="flex flex-wrap gap-2 text-sm">
+              <Link href="/portal/account/preferences" className="console-btn">Preferences</Link>
+              <Link href="/portal/notifications" className="console-btn">Notifications</Link>
+              <Link href="/portal/billing" className="console-btn">Billing</Link>
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       <ProviderStatusBanner

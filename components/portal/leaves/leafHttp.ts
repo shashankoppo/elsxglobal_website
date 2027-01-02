@@ -100,3 +100,12 @@ export function matchesQuery(haystack: string, query: string): boolean {
   if (!q) return true;
   return haystack.toLowerCase().includes(q);
 }
+
+export function mutationError(
+  result: { status: number; error: string | null },
+  fallback: string,
+  purchase = 'Purchase the matching plan before changing this desk.',
+): string {
+  if (result.status === 402) return result.error || purchase;
+  return result.error || fallback;
+}

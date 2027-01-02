@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, Unsupported, inputClass } from '@/components/portal/leaves/LeafShell';
-import { asList, dataOf, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
+import { asList, dataOf, matchesQuery, mutationError, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
 import { useLeafGatewayConfirm, withGatewayOptions, type GatewayTokens } from '@/components/portal/leaves/LeafGatewayConfirm';
 import { CONTACT } from '@/lib/contact';
@@ -69,7 +69,7 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
     const result = await sendJson('/api/cloud/dns', 'POST', body);
     setBusy(false);
     if (gateway.capture(result.json, (next) => createZone(next))) return;
-    if (!result.ok) setError(result.error);
+    if (!result.ok) setError(mutationError(result, 'The zone was not saved.', 'Purchase the DNS plan before creating a zone.'));
     else setNotice('Zone saved.');
     await load();
   }
@@ -98,7 +98,7 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
     );
     setBusy(false);
     if (gateway.capture(result.json, (next) => saveRecord(next))) return;
-    if (!result.ok) setError(result.error);
+    if (!result.ok) setError(mutationError(result, 'The record was not saved.', 'Purchase the DNS plan before writing records.'));
     else {
       setNotice(editing ? 'Record updated.' : 'Record saved.');
       setEditing('');
@@ -108,9 +108,10 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
   }
 
   async function deleteRecord(id: string, tokens?: GatewayTokens) {
+    if (!tokens && !window.confirm('Delete this DNS record?')) return;
     const result = await sendJson('/api/cloud/dns', 'POST', withGatewayOptions({ action: 'delete_record', record: { id } }, tokens));
     if (gateway.capture(result.json, (next) => deleteRecord(id, next))) return;
-    if (!result.ok) setError(result.error);
+    if (!result.ok) setError(mutationError(result, 'The record was not deleted.', 'Purchase the DNS plan before deleting records.'));
     else setNotice('Record deleted.');
     await load(activeZone ? text(activeZone.id) : undefined);
   }
@@ -123,7 +124,7 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
       withGatewayOptions({ action: enable ? 'enable_dnssec' : 'disable_dnssec', zone: text(activeZone.id) }, tokens)
     );
     if (gateway.capture(result.json, (next) => toggleDnssec(enable, next))) return;
-    if (!result.ok) setError(result.error);
+    if (!result.ok) setError(mutationError(result, 'DNSSEC was not changed.', 'Purchase the DNS plan before changing DNSSEC.'));
     else setNotice(enable ? 'DNSSEC enabled. Publish the returned DS records at the registrar.' : 'DNSSEC disabled.');
     await load(text(activeZone.id));
   }
@@ -180,7 +181,7 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
         </select>
       </ConsoleToolbar>
 
-      {leaf === 'records' || leaf === 'overview' ? (
+      {leaf === 'records' || leaf === 'overview' || leaf === 'zones' ? (
         <div className="space-y-3">
           <div className="grid gap-2 md:grid-cols-5">
             <Field label="Type">
@@ -315,7 +316,7 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
                         );
                         if (!retry.ok) throw new Error(retry.error || 'Zone delete was not saved.');
                       })) return;
-                      if (!result.ok) setError(result.error);
+                      if (!result.ok) setError(mutationError(result, 'The zone was not deleted.', 'Purchase the DNS plan before deleting a zone.'));
                       else void load();
                     })
                   }

@@ -1090,7 +1090,7 @@ export function EmailLogTab() {
           <button type="button" disabled={Boolean(busy)} onClick={() => void runMailAction('send-test-mail')} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40">
             Send test to me
           </button>
-          <button type="button" disabled={Boolean(busy)} onClick={() => void runMailAction('drain-mail-outbox')} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40">
+          <button type="button" disabled={Boolean(busy)} onClick={() => { if (!window.confirm('Drain up to 50 queued emails now?')) return; void runMailAction('drain-mail-outbox'); }} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40">
             Drain outbox
           </button>
           <button type="button" onClick={() => void fetchEmails()} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40">

@@ -182,6 +182,8 @@ export function CheckoutClient() {
             features: [`${vcpu} vCPUs`, `${ram}GB RAM`, `${storage}GB NVMe Storage`, `Capacity confirmed at fulfillment`],
             short_description: 'Custom configured cloud instance with transparent INR pricing',
           });
+        } else if (!planId) {
+          setPlan(null);
         } else {
           const registryPlanRow = getPlan(planId);
           if (registryPlanRow) {
@@ -202,12 +204,20 @@ export function CheckoutClient() {
                   price_annual: Number(row.price_annual) || 0,
                 });
               } else {
-                const fallback = resolvePlan(planId, searchParams);
-                setPlan({ ...fallback, features: normalizePlanFeatures(fallback.features) });
+                try {
+                  const fallback = resolvePlan(planId, searchParams);
+                  setPlan({ ...fallback, features: normalizePlanFeatures(fallback.features) });
+                } catch {
+                  setPlan(null);
+                }
               }
             } catch {
-              const fallback = resolvePlan(planId, searchParams);
-              setPlan({ ...fallback, features: normalizePlanFeatures(fallback.features) });
+              try {
+                const fallback = resolvePlan(planId, searchParams);
+                setPlan({ ...fallback, features: normalizePlanFeatures(fallback.features) });
+              } catch {
+                setPlan(null);
+              }
             }
           }
         }
@@ -434,18 +444,29 @@ export function CheckoutClient() {
     if (!couponCode.trim()) return;
     setCouponLoading(true);
     setCouponError(null);
-    const supabase = createClient();
-    const now = new Date().toISOString();
-    const { data, error: ce } = await supabase
-      .from('hosting_coupons')
-      .select('code, discount_type, discount_value, max_uses, current_uses, valid_until, is_active')
-      .eq('code', couponCode.trim().toUpperCase())
-      .eq('is_active', true)
-      .maybeSingle();
-    if (ce || !data) { setCouponError('Invalid or expired coupon code.'); setCouponLoading(false); return; }
-    if (data.valid_until && data.valid_until < now) { setCouponError('This coupon has expired.'); setCouponLoading(false); return; }
-    if (data.max_uses && data.current_uses >= data.max_uses) { setCouponError('This coupon has reached its usage limit.'); setCouponLoading(false); return; }
-    setCoupon(data);
+    const res = await fetch('/api/checkout/coupon', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: couponCode.trim() }),
+    });
+    const json = await res.json().catch(() => ({}));
+    const data = (json.data || json) as { code?: string; discount_type?: string; discount_value?: number; error?: string };
+    const apiError =
+      typeof json.error === 'string'
+        ? json.error
+        : json.error && typeof json.error === 'object' && typeof json.error.message === 'string'
+          ? json.error.message
+          : data.error;
+    if (!res.ok || !data?.code) {
+      setCouponError(apiError || 'Invalid or expired coupon code.');
+      setCouponLoading(false);
+      return;
+    }
+    setCoupon({
+      code: String(data.code),
+      discount_type: String(data.discount_type || ''),
+      discount_value: Number(data.discount_value || 0),
+    });
     setOrderId(null);
     setFulfilledImmediately(false);
     setCouponError(null);

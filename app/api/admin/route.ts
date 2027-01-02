@@ -8878,6 +8878,10 @@ export async function POST(request: Request) {
           { id: 'usage-invoice', schedule: '45 6 * * *', path: 'scripts/usage-invoice.mjs', purpose: 'Unbilled usage invoices' },
           { id: 'alerts', schedule: '*/15 * * * *', path: 'scripts/alert-collect.mjs', purpose: 'Portal alert rule evaluation' },
           { id: 'ecosystem', schedule: '*/5 * * * *', path: 'scripts/ecosystem-collect.mjs', purpose: 'Desk, portal, admin, and add-on monitors' },
+          { id: 'dns', schedule: '15 * * * *', path: 'scripts/dns-collect.mjs', purpose: 'VaultDNS delegation, reconcile, and meter' },
+          { id: 'domain-sync', schedule: '30 */2 * * *', path: 'scripts/domain-sync.mjs', purpose: 'Registrar domain sync' },
+          { id: 'worker-cron', schedule: '* * * * *', path: 'scripts/worker-cron-collect.mjs', purpose: 'Worker cron triggers' },
+          { id: 'bus', schedule: '*/5 * * * *', path: 'scripts/bus-drain.mjs', purpose: 'Retry failed event bus deliveries' },
         ],
       });
     }

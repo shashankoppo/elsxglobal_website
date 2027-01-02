@@ -2,6 +2,8 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/supabase/auth-helpers';
+import { blockUnpaidCloudCreate } from '@/lib/billing/entitlement';
+import type { PlanCategory } from '@/lib/platform/plan-registry';
 import { err, ok } from '@/lib/core/api-response';
 import { inventoryKinds } from '@/lib/portal/service-catalog';
 import { withDeskEvents } from '@/lib/bus/wrapDesk';
@@ -55,12 +57,49 @@ async function catalogGet(req: NextRequest) {
   return ok({ resources: data || [], kind });
 }
 
+const CATALOG_KIND_CATEGORY: Record<string, PlanCategory> = {
+  storage: 'object_storage',
+  database: 'managed_db',
+  'managed-sql': 'managed_db',
+  dns: 'dns',
+  kv: 'kv_store',
+  workers: 'edge_compute',
+  pages: 'pages',
+  queues: 'queues',
+  containers: 'containers',
+  cdn: 'cdn',
+  waf: 'waf',
+  onion: 'privacy',
+  ai: 'ai_services',
+  analytics: 'analytics',
+  tunnel: 'tunnels',
+  tunnels: 'tunnels',
+  gateway: 'tunnels',
+};
+
+async function catalogWriteBlocked(
+  auth: { userId: string; user: { email?: string | null; role?: string } },
+  kind?: string,
+) {
+  const category = kind ? CATALOG_KIND_CATEGORY[kind] : undefined;
+  return blockUnpaidCloudCreate(
+    {
+      id: auth.userId,
+      email: auth.user.email,
+      app_metadata: { role: auth.user.role },
+    },
+    category ? { category } : { anyCloud: true },
+  );
+}
+
 async function catalogPost(req: NextRequest) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== 'object') return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });
   const kind = String((body as { kind?: string }).kind || '');
+  const unpaid = await catalogWriteBlocked(auth, kind);
+  if (unpaid) return unpaid;
   const action = String((body as { action?: string }).action || '');
   if (action) {
     const payload = ((body as { payload?: Record<string, unknown> }).payload || body) as Record<string, unknown>;
@@ -109,6 +148,14 @@ async function catalogDelete(req: NextRequest) {
   if (!auth.ok) return auth.response;
   const id = String(new URL(req.url).searchParams.get('id') || '');
   if (!id) return err('BAD_REQUEST', 'Record id is required.', { status: 400 });
+  const { data } = await auth.supabase
+    .from('cloud_catalog_resources')
+    .select('kind')
+    .eq('id', id)
+    .eq('user_id', auth.userId)
+    .maybeSingle();
+  const unpaid = await catalogWriteBlocked(auth, String(data?.kind || ''));
+  if (unpaid) return unpaid;
   const result = await deleteCatalogResource(auth.supabase, auth.userId, id);
   if ('error' in result && result.error) return err('UNAVAILABLE', result.error, { status: result.status || 503 });
   return ok({ deleted: true });

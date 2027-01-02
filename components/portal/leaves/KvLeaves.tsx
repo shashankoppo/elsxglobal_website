@@ -7,6 +7,7 @@ import { Field, LeafShell, LeafTable, inputClass, areaClass } from '@/components
 import { asList, asRecord, dataOf, getJson, matchesQuery, sendJson, text } from '@/lib/portal/desks/ai-storage-http';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
+import { useLeafGatewayConfirm, withGatewayOptions } from '@/components/portal/leaves/LeafGatewayConfirm';
 
 const HONESTY = 'Keys stay in the platform store on this deployment.';
 
@@ -25,6 +26,7 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
   const [value, setValue] = useState('');
   const [ttl, setTtl] = useState('');
   const [entries, setEntries] = useState<Record<string, unknown>[]>([]);
+  const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
 
   const filtered = useMemo(
     () => namespaces.filter((row) => matchesQuery(`${text(row.name)} ${text(row.description)}`, search)),
@@ -50,15 +52,23 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
     setEntries(asList(dataOf(result.json).entries));
   }
 
-  async function createNamespace() {
+  async function createNamespace(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/kv', 'POST', {
-      action: 'create_namespace',
-      name: nsName.trim(),
-      description: description.trim() || undefined,
-    });
+    const result = await sendJson(
+      '/api/cloud/kv',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'create_namespace',
+          name: nsName.trim(),
+          description: description.trim() || undefined,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => createNamespace(next))) return;
+    if (!result.ok) state.setError(result.status === 402 ? result.error || 'Purchase the KV plan before creating a namespace.' : result.error);
     else {
       setNsName('');
       setDescription('');
@@ -67,35 +77,60 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
     await state.load();
   }
 
-  async function putKey() {
+  async function putKey(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!active) return;
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/kv', 'POST', {
-      action: 'put',
-      namespaceId: text(active.id),
-      key: keyName.trim(),
-      value,
-      ttlSeconds: ttl.trim() ? Number(ttl) : undefined,
-    });
+    const result = await sendJson(
+      '/api/cloud/kv',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'put',
+          namespaceId: text(active.id),
+          key: keyName.trim(),
+          value,
+          ttlSeconds: ttl.trim() ? Number(ttl) : undefined,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => putKey(next))) return;
+    if (!result.ok) state.setError(result.status === 402 ? result.error || 'Purchase the KV plan before writing keys.' : result.error);
     else state.setNotice(`Saved ${keyName.trim()}.`);
     await loadKeys(text(active.id));
     await state.load();
   }
 
-  async function deleteKey(key: string) {
+  async function deleteKey(key: string, tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!active) return;
+    if (!tokens && !window.confirm(`Delete key ${key}?`)) return;
     const result = await sendJson(
       `/api/cloud/kv?namespace=${encodeURIComponent(text(active.id))}&key=${encodeURIComponent(key)}`,
       'DELETE',
+      withGatewayOptions({}, tokens),
     );
-    if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => deleteKey(key, next))) return;
+    if (!result.ok) state.setError(result.status === 402 ? result.error || 'Purchase the KV plan before deleting keys.' : result.error);
     else state.setNotice(`Deleted ${key}.`);
     await loadKeys(text(active.id));
   }
 
+  async function deleteNamespace(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!active) return;
+    if (!tokens && !window.confirm('Delete this KV namespace?')) return;
+    const result = await sendJson(
+      `/api/cloud/kv?namespace=${encodeURIComponent(text(active.id))}`,
+      'DELETE',
+      withGatewayOptions({}, tokens),
+    );
+    if (gateway.capture(result.json, (next) => deleteNamespace(next))) return;
+    if (!result.ok) state.setError(result.status === 402 ? result.error || 'Purchase the KV plan before deleting a namespace.' : result.error);
+    await state.load();
+  }
+
   return (
+    <>
     <LeafShell
       contract={contract}
       leaf={leaf}
@@ -240,9 +275,7 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
                 <ConsoleBtn
                   variant="danger"
                   disabled={state.busy}
-                  onClick={() =>
-                    void sendJson(`/api/cloud/kv?namespace=${encodeURIComponent(text(active.id))}`, 'DELETE').then(() => state.load())
-                  }
+                  onClick={() => void deleteNamespace()}
                 >
                   Delete namespace
                 </ConsoleBtn>
@@ -252,5 +285,7 @@ export function KvLeaves({ contract, leaf }: { contract: DeskContract; leaf: str
         </div>
       ) : null}
     </LeafShell>
+    {gateway.modal}
+    </>
   );
 }

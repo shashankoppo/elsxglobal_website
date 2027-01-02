@@ -350,7 +350,7 @@ async function deskPost(req: NextRequest) {
       if (!id) return err('BAD_REQUEST', 'Policy ID is required for deletion.', { status: 400 });
       const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
       const existing = await getWafPolicy(supabase, user.id, id, ownerIds);
-      if (!existing) return err('NOT_FOUND', 'WAF policy not found.', { status: 404 });
+      if (!existing) return ok({ status: 'executed', message: 'WAF policy already deleted.' });
       const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(existing.user_id || user.id));
       if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
       const policyOwnerId = String(existing.user_id || user.id);

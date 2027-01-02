@@ -70,6 +70,14 @@ describe('portal desk leaf navigation', () => {
     expect(read('hooks/use-product-leaf.ts')).not.toMatch(/setPayload\(null\)/);
     expect(read('components/portal/leaves/QueuesLeaves.tsx')).toMatch(/useLeafGatewayConfirm/);
     expect(read('components/portal/leaves/ContainersLeaves.tsx')).toMatch(/useLeafGatewayConfirm/);
+    expect(read('components/portal/leaves/StorageLeaves.tsx')).toMatch(/useLeafGatewayConfirm/);
+    expect(read('components/portal/leaves/KvLeaves.tsx')).toMatch(/useLeafGatewayConfirm/);
+    expect(read('components/portal/leaves/WorkersLeaves.tsx')).toMatch(/mutationError/);
+    expect(read('components/portal/leaves/PagesLeaves.tsx')).toMatch(/mutationError/);
+    expect(read('components/portal/leaves/DnsLeaves.tsx')).toMatch(/mutationError/);
+    expect(read('app/(portal)/portal/cloud/git/page.tsx')).toMatch(/\/api\/cloud\/git/);
+    expect(read('app/(portal)/portal/cloud/automation/page.tsx')).toMatch(/\/api\/cloud\/automation/);
+    expect(read('hooks/use-product-leaf.ts')).toMatch(/result.status === 402/);
     expect(read('components/portal/leaves/QueuesLeaves.tsx')).not.toMatch(/Open the Queues overview/);
     expect(read('components/portal/leaves/ContainersLeaves.tsx')).not.toMatch(/Open the Containers overview/);
   });

@@ -25,7 +25,7 @@ export function CdnLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
   const state = useProductLeaf('/portal/cloud/cdn', '/api/cloud/cdn');
   const payload = dataOf(state.payload);
   const policies = asList(payload.policies);
-  const gateway = useLeafGatewayConfirm();
+  const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [createName, setCreateName] = useState('');

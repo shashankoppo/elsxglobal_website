@@ -18,7 +18,11 @@ export function useProductLeaf(path: string, listUrl: string) {
     else setLoading(true);
     const result = await getJson(listUrl);
     if (!result.ok) {
-      setError(result.error);
+      setError(
+        result.status === 402
+          ? result.error || 'Purchase the matching plan before opening this desk.'
+          : result.error,
+      );
     } else {
       setError(null);
       setPayload(result.json);

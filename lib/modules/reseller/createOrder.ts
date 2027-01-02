@@ -233,7 +233,7 @@ export async function createResellerCustomerOrder(
       p_order_id: orderId,
     });
     if (claimErr) {
-      await postLedgerEntry(admin, {
+      const reversed = await postLedgerEntry(admin, {
         resellerId: input.resellerId,
         accountType: 'credit',
         entryType: 'repayment',
@@ -243,7 +243,10 @@ export async function createResellerCustomerOrder(
         referenceId: orderId,
         note: 'Wholesale credit reversed because the order claim failed',
       }).catch(() => null);
-      throw new DomainError('validation', 'Credit drawn but order claim failed — contact support', 503);
+      if (!reversed) {
+        throw new DomainError('validation', 'Credit drawn, order claim failed, and the credit reversal did not save. Contact support with the order id.', 503);
+      }
+      throw new DomainError('validation', 'Credit drawn but order claim failed. The credit was reversed.', 503);
     }
     const claimedOk = Array.isArray(claimedRow) ? claimedRow[0] : claimedRow;
     if (claimedOk) {

@@ -404,6 +404,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                       setProvisionMsg('Click Approve & Manual Setup first. That creates the service row this form updates.');
                       return;
                     }
+                    if (!window.confirm('Deliver these credentials to the customer service?')) return;
                     setProvisioning(true);
                     setProvisionMsg('');
                     const res = await adminFetch('deliver-credentials', {

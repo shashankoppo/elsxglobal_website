@@ -29,6 +29,7 @@ export default function AdminPage() {
       canSuspend={Boolean(admin?.permissions?.includes('admin.users.suspend') || admin?.role === 'master')}
       canCreate={Boolean(admin?.permissions?.includes('admin.users.write') || admin?.role === 'master')}
       canWrite={Boolean(admin?.permissions?.includes('admin.users.write') || admin?.role === 'master')}
+      canReset={Boolean(admin?.permissions?.includes('admin.users.reset') || admin?.role === 'master')}
     />
     </div>
   );

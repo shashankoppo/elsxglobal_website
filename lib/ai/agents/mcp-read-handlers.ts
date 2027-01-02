@@ -200,8 +200,9 @@ export function registerMcpReadHandlers(registerIntentHandler: RegisterFn): void
   registerIntentHandler('storage', 'put', async () => {
     throw new DomainError('handler_unregistered', 'KV writes stay on the portal KV desk or HTTP API.', 501);
   });
-  registerIntentHandler('storage', 'delete', async () => {
-    throw new DomainError('handler_unregistered', 'KV deletes stay on the portal KV desk or HTTP API.', 501);
+  registerIntentHandler('storage', 'delete', async (intent) => {
+    const { persistCloudResourceDelete } = await import('@/lib/cloud/persistDeletes');
+    return persistCloudResourceDelete(intent);
   });
   registerIntentHandler('storage', 'bulk_put', async () => {
     throw new DomainError('handler_unregistered', 'KV bulk writes stay on the portal KV desk or HTTP API.', 501);

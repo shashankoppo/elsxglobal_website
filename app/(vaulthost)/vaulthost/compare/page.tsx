@@ -35,6 +35,9 @@ const CLOUD: Array<{ category: PlanCategory; label: string; href: string }> = [
   { category: 'cdn', label: 'CDN', href: '/vaulthost/cdn/' },
   { category: 'waf', label: 'WAF', href: '/vaulthost/waf/' },
   { category: 'ai_services', label: 'AI Gateway', href: '/vaulthost/ai-gateway/' },
+  { category: 'ssl', label: 'SSL', href: '/vaulthost/ssl/' },
+  { category: 'ddos', label: 'DDoS incident', href: '/vaulthost/ddos/' },
+  { category: 'static_ip', label: 'Static IPv4', href: '/vaulthost/addons/dedicated-ip/' },
 ];
 
 const GA_REGIONS = DEPLOY_REGIONS.filter((region) => region.status === 'ga');

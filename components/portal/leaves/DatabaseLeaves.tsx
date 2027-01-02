@@ -43,7 +43,7 @@ function queryRunnerOf(row: Record<string, unknown> | null, fallback: Record<str
 
 export function DatabaseLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
   const state = useProductLeaf('/portal/cloud/database', '/api/cloud/managed-db');
-  const gateway = useLeafGatewayConfirm();
+  const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
   const payload = dataOf(state.payload);
   const databases = asList(payload.databases || payload.projects);
   const catalog = asRecord(payload.catalog);

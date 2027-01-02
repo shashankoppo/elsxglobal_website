@@ -468,14 +468,34 @@ export function CatalogObsConsole({ kind, leaf = 'overview' }: { kind: Kind; lea
                   </div>
                 ) : null}
                 {leaf === 'alerts' ? (
-                  <p className="text-xs text-text-secondary-v4">
-                    Alert match text is stored on this record. Delivery stays on{' '}
-                    <Link href="/portal/notifications" className="text-signal">
-                      notifications
-                    </Link>
-                    .
-                    {meta(selected, 'alertMatch') ? ` Stored match: ${meta(selected, 'alertMatch')}` : ' No alert match is stored yet.'}
-                  </p>
+                  <div className="space-y-2">
+                    <p className="text-xs text-text-secondary-v4">
+                      Alert match text is stored on this record. Delivery stays on{' '}
+                      <Link href="/portal/notifications" className="text-signal">
+                        notifications
+                      </Link>
+                      .
+                      {meta(selected, 'alertMatch') ? ` Stored match: ${meta(selected, 'alertMatch')}` : ' No alert match is stored yet.'}
+                    </p>
+                    <form
+                      className="flex flex-wrap gap-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const value = String(new FormData(event.currentTarget).get('value') || '');
+                        void saveSetting('alertMatch', value);
+                      }}
+                    >
+                      <input
+                        name="value"
+                        defaultValue={meta(selected, 'alertMatch')}
+                        placeholder="status:error"
+                        className="h-8 flex-1 rounded border border-hairline bg-background px-2 text-sm"
+                      />
+                      <ConsoleBtn type="submit" disabled={busy}>
+                        Save alert
+                      </ConsoleBtn>
+                    </form>
+                  </div>
                 ) : null}
               </>
             ) : (

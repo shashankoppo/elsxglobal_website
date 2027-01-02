@@ -53,9 +53,11 @@ async function deskPost(req: NextRequest) {
     const actorId = user.id;
     const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
 
-    const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, { category: 'retainer' });
-    if (blocked) return blocked;
+    const { actionNeedsPurchase, blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
+    if (actionNeedsPurchase(intent?.actionVerb || action) || action === 'toggle') {
+      const blocked = await blockUnpaidCloudCreate(user, { anyCloud: true });
+      if (blocked) return blocked;
+    }
 
     if (intent) {
       return err('BAD_REQUEST', 'Submit automation actions on this endpoint. Actor identity is taken from the signed-in session.', { status: 400 });
@@ -84,9 +86,12 @@ async function deskPost(req: NextRequest) {
 
       const gatewayResult = await processActionIntent(actionIntent, options);
       if (gatewayResult.status === 'executed') {
+        const createdOutput = (gatewayResult.executionOutput || {}) as { persisted?: boolean; workflow?: Workflow };
         let createdWf: Workflow;
         try {
-          createdWf = await n8n.createWorkflow(name, nodes || [], connections || {}, actorId);
+          createdWf = createdOutput.persisted && createdOutput.workflow
+            ? createdOutput.workflow
+            : await n8n.createWorkflow(name, nodes || [], connections || {}, actorId);
         } catch {
           return err('UPSTREAM_UNAVAILABLE', 'The automation server did not create that workflow.', { status: 503 });
         }
@@ -127,13 +132,16 @@ async function deskPost(req: NextRequest) {
     };
 
     const gatewayResult = await processActionIntent(actionIntent, options);
+    const toggleOutput = (gatewayResult.executionOutput || {}) as { persisted?: boolean };
 
     if (gatewayResult.status === 'executed') {
       try {
-        if (shouldActivate) {
-          await n8n.activateWorkflow(workflowId);
-        } else {
-          await n8n.deactivateWorkflow(workflowId);
+        if (toggleOutput.persisted !== true) {
+          if (shouldActivate) {
+            await n8n.activateWorkflow(workflowId);
+          } else {
+            await n8n.deactivateWorkflow(workflowId);
+          }
         }
       } catch {
         return err('UPSTREAM_UNAVAILABLE', 'The automation server did not change that workflow.', { status: 503 });
@@ -179,7 +187,10 @@ async function deskDelete(req: NextRequest) {
       return err('UPSTREAM_UNAVAILABLE', 'The automation server is unavailable.', { status: 503 });
     }
     const ownsWorkflow = (owned || []).some((w) => String(w.id) === String(id));
-    if (!ownsWorkflow) return err('FORBIDDEN', 'You can only delete a workflow you own.', { status: 403 });
+    if (!ownsWorkflow) return ok({ status: 'executed', message: 'Workflow already deleted.' });
+    const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
+    const unpaidDelete = await blockUnpaidCloudCreate(user, { anyCloud: true });
+    if (unpaidDelete) return unpaidDelete;
     const actorId = user.id;
     const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
 
@@ -209,9 +220,13 @@ async function deskDelete(req: NextRequest) {
 
     const gatewayResult = await processActionIntent(actionIntent, execOptions);
 
+    const deleteOutput = (gatewayResult.executionOutput || {}) as { persisted?: boolean };
+
     if (gatewayResult.status === 'executed') {
       try {
-        await n8n.deleteWorkflow(id);
+        if (deleteOutput.persisted !== true) {
+          await n8n.deleteWorkflow(id);
+        }
       } catch {
         return err('UPSTREAM_UNAVAILABLE', 'The automation server did not delete that workflow.', { status: 503 });
       }

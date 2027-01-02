@@ -180,14 +180,22 @@ export function NavAuthCta({
   }
 
   return (
-    <Link
-      href="/portal/login"
-      className={cn(
-        'text-sm font-medium text-text-secondary-v4 hover:text-text-primary-v4 transition-colors v4-focus-ring rounded-chip px-2 whitespace-nowrap',
-        className
-      )}
-    >
-      Sign in
-    </Link>
+    <>
+      <Link
+        href="/portal/login"
+        className={cn(
+          'text-sm font-medium text-text-secondary-v4 hover:text-text-primary-v4 transition-colors v4-focus-ring rounded-chip px-2 whitespace-nowrap',
+          className
+        )}
+      >
+        Sign in
+      </Link>
+      <Link
+        href="/portal/signup"
+        className="text-sm font-medium text-text-secondary-v4 hover:text-text-primary-v4 transition-colors v4-focus-ring rounded-chip px-2 whitespace-nowrap"
+      >
+        Sign up
+      </Link>
+    </>
   );
 }

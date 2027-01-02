@@ -455,6 +455,31 @@ export default function ServicesManagementPage() {
         detail="This list reads purchased services and open orders for the signed-in account."
       />
       <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      {tab === 'records' || tab === 'events' || tab === 'settings' ? (
+        <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-2">
+          <h2 className="text-sm font-semibold">
+            {tab === 'records' ? 'Service records' : tab === 'events' ? 'Service events' : 'Service settings'}
+          </h2>
+          {tab === 'records' ? (
+            <p className="text-sm text-text-secondary-v4">
+              {services.length} purchased service{services.length === 1 ? '' : 's'} on this account. Open a row below for credentials after staff delivery.
+            </p>
+          ) : null}
+          {tab === 'events' ? (
+            <p className="text-sm text-text-secondary-v4">
+              Filter Awaiting access for services that still need credentials. Status changes appear on each service page.
+            </p>
+          ) : null}
+          {tab === 'settings' ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="console-btn" onClick={() => setByoOpen(true)}>
+                Connect Manual / BYO Server
+              </button>
+              <Link href="/portal/billing" className="console-btn">Billing</Link>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <HonestMeter label="Services" value={loading || loadError ? null : services.length} />
         <HonestMeter label="Running" value={loading || loadError ? null : activeCount} />

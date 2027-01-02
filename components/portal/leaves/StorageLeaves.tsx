@@ -19,6 +19,7 @@ import {
 import { STORAGE_REGIONS } from '@/lib/storage/objectKeys';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
+import { useLeafGatewayConfirm, withGatewayOptions } from '@/components/portal/leaves/LeafGatewayConfirm';
 
 const HONESTY = 'Objects answer at /s/<bucket>/<key> on this deployment.';
 
@@ -37,6 +38,7 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
   const [objects, setObjects] = useState<Record<string, unknown>[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [objectKey, setObjectKey] = useState('');
+  const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
 
   const filtered = useMemo(
     () => buckets.filter((row) => matchesQuery(`${text(row.name)} ${text(row.region)}`, search)),
@@ -62,16 +64,25 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
     setObjects(asList(dataOf(result.json).objects));
   }
 
-  async function createBucket() {
+  async function createBucket(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/storage', 'POST', {
-      action: 'create_bucket',
-      bucket: { name: bucketName.trim(), region, publicAccess },
-      publicAccess,
-    });
+    const result = await sendJson(
+      '/api/cloud/storage',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'create_bucket',
+          bucket: { name: bucketName.trim(), region, publicAccess },
+          publicAccess,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
-    else {
+    if (gateway.capture(result.json, (next) => createBucket(next))) return;
+    if (!result.ok) {
+      state.setError(result.status === 402 ? result.error || 'Purchase the storage plan before creating a bucket.' : result.error);
+    } else {
       setBucketName('');
       setPublicAccess(false);
     }
@@ -92,21 +103,53 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
     await state.load();
   }
 
-  async function deleteObject(key: string) {
+  async function deleteObject(key: string, tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!active) return;
+    if (!tokens && !window.confirm(`Delete object ${key}?`)) return;
     state.setBusy(true);
-    const result = await sendJson('/api/cloud/storage', 'POST', {
-      action: 'delete_object',
-      bucketId: text(active.id),
-      bucket: text(active.name, text(active.id)),
-      key,
-    });
+    const result = await sendJson(
+      '/api/cloud/storage',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'delete_object',
+          bucketId: text(active.id),
+          bucket: text(active.name, text(active.id)),
+          key,
+        },
+        tokens,
+      ),
+    );
     state.setBusy(false);
-    if (!result.ok) state.setError(result.error);
+    if (gateway.capture(result.json, (next) => deleteObject(key, next))) return;
+    if (!result.ok) state.setError(result.status === 402 ? result.error || 'Purchase the storage plan before deleting objects.' : result.error);
     await loadObjects(text(active.id, text(active.name)));
   }
 
+  async function deleteBucket(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!active) return;
+    if (!tokens && !window.confirm('Delete this bucket?')) return;
+    state.setBusy(true);
+    const result = await sendJson(
+      '/api/cloud/storage',
+      'POST',
+      withGatewayOptions(
+        {
+          action: 'delete_bucket',
+          id: text(active.id),
+          force: Number(active.objects || 0) > 0,
+        },
+        tokens,
+      ),
+    );
+    state.setBusy(false);
+    if (gateway.capture(result.json, (next) => deleteBucket(next))) return;
+    if (!result.ok) state.setError(result.status === 402 ? result.error || 'Purchase the storage plan before deleting a bucket.' : result.error);
+    await state.load();
+  }
+
   return (
+    <>
     <LeafShell
       contract={contract}
       leaf={leaf}
@@ -309,13 +352,7 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
                 <ConsoleBtn
                   variant="danger"
                   disabled={state.busy}
-                  onClick={() =>
-                    void sendJson('/api/cloud/storage', 'POST', {
-                      action: 'delete_bucket',
-                      id: text(active.id),
-                      force: Number(active.objects || 0) > 0,
-                    }).then(() => state.load())
-                  }
+                  onClick={() => void deleteBucket()}
                 >
                   Delete selected bucket
                 </ConsoleBtn>
@@ -328,5 +365,7 @@ export function StorageLeaves({ contract, leaf }: { contract: DeskContract; leaf
         </div>
       ) : null}
     </LeafShell>
+    {gateway.modal}
+    </>
   );
 }

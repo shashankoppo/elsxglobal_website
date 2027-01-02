@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { LeafShell, LeafTable, Field, Unsupported, inputClass, areaClass } from '@/components/portal/leaves/LeafShell';
-import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
+import { asList, dataOf, getJson, matchesQuery, mutationError, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import { DEFAULT_WORKER_SCRIPT } from '@/lib/workers/inventory';
@@ -140,7 +140,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => saveWorker(action, next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The worker write is waiting for approval on this leaf.';
+      const message = mutationError(result, 'The worker write is waiting for approval on this leaf.', 'Purchase the Workers plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -205,7 +205,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => setStatus(id, resume, next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The worker status change is waiting for approval on this leaf.';
+      const message = mutationError(result, 'The worker status change is waiting for approval on this leaf.', 'Purchase the Workers plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -215,6 +215,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
   }
 
   async function remove(id: string, tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
+    if (!tokens && !window.confirm('Delete this worker?')) return;
     state.setBusy(true);
     const result = await sendJson(
       `/api/cloud/workers?id=${encodeURIComponent(id)}`,
@@ -224,7 +225,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => remove(id, next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The worker delete is waiting for staff approval on this leaf.';
+      const message = mutationError(result, 'The worker delete is waiting for staff approval on this leaf.', 'Purchase the Workers plan before deleting a worker.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -247,7 +248,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => saveRoute(next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The route save is waiting for confirmation on this leaf.';
+      const message = mutationError(result, 'The route save is waiting for confirmation on this leaf.', 'Purchase the Workers plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -271,7 +272,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => saveHostname(next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The hostname save is waiting for confirmation on this leaf.';
+      const message = mutationError(result, 'The hostname save is waiting for confirmation on this leaf.', 'Purchase the Workers plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -302,7 +303,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => saveVariable(next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The variable save is waiting for confirmation on this leaf.';
+      const message = mutationError(result, 'The variable save is waiting for confirmation on this leaf.', 'Purchase the Workers plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;
@@ -323,7 +324,7 @@ export function WorkersLeaves({ contract, leaf }: { contract: DeskContract; leaf
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => deleteVariable(key, next))) return;
     if (!result.ok || result.status === 202) {
-      const message = result.error || 'The variable delete is waiting for staff approval on this leaf.';
+      const message = mutationError(result, 'The variable delete is waiting for staff approval on this leaf.', 'Purchase the Workers plan before changing this desk.');
       state.setError(message);
       if (tokens) throw new Error(message);
       return;

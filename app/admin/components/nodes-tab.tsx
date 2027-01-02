@@ -3,6 +3,7 @@
 import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import { useState, useEffect } from 'react';
 import { adminFetch } from './admin-fetch';
+import { useAdmin } from '../layout-client';
 import { Loader2, Plus, Server, Edit3, Trash2, CheckCircle, AlertCircle, Save, X as XIcon, Lock } from 'lucide-react';
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -27,6 +28,10 @@ function isLocalComputeType(raw: unknown): boolean {
 }
 
 export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m: string) => void }) {
+  const adminCtx = useAdmin();
+  const canWrite = Boolean(
+    adminCtx?.admin?.permissions?.includes('admin.nodes.write') || adminCtx?.admin?.role === 'master',
+  );
   const [nodes, setNodes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<any | null>(null);
@@ -154,7 +159,7 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
           <h1 className="text-xl font-semibold tracking-tight text-foreground">Infrastructure Nodes &amp; Bare-Metal Servers</h1>
           <p className="text-[13px] text-muted-foreground mt-1">Manage Proxmox, local Docker compute, panel hosts, and manual bare-metal servers</p>
         </div>
-        {!editing && (
+        {!editing && canWrite ? (
           <button
             onClick={() =>
               setEditing({
@@ -176,7 +181,7 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
           >
             <Plus className="h-3.5 w-3.5" /> Add Node
           </button>
-        )}
+        ) : null}
       </div>
 
       {loading ? (
@@ -271,11 +276,13 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
             </div>
           </div>
 
+          {canWrite ? (
           <div className="mt-6 flex justify-end gap-3">
             <button onClick={handleSave} disabled={saving} className="inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-medium hover:bg-primary/90 disabled:opacity-50">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Save Node
             </button>
           </div>
+          ) : null}
         </div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden animate-fade-in">
@@ -324,6 +331,8 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
                       </td>
                       <td className="px-4 py-2 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
+                          {canWrite ? (
+                          <>
                           <button onClick={() => testConnection(node.id)} disabled={testing === node.id} className="px-2 py-1 rounded-md bg-muted/50 hover:bg-muted text-foreground text-[11px] inline-flex items-center gap-1" title="Live Health Probe">
                             {testing === node.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle className="h-3 w-3 text-signal" />} Probe
                           </button>
@@ -333,6 +342,8 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
                           <button onClick={() => handleDelete(node.id)} className="p-1 rounded-md text-destructive hover:bg-destructive/10" title="Delete">
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
+                          </>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

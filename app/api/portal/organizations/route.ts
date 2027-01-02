@@ -142,7 +142,7 @@ async function deskPost(request: Request) {
           subject: 'You were invited to an ELSxGlobal organization',
           message:
             'A teammate invited you to an agency organization. Sign in to Portal → Agency / Org and accept the invite before shared seats open.',
-          href: '/portal/organization',
+          href: '/org-invite',
         });
         const { notifyUser } = await import('@/lib/notifications');
         if (member?.user_id) {
@@ -151,7 +151,7 @@ async function deskPost(request: Request) {
             type: 'system',
             title: 'Organization invite',
             message: 'Accept the invite in Agency / Org to join the organization.',
-            href: '/portal/organization',
+            href: '/org-invite',
             severity: 'info',
           });
         }

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, Unsupported, inputClass, areaClass } from '@/components/portal/leaves/LeafShell';
-import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
+import { asList, dataOf, getJson, matchesQuery, mutationError, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
@@ -25,7 +25,7 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState<Record<string, unknown>[]>([]);
   const [consumed, setConsumed] = useState<Record<string, unknown> | null>(null);
-  const gateway = useLeafGatewayConfirm();
+  const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
 
   const filtered = useMemo(
     () => queues.filter((row) => matchesQuery(`${text(row.name)} ${text(row.deadLetterQueue)}`, search)),
@@ -66,13 +66,14 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => createQueue(next))) return;
-    if (!result.ok) state.setError(result.error);
+    if (!result.ok) state.setError(mutationError(result, 'The queue was not saved.', 'Purchase the Queues plan before creating a queue.'));
     else state.setNotice(`Queue ${name.trim()} recorded.`);
     await state.load();
   }
 
   async function deleteQueue(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!selected) return;
+    if (!tokens && !window.confirm('Delete this queue?')) return;
     state.setBusy(true);
     const result = await sendJson(
       `/api/cloud/queues?id=${encodeURIComponent(text(selected.id))}`,
@@ -81,7 +82,7 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => deleteQueue(next))) return;
-    if (!result.ok) state.setError(result.error);
+    if (!result.ok) state.setError(mutationError(result, 'The queue was not deleted.', 'Purchase the Queues plan before deleting a queue.'));
     else state.setNotice('Queue record deleted.');
     await state.load();
   }
@@ -99,7 +100,7 @@ export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf:
     });
     state.setBusy(false);
     if (!result.ok) {
-      state.setError(result.error);
+      state.setError(mutationError(result, 'The queue action was not saved.', 'Purchase the Queues plan before changing this desk.'));
       return result;
     }
     if (action === 'consume') {

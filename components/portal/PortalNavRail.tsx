@@ -64,6 +64,8 @@ export const PORTAL_NAV_ICONS: Record<string, LucideIcon> = {
   '/portal/cloud/queues': Layers,
   '/portal/cloud/kv': Database,
   '/portal/cloud/pages': Globe,
+  '/portal/cloud/git': Globe,
+  '/portal/cloud/automation': Layers,
   '/portal/service': Server,
   '/portal/deploy': Server,
   '/portal/zero-trust': Shield,

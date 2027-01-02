@@ -51,9 +51,34 @@ type Identity = {
  * Staff bypass. Everyone else needs a paid order (optionally matching plan category)
  * or an existing service row.
  */
+const ANY_CLOUD_CATEGORIES = new Set<PlanCategory>([
+  'edge_compute',
+  'object_storage',
+  'ai_services',
+  'analytics',
+  'containers',
+  'managed_db',
+  'dns',
+  'tunnels',
+  'pages',
+  'kv_store',
+  'queues',
+  'cdn',
+  'waf',
+  'privacy',
+]);
+
+function hasAnyCloudCategory(rows: OwnedPlanRecord[]): boolean {
+  const categories = categoriesFromOwnedRows(rows);
+  for (const category of categories) {
+    if (ANY_CLOUD_CATEGORIES.has(category)) return true;
+  }
+  return false;
+}
+
 export async function blockUnpaidCloudCreate(
   user: Identity | null,
-  opts?: { category?: PlanCategory }
+  opts?: { category?: PlanCategory; anyCloud?: boolean }
 ): Promise<NextResponse | null> {
   if (!user?.id) {
     return NextResponse.json(
@@ -87,7 +112,8 @@ export async function blockUnpaidCloudCreate(
       .limit(50);
 
     if (orders && orders.length > 0) {
-      if (!opts?.category) {
+      if (opts?.anyCloud && hasAnyCloudCategory(orders as OwnedPlanRecord[])) return null;
+      if (!opts?.category && !opts?.anyCloud) {
         return NextResponse.json(
           {
             error: 'This create needs a matching paid plan category. A different product on the account does not unlock it.',
@@ -96,18 +122,23 @@ export async function blockUnpaidCloudCreate(
           { status: 402 }
         );
       }
-      const hasCategory = categoriesFromOwnedRows(orders as OwnedPlanRecord[]).has(opts.category);
-      if (hasCategory) return null;
+      if (opts?.category) {
+        const hasCategory = categoriesFromOwnedRows(orders as OwnedPlanRecord[]).has(opts.category);
+        if (hasCategory) return null;
+      }
     }
 
-    if (opts?.category) {
+    if (opts?.category || opts?.anyCloud) {
       const { data: services } = await admin
         .from('hosting_services')
         .select('id, plan_id, plan_name, tier, specs_json')
         .in('user_id', ownerIds)
         .limit(50);
-      const hasService = categoriesFromOwnedRows((services || []) as OwnedPlanRecord[]).has(opts.category);
-      if (hasService) return null;
+      if (opts?.anyCloud && hasAnyCloudCategory((services || []) as OwnedPlanRecord[])) return null;
+      if (opts?.category) {
+        const hasService = categoriesFromOwnedRows((services || []) as OwnedPlanRecord[]).has(opts.category);
+        if (hasService) return null;
+      }
     }
 
     const { data: memberships } = await admin

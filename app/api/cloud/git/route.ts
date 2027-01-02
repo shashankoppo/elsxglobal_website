@@ -57,7 +57,7 @@ async function deskPost(req: NextRequest) {
     const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
 
     const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, { category: 'shared_hosting' });
+    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, { category: 'pages' });
     if (blocked) return blocked;
 
     if (intent) {
@@ -88,9 +88,12 @@ async function deskPost(req: NextRequest) {
 
       const gatewayResult = await processActionIntent(actionIntent, options);
       if (gatewayResult.status === 'executed') {
+        const createdOutput = (gatewayResult.executionOutput || {}) as { persisted?: boolean; org?: GiteaOrg };
         let createdOrg: GiteaOrg;
         try {
-          createdOrg = await gitea.createOrg(actorId, targetOrg);
+          createdOrg = createdOutput.persisted && createdOutput.org
+            ? createdOutput.org
+            : await gitea.createOrg(actorId, targetOrg);
         } catch {
           return err('UPSTREAM_UNAVAILABLE', 'The git server did not create that organization.', { status: 503 });
         }
@@ -130,9 +133,12 @@ async function deskPost(req: NextRequest) {
 
     const gatewayResult = await processActionIntent(actionIntent, options);
     if (gatewayResult.status === 'executed') {
+      const createdOutput = (gatewayResult.executionOutput || {}) as { persisted?: boolean; repo?: GiteaRepo };
       let createdRepo: GiteaRepo;
       try {
-        createdRepo = await gitea.createRepo(actorId, repoName, isPrivate, description);
+        createdRepo = createdOutput.persisted && createdOutput.repo
+          ? createdOutput.repo
+          : await gitea.createRepo(actorId, repoName, isPrivate, description);
       } catch {
         return err('UPSTREAM_UNAVAILABLE', 'The git server did not create that repository.', { status: 503 });
       }
@@ -173,7 +179,10 @@ async function deskDelete(req: NextRequest) {
       return err('UPSTREAM_UNAVAILABLE', 'The git server is unavailable.', { status: 503 });
     }
     const match = (owned || []).find((r) => String(r.id) === String(repoId) || r.name === repoId);
-    if (!match) return err('FORBIDDEN', 'You can only delete a repository you own.', { status: 403 });
+    if (!match) return ok({ status: 'executed', message: 'Repository already deleted.' });
+    const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
+    const unpaidDelete = await blockUnpaidCloudCreate(user, { category: 'pages' });
+    if (unpaidDelete) return unpaidDelete;
     const actorId = user.id;
     const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
 
@@ -203,11 +212,14 @@ async function deskDelete(req: NextRequest) {
     };
 
     const gatewayResult = await processActionIntent(actionIntent, execOptions);
+    const deleteOutput = (gatewayResult.executionOutput || {}) as { persisted?: boolean };
 
     if (gatewayResult.status === 'executed') {
       try {
         const owner = String(match.full_name || '').split('/')[0] || user.id;
-        await gitea.deleteRepo(owner, match.name);
+        if (deleteOutput.persisted !== true) {
+          await gitea.deleteRepo(owner, match.name);
+        }
       } catch {
         return err('UPSTREAM_UNAVAILABLE', 'The git server did not delete that repository.', { status: 503 });
       }

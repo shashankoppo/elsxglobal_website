@@ -500,7 +500,7 @@ export async function POST(req: NextRequest) {
       if (!name) return err('BAD_REQUEST', 'Bucket name is required for deletion.', { status: 400 });
 
       const { data: existingBucket } = await ownedBucket(supabase, ownerIds, String(name));
-      if (!existingBucket) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
+      if (!existingBucket) return ok({ status: 'executed', message: 'Bucket already deleted.' });
       const bucketTenant = String(existingBucket.tenant_id || tenantId);
       if (!(await callerMayOperateCloudOwner(supabase, user.id, bucketTenant))) {
         return err('FORBIDDEN', 'Operator seat required to delete this bucket.', { status: 403 });

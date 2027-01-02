@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
 import { getActivePlans } from '@/lib/platform/plan-registry';
+import { useAdmin } from '../layout-client';
 
 type Listing = {
   id?: string;
@@ -18,6 +19,10 @@ type Listing = {
 };
 
 export default function AdminMarketplacePage() {
+  const adminCtx = useAdmin();
+  const canWrite = Boolean(
+    adminCtx?.admin?.permissions?.includes('admin.plans.write') || adminCtx?.admin?.role === 'master',
+  );
   const [msg, setMsg] = useState('');
   const [listings, setListings] = useState<Listing[]>([]);
   const [offers, setOffers] = useState<Array<Record<string, unknown>>>([]);
@@ -32,12 +37,10 @@ export default function AdminMarketplacePage() {
   });
 
   async function load() {
-    const [syncRes, listRes, offerRes] = await Promise.all([
-      adminFetch('marketplace-sync-seeds', {}),
+    const [listRes, offerRes] = await Promise.all([
       adminFetch('marketplace-list-listings', { limit: 500 }),
       adminFetch('marketplace-list-private-offers', { limit: 500 }),
     ]);
-    const syncJson = await syncRes.json().catch(() => ({}));
     const listJson = await listRes.json().catch(() => ({}));
     const offerJson = await offerRes.json().catch(() => ({}));
     if (!listRes.ok || !offerRes.ok) {
@@ -52,13 +55,19 @@ export default function AdminMarketplacePage() {
     }
     setListings((listJson as { listings?: Listing[] }).listings || []);
     setOffers((offerJson as { offers?: Array<Record<string, unknown>> }).offers || []);
+  }
+
+  async function syncSeeds() {
+    if (!canWrite) return;
+    if (!window.confirm('Sync first-party marketplace listings from the registry?')) return;
+    const syncRes = await adminFetch('marketplace-sync-seeds', {});
+    const syncJson = await syncRes.json().catch(() => ({}));
     if (!syncRes.ok) {
-      setMsg((syncJson as { error?: string }).error || 'Listings loaded, but seed sync failed');
+      setMsg((syncJson as { error?: string }).error || 'Seed sync failed');
       return;
     }
-    if (syncJson.upserted != null) {
-      setMsg(`Synced ${syncJson.upserted} first-party listings`);
-    }
+    setMsg(`Synced ${syncJson.upserted ?? 0} first-party listings`);
+    await load();
   }
 
   useEffect(() => {
@@ -118,6 +127,15 @@ export default function AdminMarketplacePage() {
           Sync catalog, review/publish listings, create private offers. Customer CTA is Enable module — not a package
           download.
         </p>
+        {canWrite ? (
+          <button
+            type="button"
+            onClick={() => void syncSeeds()}
+            className="mt-3 rounded border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
+          >
+            Sync registry seeds
+          </button>
+        ) : null}
       </div>
 
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}

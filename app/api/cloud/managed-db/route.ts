@@ -470,7 +470,7 @@ async function deskPost(req: NextRequest) {
       if (!id) return err('BAD_REQUEST', 'Database ID is required.', { status: 400 });
       const { data: existing, error: readError } = await ownedDatabase(supabase, ownerIds, id);
       if (readError) return err('PERSIST_FAILED', 'The database could not be read.', { status: 503 });
-      if (!existing) return err('NOT_FOUND', 'Database not found.', { status: 404 });
+      if (!existing) return ok({ status: 'executed', message: 'Database record already deleted.' });
       if (!(await callerMayOperateCloudOwner(supabase, user.id, String((existing as { user_id?: string }).user_id || user.id)))) {
         return err('FORBIDDEN', 'Operator seat required to delete this database.', { status: 403 });
       }

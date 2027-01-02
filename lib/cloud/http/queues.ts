@@ -436,7 +436,7 @@ export async function POST(req: NextRequest) {
       const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
       const { data: existing, error: readError } = await ownedQueue(supabase, ownerIds, id);
       if (readError) return err('PERSIST_FAILED', 'The queue could not be read.', { status: 503 });
-      if (!existing) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
+      if (!existing) return ok({ status: 'executed', message: 'Queue record already deleted.' });
       const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(existing.user_id || user.id));
       if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
 

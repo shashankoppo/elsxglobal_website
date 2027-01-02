@@ -54,8 +54,7 @@ export const CORE_HOSTING_PLANS: Record<string, Plan> = (() => {
 })();
 
 /**
- * Universal plan resolver. Given ANY planId from any marketing page or query string,
- * returns a fully structured Plan object with zero risk of "Plan Not Found".
+ * Resolve a published plan id. Unknown ids throw so checkout can show Plan Not Found.
  */
 export function resolvePlan(planId: string, searchParams?: { get: (name: string) => string | null } | null): Plan {
   const cleanId = (planId || '').trim().toLowerCase();
@@ -135,21 +134,5 @@ export function resolvePlan(planId: string, searchParams?: { get: (name: string)
     }
   }
 
-  // 5. Intelligent Fallback: Generate valid plan metadata from the ID
-  // e.g. "cloud-vps-pro" -> "Cloud Vps Pro"
-  const formattedName = cleanId
-    .split(/[-_]/)
-    .filter(Boolean)
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-
-  return {
-    id: cleanId || 'cloud-standard',
-    name: formattedName ? `${formattedName} Hosting Plan` : 'VaultHost Cloud Standard',
-    tier: cleanId.includes('vps') ? 'vps' : cleanId.includes('wp') ? 'wordpress' : 'cloud',
-    price_monthly: 799,
-    price_annual: 639,
-    features: ['Catalog compute labels', 'Staff fulfillment after payment', 'Ticket review during staff hours'],
-    short_description: `Production enterprise hosting plan for ${formattedName || 'VaultHost Cloud'}.`,
-  };
+  throw new Error(cleanId ? `Unknown plan ${cleanId}` : 'Plan id is required');
 }

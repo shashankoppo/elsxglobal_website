@@ -49,6 +49,7 @@ export default function AdminOrchestrationPage() {
   }, [load]);
 
   async function processBatch() {
+    if (!window.confirm('Process the next orchestration batch?')) return;
     setBusy('process');
     setMsg('');
     const res = await adminFetch('process-orchestration-batch', { limit: 10 });
@@ -115,6 +116,7 @@ export default function AdminOrchestrationPage() {
           {busy === 'load' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
           Refresh
         </button>
+        {(context?.admin?.permissions || []).includes('admin.diagnostics') || context?.admin?.role === 'master' ? (
         <button
           type="button"
           disabled={Boolean(busy)}
@@ -124,6 +126,7 @@ export default function AdminOrchestrationPage() {
           <Play className="h-3.5 w-3.5" />
           {busy === 'process' ? 'Processing…' : 'Process batch'}
         </button>
+        ) : null}
       </div>
 
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}

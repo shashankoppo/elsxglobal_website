@@ -22,7 +22,7 @@ export default function PlansHubPage() {
       name: plan?.name ?? landing.headline,
       body: plan ? planSummary(plan) : landing.headline,
       href: `${landing.path}/`,
-      price: plan?.category === 'ssl' ? landing.priceLabel.replace('/ mo', '/ yr') : landing.priceLabel,
+      price: landing.priceLabel,
     }
   })
 

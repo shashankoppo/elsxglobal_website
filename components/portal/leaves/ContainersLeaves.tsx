@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, inputClass } from '@/components/portal/leaves/LeafShell';
-import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
+import { asList, dataOf, getJson, matchesQuery, mutationError, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { useProductLeaf } from '@/hooks/use-product-leaf';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
@@ -31,7 +31,7 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
   const [workloads, setWorkloads] = useState<Record<string, unknown>[]>([]);
   const [logs, setLogs] = useState<Record<string, unknown>[]>([]);
   const [detailMeters, setDetailMeters] = useState<Record<string, unknown>>({});
-  const gateway = useLeafGatewayConfirm();
+  const gateway = useLeafGatewayConfirm({ onSettled: () => state.load() });
 
   const filtered = useMemo(
     () => namespaces.filter((row) => matchesQuery(`${text(row.displayName, text(row.name))} ${text(row.namespace)}`, search)),
@@ -88,7 +88,7 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => createNamespace(next))) return;
-    if (!result.ok) state.setError(result.error);
+    if (!result.ok) state.setError(mutationError(result, 'The namespace was not saved.', 'Purchase the Containers plan before creating a namespace.'));
     else state.setNotice('Namespace recorded.');
     await state.load();
   }
@@ -113,13 +113,14 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => createWorkload(next))) return;
-    if (!result.ok) state.setError(result.error);
+    if (!result.ok) state.setError(mutationError(result, 'The workload was not saved.', 'Purchase the Containers plan before creating a workload.'));
     else state.setNotice('Workload recorded.');
     await loadNamespace(text(selected.id));
   }
 
   async function deleteNamespace(tokens?: { confirmationToken?: string; stepUpAuthToken?: string; intentId?: string }) {
     if (!selected) return;
+    if (!tokens && !window.confirm('Delete this namespace?')) return;
     state.setBusy(true);
     const result = await sendJson(
       `/api/cloud/containers?id=${encodeURIComponent(text(selected.id))}`,
@@ -128,7 +129,7 @@ export function ContainersLeaves({ contract, leaf }: { contract: DeskContract; l
     );
     state.setBusy(false);
     if (gateway.capture(result.json, (next) => deleteNamespace(next))) return;
-    if (!result.ok) state.setError(result.error);
+    if (!result.ok) state.setError(mutationError(result, 'The namespace was not deleted.', 'Purchase the Containers plan before deleting a namespace.'));
     else state.setNotice('Namespace record deleted.');
     await state.load();
   }

@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { GET as dnsGet, POST as dnsPost, DELETE as dnsDelete } from '@/lib/cloud/http/dns';
+import { GET as dnsGet, POST as dnsPost, PATCH as dnsPatch, DELETE as dnsDelete } from '@/lib/cloud/http/dns';
 import { withDeskEvents } from '@/lib/bus/wrapDesk';
 import { PowerDNSClient } from '@/lib/dns/powerdns';
 
@@ -30,9 +30,11 @@ async function dnsGetWithProbe(req: Request) {
 const handlers = withDeskEvents('desk.dns', {
   GET: dnsGetWithProbe,
   POST: dnsPost,
+  PATCH: dnsPatch,
   DELETE: dnsDelete,
 });
 
 export const GET = handlers.GET;
 export const POST = handlers.POST;
+export const PATCH = handlers.PATCH;
 export const DELETE = handlers.DELETE;

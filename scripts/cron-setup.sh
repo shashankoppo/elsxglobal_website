@@ -64,6 +64,9 @@ CRON_CONTENT="# ================================================================
 # A-03: hourly storage/tunnel meter collectors (secret from env or /opt/elsxglobal/.cron-env)
 0 * * * * METER_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/meter-collect.mjs >> $LOG_DIR/meter-collect.log 2>&1
 
+# VaultDNS delegation, PowerDNS reconciliation, and query meter
+15 * * * * DNS_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/dns-collect.mjs >> $LOG_DIR/dns-collect.log 2>&1
+
 # Worker cron triggers every minute on this control plane
 * * * * * WORKER_CRON_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/worker-cron-collect.mjs >> $LOG_DIR/worker-cron-collect.log 2>&1
 
@@ -102,6 +105,7 @@ info "  • Nightly DB backup at 2:00 AM UTC → $BACKUP_DIR/"
 info "  • Health monitor + auto-heal every 5 minutes → $LOG_DIR/health.log"
 info "  • Ecosystem monitors every 5 minutes → $LOG_DIR/ecosystem-collect.log"
 info "  • Hourly meter collectors (storage/tunnel) → $LOG_DIR/meter-collect.log"
+info "  • Hourly VaultDNS collect (delegation, reconcile, meter) → $LOG_DIR/dns-collect.log"
 info "  • Domain registrar sync every 2 hours → $LOG_DIR/domain-sync.log"
 info "  • Daily renewal notification collector (06:15 UTC) → $LOG_DIR/notification-collect.log"
 info "  • Portal alert evaluation every 15 minutes → $LOG_DIR/alert-collect.log"

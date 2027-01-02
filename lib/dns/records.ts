@@ -133,13 +133,32 @@ export function fqdnForRecord(name: string, zoneDomain: string): string {
   return `${name}.${zoneDomain}`;
 }
 
-export function inventoryNameservers(zoneNameservers?: string[] | null): string[] {
-  if (Array.isArray(zoneNameservers) && zoneNameservers.length > 0) {
-    return zoneNameservers.map((ns) => String(ns).replace(/\.$/, '')).filter(Boolean);
+export const DEFAULT_DNS_NAMESERVERS = ['ns1.vaulthost.cloud', 'ns2.vaulthost.cloud'] as const;
+
+export function normalizeNameserverList(raw: unknown): string[] {
+  const source = Array.isArray(raw)
+    ? raw
+    : String(raw || '')
+        .split(',')
+        .map((value) => value.trim());
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const value of source) {
+    const host = String(value || '')
+      .trim()
+      .replace(/\.$/, '')
+      .toLowerCase();
+    if (!host || !isHostname(host) || seen.has(host)) continue;
+    seen.add(host);
+    out.push(host);
   }
-  const fromEnv = String(process.env.DNS_NAMESERVERS || '')
-    .split(',')
-    .map((ns) => ns.trim().replace(/\.$/, ''))
-    .filter(Boolean);
-  return fromEnv;
+  return out;
+}
+
+export function inventoryNameservers(zoneNameservers?: string[] | null): string[] {
+  const stored = normalizeNameserverList(zoneNameservers);
+  if (stored.length > 0) return stored;
+  const fromEnv = normalizeNameserverList(process.env.DNS_NAMESERVERS || '');
+  if (fromEnv.length > 0) return fromEnv;
+  return [...DEFAULT_DNS_NAMESERVERS];
 }

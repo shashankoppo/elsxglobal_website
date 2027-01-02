@@ -1,4 +1,10 @@
 import { createClient } from '@/lib/supabase/resilientClient';
+import {
+  canonicalRrContent,
+  mergeRrset,
+  removeRrMember,
+  type RrMember,
+} from '@/lib/dns/rrset';
 
 export interface Zone {
   id: string;
@@ -29,6 +35,12 @@ export interface PowerDNSResponse<T = any> {
  * PowerDNS Authoritative DNS API Client.
  * Manages zones, DNS records, DNSSEC, and cache operations.
  */
+function sanitizePowerDnsError(message: string): string {
+  return String(message || 'PowerDNS request failed')
+    .replace(/X-API-Key\s*[:=]\s*\S+/gi, 'X-API-Key: [redacted]')
+    .replace(/powerdns_api_key["']?\s*[:=]\s*["']?[^"',\s]+/gi, 'powerdns_api_key=[redacted]');
+}
+
 export class PowerDNSClient {
   private config: Record<string, any>;
   private configLoaded: boolean = false;
@@ -155,7 +167,19 @@ export class PowerDNSClient {
       const res = await this.fetchAPI('/api/v1/servers/localhost/zones', 'POST', payload);
       if (!res.ok) {
         const errorText = await res.text();
-        return { success: false, error: `Failed to create zone: ${errorText}` };
+        if (res.status === 409 || /already exists|Conflict/i.test(errorText)) {
+          return {
+            success: true,
+            data: {
+              id: canonicalName,
+              name: canonicalName,
+              kind: 'Native',
+              dnssec: false,
+              serial: 0,
+            },
+          };
+        }
+        return { success: false, error: sanitizePowerDnsError(`Failed to create zone: ${errorText}`) };
       }
 
       const data = await res.json();
@@ -169,7 +193,7 @@ export class PowerDNSClient {
 
       return { success: true, data: zone };
     } catch (error: any) {
-      return { success: false, error: error.message || 'Unknown error occurred while creating zone' };
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while creating zone') };
     }
   }
 
@@ -184,12 +208,12 @@ export class PowerDNSClient {
       const res = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}`, 'DELETE');
       if (!res.ok && res.status !== 404) {
         const errorText = await res.text();
-        return { success: false, error: `Failed to delete zone: ${errorText}` };
+        return { success: false, error: sanitizePowerDnsError(`Failed to delete zone: ${errorText}`) };
       }
 
       return { success: true };
     } catch (error: any) {
-      return { success: false, error: error.message || 'Unknown error occurred while deleting zone' };
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while deleting zone') };
     }
   }
 
@@ -202,7 +226,7 @@ export class PowerDNSClient {
       const res = await this.fetchAPI('/api/v1/servers/localhost/zones', 'GET');
       if (!res.ok) {
         const errorText = await res.text();
-        return { success: false, error: `Failed to list zones: ${errorText}` };
+        return { success: false, error: sanitizePowerDnsError(`Failed to list zones: ${errorText}`) };
       }
 
       const rawZones: any[] = await res.json();
@@ -216,7 +240,7 @@ export class PowerDNSClient {
 
       return { success: true, data: zones };
     } catch (error: any) {
-      return { success: false, error: error.message || 'Unknown error occurred while listing zones' };
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while listing zones') };
     }
   }
 
@@ -231,7 +255,7 @@ export class PowerDNSClient {
       const res = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}`, 'GET');
       if (!res.ok) {
         const errorText = await res.text();
-        return { success: false, error: `Failed to retrieve records: ${errorText}` };
+        return { success: false, error: sanitizePowerDnsError(`Failed to retrieve records: ${errorText}`) };
       }
 
       const zoneData = await res.json();
@@ -268,7 +292,7 @@ export class PowerDNSClient {
 
       return { success: true, data: records };
     } catch (error: any) {
-      return { success: false, error: error.message || 'Unknown error occurred while listing records' };
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while listing records') };
     }
   }
 
@@ -277,42 +301,83 @@ export class PowerDNSClient {
    * @param zoneId Identifier or domain of the zone
    * @param record Record configuration to add
    */
-  async addRecord(zoneId: string, record: Omit<DNSRecord, 'id'>): Promise<PowerDNSResponse<any>> {
+  private async loadRrset(
+    zoneId: string,
+    name: string,
+    type: string
+  ): Promise<PowerDNSResponse<{ ttl: number; records: RrMember[] }>> {
     try {
       const canonicalId = this.canonicalZoneId(zoneId);
-      const recordName = this.canonicalZoneId(record.name);
-
-      let recordContent = record.content;
-      if (record.type === 'MX' && record.prio !== undefined && !recordContent.startsWith(`${record.prio} `)) {
-        recordContent = `${record.prio} ${recordContent}`;
-      }
-
-      const payload = {
-        rrsets: [
-          {
-            name: recordName,
-            type: record.type,
-            ttl: record.ttl || 300,
-            changetype: 'REPLACE',
-            records: [
-              {
-                content: recordContent,
-                disabled: record.disabled ?? false,
-              },
-            ],
-          },
-        ],
-      };
-
-      const res = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}`, 'PATCH', payload);
+      const recordName = this.canonicalZoneId(name);
+      const res = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}`, 'GET');
       if (!res.ok) {
         const errorText = await res.text();
-        return { success: false, error: `Failed to add record: ${errorText}` };
+        return { success: false, error: sanitizePowerDnsError(`Failed to retrieve records: ${errorText}`) };
       }
-
-      return { success: true };
+      const zoneData = (await res.json()) as {
+        rrsets?: Array<{ name?: string; type?: string; ttl?: number; records?: Array<{ content?: string; disabled?: boolean }> }>;
+      };
+      const match = (zoneData.rrsets || []).find(
+        (row) =>
+          String(row.name || '').toLowerCase() === recordName.toLowerCase() &&
+          String(row.type || '').toUpperCase() === String(type || '').toUpperCase()
+      );
+      return {
+        success: true,
+        data: {
+          ttl: Number(match?.ttl || 300),
+          records: (match?.records || []).map((row) => ({
+            content: String(row.content || ''),
+            disabled: Boolean(row.disabled),
+          })),
+        },
+      };
     } catch (error: any) {
-      return { success: false, error: error.message || 'Unknown error occurred while adding record' };
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while listing records') };
+    }
+  }
+
+  private async writeRrset(
+    zoneId: string,
+    name: string,
+    type: string,
+    ttl: number,
+    records: RrMember[]
+  ): Promise<PowerDNSResponse<any>> {
+    const canonicalId = this.canonicalZoneId(zoneId);
+    const recordName = this.canonicalZoneId(name);
+    const payload = {
+      rrsets: [
+        records.length === 0
+          ? { name: recordName, type, changetype: 'DELETE', records: [] }
+          : {
+              name: recordName,
+              type,
+              ttl: ttl || 300,
+              changetype: 'REPLACE',
+              records: records.map((row) => ({ content: row.content, disabled: Boolean(row.disabled) })),
+            },
+      ],
+    };
+    const res = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}`, 'PATCH', payload);
+    if (!res.ok && res.status !== 404) {
+      const errorText = await res.text();
+      return { success: false, error: sanitizePowerDnsError(`Failed to write record set: ${errorText}`) };
+    }
+    return { success: true };
+  }
+
+  async addRecord(zoneId: string, record: Omit<DNSRecord, 'id'>): Promise<PowerDNSResponse<any>> {
+    try {
+      const loaded = await this.loadRrset(zoneId, record.name, record.type);
+      if (!loaded.success || !loaded.data) {
+        return { success: false, error: loaded.error || 'Failed to read the current record set' };
+      }
+      const content = canonicalRrContent(record.type, record.content, record.prio);
+      const merged = mergeRrset(loaded.data.records, { content, disabled: record.disabled ?? false });
+      return this.writeRrset(zoneId, record.name, record.type, record.ttl || loaded.data.ttl || 300, merged);
+    } catch (error: any) {
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while adding record') };
     }
   }
 
@@ -332,29 +397,18 @@ export class PowerDNSClient {
    */
   async deleteRecord(zoneId: string, record: DNSRecord): Promise<PowerDNSResponse<any>> {
     try {
-      const canonicalId = this.canonicalZoneId(zoneId);
-      const recordName = this.canonicalZoneId(record.name);
-
-      const payload = {
-        rrsets: [
-          {
-            name: recordName,
-            type: record.type,
-            changetype: 'DELETE',
-            records: [],
-          },
-        ],
-      };
-
-      const res = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}`, 'PATCH', payload);
-      if (!res.ok) {
-        const errorText = await res.text();
-        return { success: false, error: `Failed to delete record: ${errorText}` };
+      const loaded = await this.loadRrset(zoneId, record.name, record.type);
+      if (!loaded.success || !loaded.data) {
+        return { success: false, error: loaded.error || 'Failed to read the current record set' };
       }
-
-      return { success: true };
+      const content = canonicalRrContent(record.type, record.content, record.prio);
+      const remaining = removeRrMember(loaded.data.records, content);
+      if (remaining.length === loaded.data.records.length && loaded.data.records.length === 0) {
+        return { success: true };
+      }
+      return this.writeRrset(zoneId, record.name, record.type, loaded.data.ttl || record.ttl || 300, remaining);
     } catch (error: any) {
-      return { success: false, error: error.message || 'Unknown error occurred while deleting record' };
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while deleting record') };
     }
   }
 
@@ -384,11 +438,111 @@ export class PowerDNSClient {
         }
       }
 
-      // Also rectify zone
-      await this.purgeCache(zoneId);
+      await this.rectifyZone(zoneId);
+      const material = await this.listDnssecMaterial(zoneId);
+      return { success: true, data: material.data };
+    } catch (error: any) {
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while enabling DNSSEC') };
+    }
+  }
+
+  async disableDNSSEC(zoneId: string): Promise<PowerDNSResponse<any>> {
+    try {
+      const canonicalId = this.canonicalZoneId(zoneId);
+      const listed = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}/cryptokeys`, 'GET');
+      if (listed.ok) {
+        const keys = (await listed.json()) as Array<{ id?: number }>;
+        for (const key of Array.isArray(keys) ? keys : []) {
+          if (key?.id == null) continue;
+          await this.fetchAPI(
+            `/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}/cryptokeys/${encodeURIComponent(String(key.id))}`,
+            'DELETE'
+          );
+        }
+      }
+      const patchRes = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}`, 'PUT', {
+        dnssec: false,
+      });
+      if (!patchRes.ok && patchRes.status !== 404) {
+        const errorText = await patchRes.text();
+        return { success: false, error: sanitizePowerDnsError(`Failed to disable DNSSEC: ${errorText}`) };
+      }
+      await this.rectifyZone(zoneId);
+      return { success: true, data: { ds: [], dnskey: [] } };
+    } catch (error: any) {
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while disabling DNSSEC') };
+    }
+  }
+
+  async listDnssecMaterial(zoneId: string): Promise<PowerDNSResponse<{ ds: string[]; dnskey: string[] }>> {
+    try {
+      const canonicalId = this.canonicalZoneId(zoneId);
+      const res = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}/cryptokeys`, 'GET');
+      if (!res.ok) {
+        const errorText = await res.text();
+        return { success: false, error: sanitizePowerDnsError(`Failed to read DNSSEC keys: ${errorText}`) };
+      }
+      const keys = (await res.json()) as Array<{ ds?: string[]; dnskey?: string; active?: boolean }>;
+      const ds: string[] = [];
+      const dnskey: string[] = [];
+      for (const key of Array.isArray(keys) ? keys : []) {
+        if (key.active === false) continue;
+        for (const row of key.ds || []) {
+          if (row) ds.push(String(row));
+        }
+        if (key.dnskey) dnskey.push(String(key.dnskey));
+      }
+      return { success: true, data: { ds, dnskey } };
+    } catch (error: any) {
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while reading DNSSEC keys') };
+    }
+  }
+
+  async rectifyZone(zoneId: string): Promise<PowerDNSResponse<any>> {
+    try {
+      const canonicalId = this.canonicalZoneId(zoneId);
+      const res = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}/rectify`, 'PUT');
+      if (!res.ok) {
+        const errorText = await res.text();
+        return { success: false, error: sanitizePowerDnsError(`Failed to rectify zone: ${errorText}`) };
+      }
       return { success: true };
     } catch (error: any) {
-      return { success: false, error: error.message || 'Unknown error occurred while enabling DNSSEC' };
+      return { success: false, error: sanitizePowerDnsError(error.message || 'Unknown error occurred while rectifying zone') };
+    }
+  }
+
+  async getZoneSerial(zoneId: string): Promise<number | null> {
+    const listed = await this.listRecords(zoneId);
+    if (!listed.success) return null;
+    try {
+      const canonicalId = this.canonicalZoneId(zoneId);
+      const res = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}`, 'GET');
+      if (!res.ok) return null;
+      const zone = (await res.json()) as { serial?: number };
+      return typeof zone.serial === 'number' ? zone.serial : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async readQueryStatistics(): Promise<PowerDNSResponse<{ queries: number }>> {
+    try {
+      const res = await this.fetchAPI('/api/v1/servers/localhost/statistics', 'GET');
+      if (!res.ok) {
+        return { success: false, error: 'PowerDNS statistics were not available.' };
+      }
+      const rows = (await res.json()) as Array<{ name?: string; value?: string | number }>;
+      let queries = 0;
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const name = String(row.name || '');
+        if (name === 'udp-queries' || name === 'tcp-queries') {
+          queries += Number(row.value || 0) || 0;
+        }
+      }
+      return { success: true, data: { queries } };
+    } catch (error: any) {
+      return { success: false, error: sanitizePowerDnsError(error.message || 'PowerDNS statistics were not available.') };
     }
   }
 
@@ -397,17 +551,7 @@ export class PowerDNSClient {
    * @param zoneId Identifier or domain of the zone
    */
   async purgeCache(zoneId: string): Promise<PowerDNSResponse<any>> {
-    try {
-      const canonicalId = this.canonicalZoneId(zoneId);
-      const res = await this.fetchAPI(`/api/v1/servers/localhost/zones/${encodeURIComponent(canonicalId)}/rectify`, 'PUT');
-      if (!res.ok) {
-        const errorText = await res.text();
-        return { success: false, error: `Failed to rectify zone cache: ${errorText}` };
-      }
-
-      return { success: true };
-    } catch (error: any) {
-      return { success: false, error: error.message || 'Unknown error occurred while purging cache' };
-    }
+    // No dnsdist/edge cache is deployed. Authoritative rectify is the only adapter action.
+    return this.rectifyZone(zoneId);
   }
 }

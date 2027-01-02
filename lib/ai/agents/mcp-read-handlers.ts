@@ -39,20 +39,37 @@ async function billingList(intent: ActionIntent, table: 'hosting_invoices' | 'ho
 
 async function dnsGetRecords(intent: ActionIntent) {
   const tenantId = tenantOf(intent);
-  const zone = String(paramsOf(intent).zoneId || paramsOf(intent).domain || '').trim();
+  const zoneKey = String(paramsOf(intent).zoneId || paramsOf(intent).domain || '').trim();
+  let zoneId = '';
+  if (zoneKey) {
+    const byId = await sb()
+      .from('cloud_dns_zones')
+      .select('id, domain')
+      .eq('tenant_id', tenantId)
+      .eq('id', zoneKey)
+      .maybeSingle();
+    const zoneRow = byId.data
+      ? byId.data
+      : (
+          await sb()
+            .from('cloud_dns_zones')
+            .select('id, domain')
+            .eq('tenant_id', tenantId)
+            .eq('domain', zoneKey.replace(/\.$/, '').toLowerCase())
+            .maybeSingle()
+        ).data;
+    if (!zoneRow?.id) throw new DomainError('not_found', 'DNS zone not found', 404);
+    zoneId = String(zoneRow.id);
+  }
   let q = sb()
     .from('cloud_dns_records')
     .select('id,zone_id,name,type,content,ttl,created_at')
     .eq('tenant_id', tenantId)
     .limit(100);
+  if (zoneId) q = q.eq('zone_id', zoneId);
   const { data, error } = await q;
   if (error) throw new DomainError('validation', 'Could not load DNS records', 500);
-  const rows = (data || []).filter((row) => {
-    if (!zone) return true;
-    const blob = `${row.zone_id || ''} ${row.name || ''}`.toLowerCase();
-    return blob.includes(zone.toLowerCase());
-  });
-  return { success: true, zone: zone || null, count: rows.length, records: rows };
+  return { success: true, zone: zoneKey || null, count: (data || []).length, records: data || [] };
 }
 
 async function kvRead(intent: ActionIntent, mode: 'get' | 'list') {

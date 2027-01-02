@@ -3,15 +3,20 @@ import path from 'path';
 import { getServiceRoleClient } from '@/lib/supabase/service-role';
 import { renderZoneFile, zoneFileName, type ZoneRecord } from '@/lib/dns/zonefile';
 import { PowerDNSClient } from '@/lib/dns/powerdns';
+import { resolvePlatformNameservers } from '@/lib/dns/nameservers';
 
 export function dnsZoneDir(): string {
   return String(process.env.DNS_ZONE_DIR || '/var/lib/vaulthost/dns-zones').trim();
 }
 
+/**
+ * Optional local zone-file writer. HTTP VaultDNS mutations publish through
+ * PowerDNS directly. This helper never writes a status outside the zone CHECK.
+ */
 export async function publishStoredZone(domain: string): Promise<{ published: boolean; detail: string }> {
   const zone = domain.replace(/\.$/, '').toLowerCase();
   const admin = getServiceRoleClient();
-  const { data: zoneRow } = await admin.from('cloud_dns_zones').select('id, domain').eq('domain', zone).maybeSingle();
+  const { data: zoneRow } = await admin.from('cloud_dns_zones').select('id, domain, status').eq('domain', zone).maybeSingle();
   if (!zoneRow?.id) return { published: false, detail: 'Zone is not stored.' };
   const { data: records } = await admin
     .from('cloud_dns_records')
@@ -30,22 +35,28 @@ export async function publishStoredZone(domain: string): Promise<{ published: bo
   }
 
   const pdns = new PowerDNSClient();
+  let publishedToAdapter = false;
   if (await pdns.isConfigured()) {
     if (!(await pdns.isHealthy())) {
       return { published: wroteFile, detail: 'PowerDNS is configured but did not answer.' };
     }
-    try {
-      await pdns.createZone(zone);
-    } catch {
-      /* zone may already exist */
+    const created = await pdns.createZone(zone, await resolvePlatformNameservers());
+    publishedToAdapter = Boolean(created.success) || /exist/i.test(String(created.error || ''));
+    if (!publishedToAdapter) {
+      return { published: false, detail: 'PowerDNS did not publish this zone.' };
     }
   }
 
-  const published = wroteFile || (await pdns.isHealthy().catch(() => false));
+  const published = wroteFile || publishedToAdapter;
   if (published) {
     await admin
       .from('cloud_dns_zones')
-      .update({ status: 'published', updated_at: new Date().toISOString() })
+      .update({
+        last_synced_at: new Date().toISOString(),
+        sync_status: publishedToAdapter ? 'synced' : 'pending',
+        last_sync_error: null,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', zoneRow.id);
   }
   return {
@@ -72,6 +83,7 @@ export async function ensurePublishedZone(input: {
         domain,
         status: 'pending_delegation',
         dnssec_status: 'disabled',
+        nameservers: await resolvePlatformNameservers(),
       })
       .select('id')
       .maybeSingle();

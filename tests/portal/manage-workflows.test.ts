@@ -14,7 +14,7 @@ describe('portal and admin management workflows', () => {
     expect(page).toMatch(/update_hostname/);
     expect(page).toMatch(/snapshot/);
     expect(page).toMatch(/hostInventory/);
-    expect(page).toMatch(/delete_dns_record/);
+    expect(page).toMatch(/Open VaultDNS/);
     expect(page).toMatch(/customerServiceSituation/);
     expect(page).toMatch(/Browser console/);
     expect(page).toMatch(/ConsoleTabs/);

@@ -77,7 +77,7 @@ export const API_CAPABILITIES: readonly ApiCapability[] = [
   },
   {
     path: '/api/cloud/dns',
-    methods: ['GET', 'POST'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     service: 'dns',
     description: 'VaultDNS zone and record management',
     mcpTool: 'vaulthost_dns_manage',

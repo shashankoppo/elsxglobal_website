@@ -30,8 +30,8 @@ export const VAULTHOST_MCP_TOOLS: McpToolDefinition[] = [
   // 1. vaulthost_dns_manage
   {
     name: 'vaulthost_dns_manage',
-    description: 'Manage DNS zones and records on VaultDNS authoritative edge network.',
-    riskTier: 1,
+    description: 'Read VaultDNS records for the caller tenant. Writes stay on /api/cloud/dns and /api/v1/dns.',
+    riskTier: 0,
     targetService: 'dns',
     inputSchema: {
       type: 'object',
@@ -39,7 +39,7 @@ export const VAULTHOST_MCP_TOOLS: McpToolDefinition[] = [
         zoneId: { type: 'string', description: 'The target DNS zone ID (e.g., example.com)' },
         action: { 
           type: 'string', 
-          enum: ['get_records', 'add_record', 'update_record', 'delete_record', 'purge_zone'], 
+          enum: ['get_records'], 
           description: 'The DNS operation verb' 
         },
         recordType: { type: 'string', enum: ['A', 'AAAA', 'CNAME', 'TXT', 'MX'], description: 'DNS record type' },

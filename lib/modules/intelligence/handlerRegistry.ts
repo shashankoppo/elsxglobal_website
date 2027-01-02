@@ -240,6 +240,34 @@ registerIntentHandler('compute', 'deploy_worker', routePersists);
 registerIntentHandler('compute', 'suspend_worker', routePersists);
 registerIntentHandler('compute', 'resume_worker', routePersists);
 registerIntentHandler('compute', 'delete_worker', persistComputeDelete);
+registerIntentHandler('dns', 'create_zone', routePersists);
+registerIntentHandler('dns', 'create_record', routePersists);
+registerIntentHandler('dns', 'update_record', routePersists);
+registerIntentHandler('dns', 'remove_record', routePersists);
+registerIntentHandler('dns', 'archive_zone', async (intent) => {
+  const zoneId = String((intent.parameters as { zoneId?: string } | undefined)?.zoneId || '');
+  if (!zoneId) return routePersists(intent);
+  const { persistDnsArchive } = await import('@/lib/dns/archive');
+  const result = await persistDnsArchive(zoneId, intent.actor.id);
+  if (!result.persisted) {
+    throw new DomainError('unavailable', 'The DNS zone archive did not complete.', 502);
+  }
+  return { ...result, executeInRoute: true };
+});
+registerIntentHandler('dns', 'rectify_zone', routePersists);
+registerIntentHandler('dns', 'toggle_dnssec', routePersists);
+registerIntentHandler('dns', 'enable_dnssec', routePersists);
+registerIntentHandler('dns', 'disable_dnssec', routePersists);
+registerIntentHandler('dns', 'purge_cache', routePersists);
+registerIntentHandler('dns', 'add_record', async () => {
+  throw new DomainError('validation', 'DNS writes stay on /api/cloud/dns or /api/v1/dns.', 501);
+});
+registerIntentHandler('dns', 'delete_record', async () => {
+  throw new DomainError('validation', 'DNS writes stay on /api/cloud/dns or /api/v1/dns.', 501);
+});
+registerIntentHandler('dns', 'purge_zone', async () => {
+  throw new DomainError('forbidden', 'DNS zone archive stays on /api/cloud/dns after staff approval.', 403);
+});
 
 /** AI gateway chat — AG audits; LiteLLM runs in /api/cloud/ai-gateway after executed. */
 async function aiGatewayPassthrough(intent: ActionIntent) {

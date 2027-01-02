@@ -5,7 +5,6 @@ import crypto from 'crypto';
 import { createClient } from '@/lib/supabase/resilientClient';
 import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
-import { PowerDNSClient } from '@/lib/dns/powerdns';
 import { deleteMailbox, provisionMailbox } from '@/lib/provisioning/mail';
 import { publicPanelError } from '@/lib/http/public-error';
 import { metricsPayloadLeaksSecret } from '@/lib/provisioning/metricsSelect';
@@ -522,78 +521,10 @@ async function deskPost(request: Request) {
       }
 
       case 'add_dns_record': {
-        const type = asText(body.type) || 'A';
-        const name = asText(body.name) || '@';
-        const value = asText(body.value);
-        const ttl = Number(body.ttl) || 3600;
-        const prio = body.prio ?? body.priority;
-        if (!value) {
-          return jsonError('Record value is required', 400);
-        }
-
-        const zoneDomain = asText(service.domain) || asText(service.hostname) || 'example.com';
-        let syncedPowerDns = false;
-        try {
-          const pdns = new PowerDNSClient();
-          const fullName = name === '@' ? zoneDomain : `${name}.${zoneDomain}`;
-          const pdnsRes = await pdns.addRecord(zoneDomain, {
-            zoneId: zoneDomain,
-            type: type as 'A',
-            name: fullName,
-            content: value,
-            ttl,
-            prio: prio ? Number(prio) : undefined,
-          });
-          if (pdnsRes.success) syncedPowerDns = true;
-        } catch (e: unknown) {
-          console.warn('[server-action add_dns_record] PowerDNS notice:', e instanceof Error ? e.message : e);
-        }
-
-        let { data: zoneRow } = await auth.supabase
-          .from('dns_zones')
-          .select('id')
-          .eq('user_id', ownerId)
-          .eq('domain', zoneDomain)
-          .maybeSingle();
-
-        if (!zoneRow) {
-          const { data: createdZone, error: zoneErr } = await auth.supabase
-            .from('dns_zones')
-            .insert({ user_id: ownerId, domain: zoneDomain, status: 'active' })
-            .select('id')
-            .single();
-          if (zoneErr) {
-            console.error('[server-action dns zone] insert failed');
-            return jsonError('The DNS zone was not saved.', 500);
-          }
-          zoneRow = createdZone;
-        }
-
-        const { data: dnsRow, error: dnsErr } = await auth.supabase
-          .from('dns_records')
-          .insert({
-            zone_id: zoneRow.id,
-            user_id: ownerId,
-            type,
-            name,
-            value,
-            ttl,
-            priority: prio ? Number(prio) : null,
-          })
-          .select('id, zone_id, user_id, type, name, value, ttl, priority, created_at')
-          .single();
-
-        if (dnsErr) {
-          console.error('[server-action dns] insert failed');
-          return jsonError('The DNS record was not saved.', 500);
-        }
-
-        return NextResponse.json({
-          ok: true,
-          record: dnsRow,
-          syncedPowerDns,
-          message: syncedPowerDns ? 'DNS record saved and synced to VaultDNS.' : 'DNS record saved.',
-        });
+        return jsonError(
+          'This host DNS write is retired. Edit delegated zones on /portal/cloud/dns or registrar-hosted records on the domain console.',
+          410
+        );
       }
 
       case 'list_host_inventory': {
@@ -615,20 +546,39 @@ async function deskPost(request: Request) {
           .limit(20);
         let dnsRecords: Array<Record<string, unknown>> = [];
         if (domainName) {
-          const { data: zone } = await auth.supabase
-            .from('dns_zones')
+          const { data: cloudZone } = await auth.supabase
+            .from('cloud_dns_zones')
             .select('id')
-            .eq('user_id', ownerId)
+            .eq('tenant_id', ownerId)
             .eq('domain', domainName)
             .maybeSingle();
-          if (zone?.id) {
+          if (cloudZone?.id) {
             const listed = await auth.supabase
-              .from('dns_records')
-              .select('id, type, name, value, ttl, priority, created_at')
-              .eq('zone_id', zone.id)
+              .from('cloud_dns_records')
+              .select('id, type, name, content, ttl, priority, created_at')
+              .eq('zone_id', cloudZone.id)
               .order('created_at', { ascending: false })
               .limit(50);
-            dnsRecords = (listed.data || []) as Array<Record<string, unknown>>;
+            dnsRecords = ((listed.data || []) as Array<Record<string, unknown>>).map((row) => ({
+              ...row,
+              value: row.content,
+            }));
+          } else {
+            const { data: zone } = await auth.supabase
+              .from('dns_zones')
+              .select('id')
+              .eq('user_id', ownerId)
+              .eq('domain', domainName)
+              .maybeSingle();
+            if (zone?.id) {
+              const listed = await auth.supabase
+                .from('dns_records')
+                .select('id, type, name, value, ttl, priority, created_at')
+                .eq('zone_id', zone.id)
+                .order('created_at', { ascending: false })
+                .limit(50);
+              dnsRecords = (listed.data || []) as Array<Record<string, unknown>>;
+            }
           }
         }
         return NextResponse.json({
@@ -674,41 +624,10 @@ async function deskPost(request: Request) {
       }
 
       case 'delete_dns_record': {
-        const recordId = asText(body.recordId);
-        if (!recordId) return jsonError('recordId required', 400);
-
-        const { data: existing } = await auth.supabase
-          .from('dns_records')
-          .select('id, type, name, value, ttl')
-          .eq('id', recordId)
-          .eq('user_id', ownerId)
-          .maybeSingle();
-
-        const zoneDomain = asText(service.domain) || asText(service.hostname);
-        if (existing && zoneDomain) {
-          try {
-            const pdns = new PowerDNSClient();
-            const fullName = existing.name === '@' ? zoneDomain : `${existing.name}.${zoneDomain}`;
-            await pdns.deleteRecord(zoneDomain, {
-              id: recordId,
-              zoneId: zoneDomain,
-              type: existing.type,
-              name: fullName,
-              content: existing.value,
-              ttl: existing.ttl || 3600,
-            });
-          } catch {
-            // Non-blocking fallback
-          }
-        }
-
-        await auth.supabase
-          .from('dns_records')
-          .delete()
-          .eq('id', recordId)
-          .eq('user_id', ownerId);
-
-        return NextResponse.json({ ok: true, message: 'DNS record deleted.' });
+        return jsonError(
+          'This host DNS write is retired. Edit delegated zones on /portal/cloud/dns or registrar-hosted records on the domain console.',
+          410
+        );
       }
 
       case 'create_email_account': {

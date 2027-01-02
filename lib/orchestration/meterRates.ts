@@ -20,7 +20,8 @@ export type MeterRateProduct =
   | 'bandwidth'
   | 'managed_db'
   | 'cdn_gb'
-  | 'waf_requests';
+  | 'waf_requests'
+  | 'dns_queries';
 
 const HOURS_PER_MONTH = 730;
 const WORKERS_STARTER_REQ_PER_DAY = 500_000;
@@ -73,6 +74,10 @@ export function resolveMeterUnitPricePaise(productType: MeterRateProduct): numbe
       const monthly = safePaiseFromPlan('waf-starter', 199900);
       return ceilPaise(monthly / (1_000_000), 1);
     }
+    case 'dns_queries': {
+      const monthly = safePaiseFromPlan('dns-starter', 99000);
+      return ceilPaise(monthly / (1_000_000), 1);
+    }
     default:
       return 1;
   }
@@ -88,4 +93,5 @@ export const METER_RATE_CARD: Record<MeterRateProduct, number> = {
   managed_db: resolveMeterUnitPricePaise('managed_db'),
   cdn_gb: resolveMeterUnitPricePaise('cdn_gb'),
   waf_requests: resolveMeterUnitPricePaise('waf_requests'),
+  dns_queries: resolveMeterUnitPricePaise('dns_queries'),
 };

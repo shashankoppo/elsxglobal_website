@@ -278,20 +278,39 @@ async function loadHostInventory(
     ]);
     let dnsRecords: Array<Record<string, unknown>> = [];
     if (domain) {
-      const { data: zone } = await supabase
-        .from('dns_zones')
+      const { data: cloudZone } = await supabase
+        .from('cloud_dns_zones')
         .select('id')
-        .eq('user_id', ownerId)
+        .eq('tenant_id', ownerId)
         .eq('domain', domain)
         .maybeSingle();
-      if (zone?.id) {
+      if (cloudZone?.id) {
         const listed = await supabase
-          .from('dns_records')
-          .select('id, type, name, value, ttl, priority, created_at')
-          .eq('zone_id', zone.id)
+          .from('cloud_dns_records')
+          .select('id, type, name, content, ttl, priority, created_at')
+          .eq('zone_id', cloudZone.id)
           .order('created_at', { ascending: false })
           .limit(50);
-        dnsRecords = (listed.data || []) as Array<Record<string, unknown>>;
+        dnsRecords = ((listed.data || []) as Array<Record<string, unknown>>).map((row) => ({
+          ...row,
+          value: row.content,
+        }));
+      } else {
+        const { data: zone } = await supabase
+          .from('dns_zones')
+          .select('id')
+          .eq('user_id', ownerId)
+          .eq('domain', domain)
+          .maybeSingle();
+        if (zone?.id) {
+          const listed = await supabase
+            .from('dns_records')
+            .select('id, type, name, value, ttl, priority, created_at')
+            .eq('zone_id', zone.id)
+            .order('created_at', { ascending: false })
+            .limit(50);
+          dnsRecords = (listed.data || []) as Array<Record<string, unknown>>;
+        }
       }
     }
     return {

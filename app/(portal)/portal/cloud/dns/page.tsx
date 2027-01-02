@@ -50,7 +50,8 @@ type PendingMutation =
   | { action: 'create_zone'; domain: string; intentId: string }
   | { action: 'create_record' | 'update_record'; record: RecordForm & { zoneId: string }; intentId: string }
   | { action: 'delete_record'; id: string; intentId: string }
-  | { action: 'delete_zone'; zoneId: string; intentId: string };
+  | { action: 'delete_zone'; zoneId: string; intentId: string }
+  | { action: 'enable_dnssec' | 'disable_dnssec'; zoneId: string; intentId: string };
 
 const EMPTY_FORM: RecordForm = { type: 'A', name: '', content: '', ttl: '300', priority: '10' };
 
@@ -94,6 +95,8 @@ export default function DNSManagementPage() {
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
   const [pending, setPending] = useState<PendingMutation | null>(null);
+  const [dnssecDs, setDnssecDs] = useState<string[]>([]);
+  const [dnssecDnskey, setDnssecDnskey] = useState<string[]>([]);
 
   const selected = zones.find((z) => z.id === selectedId) || null;
 
@@ -107,6 +110,8 @@ export default function DNSManagementPage() {
       if (!res.ok) {
         setZones([]);
         setRecords([]);
+        setDnssecDs([]);
+        setDnssecDnskey([]);
         setError(apiError(json, 'DNS could not be loaded.'));
         return;
       }
@@ -114,6 +119,8 @@ export default function DNSManagementPage() {
       const nextZones = Array.isArray(data.zones) ? data.zones : [];
       setZones(nextZones);
       setRecords(Array.isArray(data.records) ? data.records : []);
+      setDnssecDs(Array.isArray(data.dnssec?.ds) ? data.dnssec.ds : []);
+      setDnssecDnskey(Array.isArray(data.dnssec?.dnskey) ? data.dnssec.dnskey : []);
       setBackendTitle(data.backend?.title || 'VaultDNS');
       setBackendDetail(data.backend?.detail || '');
       setBackendConfigured(Boolean(data.backend?.configured));
@@ -127,6 +134,8 @@ export default function DNSManagementPage() {
     } catch {
       setZones([]);
       setRecords([]);
+      setDnssecDs([]);
+      setDnssecDnskey([]);
       setError('DNS could not be loaded.');
     } finally {
       setLoading(false);
@@ -162,7 +171,12 @@ export default function DNSManagementPage() {
     setTimeout(() => setCopied(null), 1500);
   };
 
-  const mutate = async (payload: Record<string, unknown>, confirmationToken?: string, intentId?: string) => {
+  const mutate = async (
+    payload: Record<string, unknown>,
+    confirmationToken?: string,
+    intentId?: string,
+    stepUpAuthToken?: string
+  ) => {
     setBusy(true);
     setError('');
     try {
@@ -171,7 +185,10 @@ export default function DNSManagementPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...payload,
-          options: confirmationToken || intentId ? { confirmationToken, intentId } : undefined,
+          options:
+            confirmationToken || intentId || stepUpAuthToken
+              ? { confirmationToken, intentId, stepUpAuthToken }
+              : undefined,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -198,8 +215,8 @@ export default function DNSManagementPage() {
     }
   };
 
-  const createZone = async (domain: string, confirmationToken?: string, intentId?: string) => {
-    const result = await mutate({ action: 'create_zone', zone: { domain } }, confirmationToken, intentId);
+  const createZone = async (domain: string, confirmationToken?: string, intentId?: string, stepUpAuthToken?: string) => {
+    const result = await mutate({ action: 'create_zone', zone: { domain } }, confirmationToken, intentId, stepUpAuthToken);
     if (result && typeof result === 'object' && 'pending' in result) {
       setPending({ action: 'create_zone', domain, intentId: result.intentId });
       return;
@@ -212,7 +229,7 @@ export default function DNSManagementPage() {
     await loadDesk(createdId || selectedId);
   };
 
-  const saveRecord = async (confirmationToken?: string, intentId?: string) => {
+  const saveRecord = async (confirmationToken?: string, intentId?: string, stepUpAuthToken?: string) => {
     if (!selected) return;
     setFormError('');
     const payload = {
@@ -227,7 +244,7 @@ export default function DNSManagementPage() {
         priority: form.type === 'MX' || form.type === 'SRV' ? Number(form.priority) : undefined,
       },
     };
-    const result = await mutate(payload, confirmationToken, intentId);
+    const result = await mutate(payload, confirmationToken, intentId, stepUpAuthToken);
     if (result && typeof result === 'object' && 'pending' in result) {
       setPending({
         action: form.id ? 'update_record' : 'create_record',
@@ -246,10 +263,10 @@ export default function DNSManagementPage() {
     await loadDesk(selected.id);
   };
 
-  const deleteRecord = async (id: string, confirmationToken?: string, intentId?: string) => {
+  const deleteRecord = async (id: string, confirmationToken?: string, intentId?: string, stepUpAuthToken?: string) => {
     if (!selected) return;
-    if (!confirmationToken && !window.confirm('Delete this DNS record from inventory?')) return;
-    const result = await mutate({ action: 'delete_record', record: { id } }, confirmationToken, intentId);
+    if (!confirmationToken && !stepUpAuthToken && !window.confirm('Delete this DNS record from inventory?')) return;
+    const result = await mutate({ action: 'delete_record', record: { id } }, confirmationToken, intentId, stepUpAuthToken);
     if (result && typeof result === 'object' && 'pending' in result) {
       setPending({ action: 'delete_record', id, intentId: result.intentId });
       return;
@@ -259,10 +276,10 @@ export default function DNSManagementPage() {
     await loadDesk(selected.id);
   };
 
-  const deleteZone = async (confirmationToken?: string, intentId?: string) => {
+  const deleteZone = async (confirmationToken?: string, intentId?: string, stepUpAuthToken?: string) => {
     if (!selected) return;
-    if (!confirmationToken && !window.confirm(`Delete zone ${selected.domain} and its records from inventory?`)) return;
-    const result = await mutate({ action: 'delete_zone', zone: { id: selected.id } }, confirmationToken, intentId);
+    if (!confirmationToken && !stepUpAuthToken && !window.confirm(`Delete zone ${selected.domain} and its records from inventory?`)) return;
+    const result = await mutate({ action: 'delete_zone', zone: { id: selected.id } }, confirmationToken, intentId, stepUpAuthToken);
     if (result && typeof result === 'object' && 'pending' in result) {
       setPending({ action: 'delete_zone', zoneId: selected.id, intentId: result.intentId });
       return;
@@ -273,16 +290,44 @@ export default function DNSManagementPage() {
     await loadDesk();
   };
 
-  const confirmPending = async (token: string) => {
+  const toggleDnssec = async (enable: boolean, confirmationToken?: string, intentId?: string, stepUpAuthToken?: string) => {
+    if (!selected) return;
+    const result = await mutate(
+      { action: enable ? 'enable_dnssec' : 'disable_dnssec', zone: selected.id },
+      confirmationToken,
+      intentId,
+      stepUpAuthToken
+    );
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({ action: enable ? 'enable_dnssec' : 'disable_dnssec', zoneId: selected.id, intentId: result.intentId });
+      return;
+    }
+    if (!result) return;
+    const ds = Array.isArray((result as { ds?: unknown }).ds) ? ((result as { ds: string[] }).ds) : [];
+    setNotice(
+      enable
+        ? ds.length
+          ? `DNSSEC enabled. Publish these DS records at the registrar: ${ds.join(' | ')}`
+          : 'DNSSEC enabled. Copy the DS records from the adapter before registrar setup.'
+        : 'DNSSEC disabled.'
+    );
+    await loadDesk(selected.id);
+  };
+
+  const confirmPending = async (token: string, kind: 'tier1' | 'tier2' = 'tier1') => {
     if (!pending) return;
     const intentId = pending.intentId || gatewayResult?.intentId;
-    if (pending.action === 'create_zone') await createZone(pending.domain, token, intentId);
+    const confirmationToken = kind === 'tier1' ? token : undefined;
+    const stepUpAuthToken = kind === 'tier2' ? token : undefined;
+    if (pending.action === 'create_zone') await createZone(pending.domain, confirmationToken, intentId, stepUpAuthToken);
     if (pending.action === 'create_record' || pending.action === 'update_record') {
       setForm(pending.record);
-      await saveRecord(token, intentId);
+      await saveRecord(confirmationToken, intentId, stepUpAuthToken);
     }
-    if (pending.action === 'delete_record') await deleteRecord(pending.id, token, intentId);
-    if (pending.action === 'delete_zone') await deleteZone(token, intentId);
+    if (pending.action === 'delete_record') await deleteRecord(pending.id, confirmationToken, intentId, stepUpAuthToken);
+    if (pending.action === 'delete_zone') await deleteZone(confirmationToken, intentId, stepUpAuthToken);
+    if (pending.action === 'enable_dnssec') await toggleDnssec(true, confirmationToken, intentId, stepUpAuthToken);
+    if (pending.action === 'disable_dnssec') await toggleDnssec(false, confirmationToken, intentId, stepUpAuthToken);
     setPending(null);
     setGatewayOpen(false);
   };
@@ -420,11 +465,29 @@ export default function DNSManagementPage() {
                     >
                       <Plus className="h-3.5 w-3.5" /> Add record
                     </ConsoleBtn>
+                    <ConsoleBtn
+                      onClick={() => void toggleDnssec(selected.dnssec !== 'active')}
+                      disabled={busy}
+                    >
+                      {selected.dnssec === 'active' ? 'Disable DNSSEC' : 'Enable DNSSEC'}
+                    </ConsoleBtn>
                     <ConsoleBtn variant="danger" onClick={() => void deleteZone()} disabled={busy}>
                       <Trash2 className="h-3.5 w-3.5" /> Delete zone
                     </ConsoleBtn>
                   </div>
                 </div>
+
+                {selected.dnssec === 'active' && (dnssecDs.length > 0 || dnssecDnskey.length > 0) ? (
+                  <div className="rounded-lg border border-hairline bg-ink px-3 py-2 space-y-1">
+                    <p className="text-[11px] font-semibold text-text-primary-v4">Publish DS records at the registrar</p>
+                    {dnssecDs.map((row) => (
+                      <p key={row} className="text-[11px] font-mono text-text-secondary-v4 break-all">{row}</p>
+                    ))}
+                    {dnssecDnskey.map((row) => (
+                      <p key={row} className="text-[11px] font-mono text-text-muted-v4 break-all">{row}</p>
+                    ))}
+                  </div>
+                ) : null}
 
                 <div className="rounded-lg border border-hairline bg-ink px-3 py-2">
                   <p className="text-[11px] font-semibold text-text-primary-v4">Nameserver next step</p>
@@ -512,7 +575,7 @@ export default function DNSManagementPage() {
                             </button>
                           </td>
                           <td className="px-3 py-2 text-text-muted-v4">{rec.ttl}s</td>
-                          <td className="px-3 py-2 text-text-muted-v4">{rec.status}</td>
+                          <td className="px-3 py-2 text-text-muted-v4">{rec.status} · DNS-only</td>
                           <td className="px-3 py-2">
                             <div className="flex justify-end gap-2">
                               <button
@@ -667,8 +730,8 @@ export default function DNSManagementPage() {
             setGatewayOpen(false);
             setPending(null);
           }}
-          onConfirmTier1={confirmPending}
-          onVerifyTier2={async () => undefined}
+          onConfirmTier1={(token) => confirmPending(token, 'tier1')}
+          onVerifyTier2={(token) => confirmPending(token, 'tier2')}
         />
       ) : null}
     </div>

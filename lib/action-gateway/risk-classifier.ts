@@ -59,7 +59,10 @@ const TIER_1_VERBS = new Set([
   'disable_feature',
   'generate_token',
   'add_dns_record',
-  'upload_asset'
+  'upload_asset',
+  'create_zone',
+  'update_record',
+  'rectify_zone',
 ]);
 
 const TIER_2_VERBS = new Set([
@@ -81,7 +84,11 @@ const TIER_2_VERBS = new Set([
   'resume',
   'switch_traffic',
   'modify_firewall_rule',
-  'update_dns_zone'
+  'update_dns_zone',
+  'remove_record',
+  'toggle_dnssec',
+  'enable_dnssec',
+  'disable_dnssec',
 ]);
 
 const TIER_3_VERBS = new Set([
@@ -102,7 +109,8 @@ const TIER_3_VERBS = new Set([
   'revoke_all',
   'factory_reset',
   'deprovision',
-  'force_kill'
+  'force_kill',
+  'archive_zone',
 ]);
 
 /**
@@ -139,6 +147,16 @@ export function classifyRisk(
     tier = 1;
     blastRadius = 'medium';
     reason = `Low-risk configuration addition (${verb}) requiring diff preview & confirmation`;
+  }
+
+  if (intent.targetService === 'dns') {
+    const recordType = String(params.type || '').toUpperCase();
+    const recordName = String(params.name || '').toLowerCase();
+    if (verb === 'update_record' && (recordName === '@' || recordType === 'MX' || recordType === 'NS')) {
+      tier = 2;
+      blastRadius = 'high';
+      reason = 'Apex, MX, or NS record edits require step-up authentication';
+    }
   }
 
   // 2. Blast Radius & Scope Evaluation

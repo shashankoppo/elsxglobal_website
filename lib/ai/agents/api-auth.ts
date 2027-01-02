@@ -6,6 +6,7 @@ export type AgentApiAuth = {
   apiKeyId: string;
   userId: string;
   tenantId: string;
+  scopes: string[];
 };
 
 /**
@@ -26,7 +27,7 @@ export async function authenticateAgentApiKey(req: NextRequest): Promise<AgentAp
     const supabase = getServiceRoleClient();
     const { data, error } = await supabase
       .from('api_keys')
-      .select('id, user_id, tenant_id, is_active')
+      .select('id, user_id, tenant_id, is_active, scopes')
       .eq('key_hash', keyHash)
       .eq('is_active', true)
       .maybeSingle();
@@ -36,6 +37,7 @@ export async function authenticateAgentApiKey(req: NextRequest): Promise<AgentAp
       apiKeyId: data.id as string,
       userId: data.user_id as string,
       tenantId: (data.tenant_id as string) || 'ten_portal_default',
+      scopes: Array.isArray(data.scopes) ? data.scopes.map(String) : [],
     };
   } catch {
     return null;

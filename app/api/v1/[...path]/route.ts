@@ -20,6 +20,7 @@ type RouteModule = {
   GET?: (req: NextRequest) => Promise<NextResponse>;
   POST?: (req: NextRequest) => Promise<NextResponse>;
   PUT?: (req: NextRequest) => Promise<NextResponse>;
+  PATCH?: (req: NextRequest) => Promise<NextResponse>;
   DELETE?: (req: NextRequest) => Promise<NextResponse>;
 };
 
@@ -92,7 +93,7 @@ async function logApiKeyUsage(apiKeyId: string, endpoint: string, method: string
 }
 
 async function handleRequest(
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   req: NextRequest,
   params: { path?: string[] }
 ) {
@@ -219,6 +220,10 @@ export async function POST(req: NextRequest, { params }: { params: { path?: stri
 
 export async function PUT(req: NextRequest, { params }: { params: { path?: string[] } }) {
   return handleRequest('PUT', req, params);
+}
+
+export async function PATCH(req: NextRequest, { params }: { params: { path?: string[] } }) {
+  return handleRequest('PATCH', req, params);
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: { path?: string[] } }) {

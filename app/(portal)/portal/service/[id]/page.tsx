@@ -156,9 +156,6 @@ export default function ServiceDetailPage() {
   const [actionMessage, setActionMessage] = useState('');
   const [mailboxLocal, setMailboxLocal] = useState('');
   const [mailboxPassword, setMailboxPassword] = useState('');
-  const [dnsType, setDnsType] = useState('A');
-  const [dnsName, setDnsName] = useState('@');
-  const [dnsValue, setDnsValue] = useState('');
   const [hostActionBusy, setHostActionBusy] = useState(false);
   const [sshPublicKey, setSshPublicKey] = useState('');
   const [hostnameDraft, setHostnameDraft] = useState('');
@@ -282,7 +279,6 @@ export default function ServiceDetailPage() {
         setMailboxLocal('');
         setMailboxPassword('');
       }
-      if (action === 'add_dns_record') setDnsValue('');
       if (action === 'update_ssh_key') setSshPublicKey('');
       if (action === 'reset_password') setResetPassword('');
       await loadDetail({ silent: true });
@@ -635,26 +631,13 @@ export default function ServiceDetailPage() {
             </form>
             ) : null}
             {situation.showDns ? (
-            <form
-              className="grid sm:grid-cols-4 gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void runHostAction('add_dns_record', { type: dnsType, name: dnsName, value: dnsValue });
-              }}
-            >
-              <select className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" value={dnsType} onChange={(e) => setDnsType(e.target.value)}>
-                <option>A</option>
-                <option>AAAA</option>
-                <option>CNAME</option>
-                <option>MX</option>
-                <option>TXT</option>
-              </select>
-              <input className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" placeholder="name" value={dnsName} onChange={(e) => setDnsName(e.target.value)} />
-              <input className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" placeholder="value" value={dnsValue} onChange={(e) => setDnsValue(e.target.value)} />
-              <button type="submit" disabled={hostActionBusy || !dnsValue.trim()} className="v4-btn-secondary px-3 py-2 text-xs">
-                Add DNS record
-              </button>
-            </form>
+            <div className="rounded-xl border border-hairline px-3 py-3 text-xs text-text-secondary-v4 space-y-2">
+              <p>Delegated zones are edited on the VaultDNS desk. Registrar-hosted records stay on the domain console.</p>
+              <div className="flex flex-wrap gap-2">
+                <a href="/portal/cloud/dns" className="v4-btn-secondary px-3 py-2 text-xs">Open VaultDNS</a>
+                <a href="/portal/domains/" className="v4-btn-secondary px-3 py-2 text-xs">Open domain DNS</a>
+              </div>
+            </div>
             ) : null}
             {situation.showCertificate ? (
             <button
@@ -684,10 +667,8 @@ export default function ServiceDetailPage() {
               <ul className="space-y-2 text-sm">
                 {(detail.hostInventory?.dnsRecords || []).map((row) => (
                   <li key={String(row.id)} className="flex items-center justify-between gap-2 rounded-xl border border-hairline px-3 py-2">
-                    <span>{String(row.type || '')} {String(row.name || '')} → {String(row.value || '')}</span>
-                    <button type="button" disabled={hostActionBusy} className="text-xs text-error" onClick={() => void runHostAction('delete_dns_record', { recordId: row.id })}>
-                      Delete
-                    </button>
+                    <span>{String(row.type || '')} {String(row.name || '')} → {String(row.value || row.content || '')}</span>
+                    <a href="/portal/cloud/dns" className="text-xs text-signal">Edit on VaultDNS</a>
                   </li>
                 ))}
               </ul>

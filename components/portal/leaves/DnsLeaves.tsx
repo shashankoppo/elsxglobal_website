@@ -5,6 +5,7 @@ import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { Field, LeafShell, LeafTable, Unsupported, inputClass } from '@/components/portal/leaves/LeafShell';
 import { asList, dataOf, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
 import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { useLeafGatewayConfirm, withGatewayOptions, type GatewayTokens } from '@/components/portal/leaves/LeafGatewayConfirm';
 import { CONTACT } from '@/lib/contact';
 import type { DeskContract } from '@/lib/portal/desk-contract';
 
@@ -26,7 +27,6 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
   const [ttl, setTtl] = useState('300');
   const [priority, setPriority] = useState('');
   const [editing, setEditing] = useState('');
-
   const data = dataOf(payload);
   const zones = asList(data.zones);
   const records = asList(data.records);
@@ -53,6 +53,7 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
     }
     setLoading(false);
   }, []);
+  const gateway = useLeafGatewayConfirm({ onSettled: () => load(zoneId) });
 
   useEffect(() => { void load(); }, [load]);
 
@@ -62,31 +63,41 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
     return records.filter((row) => (!id || text(row.zoneId) === id) && matchesQuery(`${text(row.type)} ${text(row.name)} ${text(row.content)}`, search));
   }, [records, activeZone, search]);
 
-  async function createZone() {
+  async function createZone(tokens?: GatewayTokens) {
     setBusy(true);
-    const result = await sendJson('/api/cloud/dns', 'POST', { action: 'create_zone', zone: { domain: domain.trim() }, domain: domain.trim() });
+    const body = withGatewayOptions({ action: 'create_zone', zone: { domain: domain.trim() }, domain: domain.trim() }, tokens);
+    const result = await sendJson('/api/cloud/dns', 'POST', body);
     setBusy(false);
+    if (gateway.capture(result.json, (next) => createZone(next))) return;
     if (!result.ok) setError(result.error);
     else setNotice('Zone saved.');
     await load();
   }
 
-  async function saveRecord() {
+  async function saveRecord(tokens?: GatewayTokens) {
     if (!activeZone) return;
     setBusy(true);
-    const result = await sendJson('/api/cloud/dns', 'POST', {
-      action: editing ? 'update_record' : 'create_record',
-      record: {
-        id: editing || undefined,
-        type,
-        name: name.trim(),
-        content: content.trim(),
-        ttl: Number(ttl) || 300,
-        priority: priority.trim() ? Number(priority) : undefined,
-        zoneId: text(activeZone.id),
-      },
-    });
+    const result = await sendJson(
+      '/api/cloud/dns',
+      'POST',
+      withGatewayOptions(
+        {
+          action: editing ? 'update_record' : 'create_record',
+          record: {
+            id: editing || undefined,
+            type,
+            name: name.trim(),
+            content: content.trim(),
+            ttl: Number(ttl) || 300,
+            priority: priority.trim() ? Number(priority) : undefined,
+            zoneId: text(activeZone.id),
+          },
+        },
+        tokens
+      )
+    );
     setBusy(false);
+    if (gateway.capture(result.json, (next) => saveRecord(next))) return;
     if (!result.ok) setError(result.error);
     else {
       setNotice(editing ? 'Record updated.' : 'Record saved.');
@@ -96,11 +107,25 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
     await load(text(activeZone.id));
   }
 
-  async function deleteRecord(id: string) {
-    const result = await sendJson('/api/cloud/dns', 'POST', { action: 'delete_record', record: { id } });
+  async function deleteRecord(id: string, tokens?: GatewayTokens) {
+    const result = await sendJson('/api/cloud/dns', 'POST', withGatewayOptions({ action: 'delete_record', record: { id } }, tokens));
+    if (gateway.capture(result.json, (next) => deleteRecord(id, next))) return;
     if (!result.ok) setError(result.error);
     else setNotice('Record deleted.');
     await load(activeZone ? text(activeZone.id) : undefined);
+  }
+
+  async function toggleDnssec(enable: boolean, tokens?: GatewayTokens) {
+    if (!activeZone) return;
+    const result = await sendJson(
+      '/api/cloud/dns',
+      'POST',
+      withGatewayOptions({ action: enable ? 'enable_dnssec' : 'disable_dnssec', zone: text(activeZone.id) }, tokens)
+    );
+    if (gateway.capture(result.json, (next) => toggleDnssec(enable, next))) return;
+    if (!result.ok) setError(result.error);
+    else setNotice(enable ? 'DNSSEC enabled. Publish the returned DS records at the registrar.' : 'DNSSEC disabled.');
+    await load(text(activeZone.id));
   }
 
   return (
@@ -233,10 +258,18 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
             emptyTitle="No DNS zones"
             emptyHint="Create a zone, then read the stored DNSSEC status. Signing stays off until the DNS adapter records it."
           />
-          <Unsupported
-            title="DNSSEC signing is not changed from this desk"
-            hint="This leaf shows the stored DNSSEC field. Public answers still follow nameserver delegation."
-          />
+          {activeZone ? (
+            <ConsoleBtn
+              variant="primary"
+              disabled={busy}
+              onClick={() => void toggleDnssec(text(activeZone.dnssec, 'disabled') !== 'active')}
+            >
+              {text(activeZone.dnssec, 'disabled') === 'active' ? 'Disable DNSSEC' : 'Enable DNSSEC'}
+            </ConsoleBtn>
+          ) : null}
+          <p className="text-xs text-text-muted-v4">
+            DNSSEC changes need step-up confirmation. Public answers still follow nameserver delegation. Records stay DNS-only.
+          </p>
         </div>
       ) : null}
 
@@ -273,7 +306,18 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
                   variant="danger"
                   disabled={busy}
                   onClick={() =>
-                    void sendJson('/api/cloud/dns', 'POST', { action: 'delete_zone', zone: { id: text(activeZone.id) }, zoneId: text(activeZone.id) }).then(() => load())
+                    void sendJson('/api/cloud/dns', 'POST', { action: 'delete_zone', zone: { id: text(activeZone.id) }, zoneId: text(activeZone.id) }).then((result) => {
+                      if (gateway.capture(result.json, async (tokens) => {
+                        const retry = await sendJson(
+                          '/api/cloud/dns',
+                          'POST',
+                          withGatewayOptions({ action: 'delete_zone', zone: { id: text(activeZone.id) }, zoneId: text(activeZone.id) }, tokens)
+                        );
+                        if (!retry.ok) throw new Error(retry.error || 'Zone delete was not saved.');
+                      })) return;
+                      if (!result.ok) setError(result.error);
+                      else void load();
+                    })
                   }
                 >
                   Delete zone
@@ -288,6 +332,7 @@ export function DnsLeaves({ contract, leaf }: { contract: DeskContract; leaf: st
           </div>
         </div>
       ) : null}
+      {gateway.modal}
     </LeafShell>
   );
 }

@@ -17,7 +17,8 @@ export type MeterProductType =
   | 'containers'
   | 'ai_tokens'
   | 'bandwidth'
-  | 'managed_db';
+  | 'managed_db'
+  | 'dns_queries';
 
 export type MeterUnit =
   | 'requests'
@@ -86,6 +87,7 @@ export const DEFAULT_UNIT_PRICE_PAISE: Record<MeterProductType, number> = {
   ai_tokens: resolveMeterUnitPricePaise('ai_tokens'),
   bandwidth: resolveMeterUnitPricePaise('bandwidth'),
   managed_db: resolveMeterUnitPricePaise('managed_db'),
+  dns_queries: resolveMeterUnitPricePaise('dns_queries'),
 };
 
 export function computeAmountPaise(quantity: number, unitPricePaise: number): number {

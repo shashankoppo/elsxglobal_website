@@ -7,10 +7,15 @@ import type { NextRequest } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { authenticateAgentApiKey } from '@/lib/ai/agents/api-auth';
 
+export type CloudAuthMode = 'session' | 'api_key';
+
 export type CloudRequestUser = {
   id: string;
   email?: string | null;
   app_metadata?: Record<string, unknown> | null;
+  authMode?: CloudAuthMode;
+  apiKeyId?: string;
+  apiKeyScopes?: string[];
 };
 
 export async function getCloudRequestUser(req?: NextRequest | Request | null): Promise<CloudRequestUser | null> {
@@ -19,7 +24,7 @@ export async function getCloudRequestUser(req?: NextRequest | Request | null): P
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (user) return user;
+    if (user) return { ...user, authMode: 'session' };
   } catch {
     /* fall through to API key */
   }
@@ -31,6 +36,9 @@ export async function getCloudRequestUser(req?: NextRequest | Request | null): P
     id: keyAuth.userId,
     email: null,
     app_metadata: { tenant_id: keyAuth.tenantId },
+    authMode: 'api_key',
+    apiKeyId: keyAuth.apiKeyId,
+    apiKeyScopes: keyAuth.scopes,
   };
 }
 
